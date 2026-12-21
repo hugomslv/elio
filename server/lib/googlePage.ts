@@ -46,16 +46,6 @@ export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-/**
- * Masque un e-mail pour l'afficher à quelqu'un qui n'est peut-être pas son propriétaire :
- * « xavier@gmail.com » -> « x•••@gmail.com ». Le domaine reste lisible pour qu'on reconnaisse son compte.
- */
-export function maskEmail(email: string): string {
-  const at = email.lastIndexOf("@");
-  if (at <= 0) return "•••";
-  return `${[...email.slice(0, at)][0]}•••${email.slice(at)}`;
-}
-
 const ICONS = {
   check: '<path d="M7 12.5l3.2 3.2L17 9" />',
   alert: '<path d="M12 7.5v5.5" /><path d="M12 16.5h.01" />',
@@ -172,7 +162,10 @@ export function googleResultPage(outcome: Outcome, googleEmail?: string | null):
  * Le jeton n'est consommé qu'à l'envoi du formulaire (POST), jamais à l'affichage.
  */
 export function googleConfirmPage(token: string, accountEmail: string | null): Response {
-  const account = accountEmail ? `<span class="account">${escapeHtml(maskEmail(accountEmail))}</span>` : "ton compte Elio";
+  // E-mail complet, pas masqué : avec « x•••@gmail.com », un attaquant n'aurait qu'à créer un compte Elio
+  // qui commence par la même lettre chez le même fournisseur pour passer pour la victime. Seul le
+  // propriétaire du jeton (ou celui à qui il l'envoie) voit cette page, donc on ne révèle que son propre e-mail.
+  const account = accountEmail ? `<span class="account">${escapeHtml(accountEmail)}</span>` : "ton compte Elio";
   const t = escapeHtml(token);
   const html = shell({
     title: "Connecter Google Agenda",

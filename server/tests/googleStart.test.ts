@@ -1,19 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emailFromIdToken } from "@/lib/gcal";
-import { escapeHtml, googleConfirmPage, googleResultPage, maskEmail } from "@/lib/googlePage";
+import { escapeHtml, googleConfirmPage, googleResultPage } from "@/lib/googlePage";
 import { sameOrigin } from "@/lib/googleOAuth";
-
-describe("maskEmail", () => {
-  it("ne garde que la première lettre avant l'@ et le domaine", () => {
-    expect(maskEmail("xavier@gmail.com")).toBe("x•••@gmail.com");
-    expect(maskEmail("a@b.ch")).toBe("a•••@b.ch");
-    expect(maskEmail("élodie.muller@edu.ge.ch")).toBe("é•••@edu.ge.ch");
-  });
-  it("ne révèle rien d'une valeur qui n'est pas un e-mail", () => {
-    expect(maskEmail("pas-un-mail")).toBe("•••");
-    expect(maskEmail("@gmail.com")).toBe("•••");
-  });
-});
 
 describe("escapeHtml", () => {
   it("neutralise les caractères spéciaux", () => {
@@ -54,19 +42,25 @@ describe("sameOrigin", () => {
 });
 
 describe("pages Google", () => {
-  it("la confirmation montre le compte Elio masqué et envoie le jeton en POST", async () => {
+  it("la confirmation montre le compte Elio en entier et envoie le jeton en POST", async () => {
     const res = googleConfirmPage("tok\"en", "xavier@gmail.com");
     expect(res.status).toBe(200);
     expect(res.headers.get("x-frame-options")).toBe("DENY");
     expect(res.headers.get("referrer-policy")).toBe("same-origin");
     const html = await res.text();
     expect(html).toContain("Tu vas connecter ton Google Agenda au compte Elio");
-    expect(html).toContain("x•••@gmail.com");
-    expect(html).not.toContain("xavier");
+    // En entier : un e-mail masqué (x•••@gmail.com) se contrefait en créant un compte qui lui ressemble.
+    expect(html).toContain("xavier@gmail.com");
     expect(html).toContain('<form method="post" action="/api/google/start">');
     expect(html).toContain('name="t" value="tok&#34;en"');
     expect(html).toContain("Continuer avec Google");
     expect(html).toContain("Ce n'est pas moi");
+  });
+
+  it("la confirmation échappe l'e-mail du compte Elio", async () => {
+    const html = await googleConfirmPage("t", `"><script>alert(1)</script>@x.ch`).text();
+    expect(html).not.toContain("<script>alert");
+    expect(html).toContain("&#34;&#62;&#60;script&#62;alert(1)&#60;/script&#62;@x.ch");
   });
 
   it("le succès affiche le compte Google relié", async () => {
@@ -132,7 +126,7 @@ describe("/api/google/start", () => {
     const { token } = await issueToken("attaquant", "link");
     const res = await start.GET(new Request(`${url}?t=${token}`));
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain("a•••@proton.me");
+    expect(await res.text()).toContain("attaquant@proton.me");
     expect(await peekToken(token, ["link"])).toEqual({ userId: "attaquant" });
     // Afficher la page plusieurs fois ne change rien.
     expect((await start.GET(new Request(`${url}?t=${token}`))).status).toBe(200);

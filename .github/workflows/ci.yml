@@ -1,8 +1,10 @@
 # Vérifications automatiques à chaque push et à chaque PR : types, tests, build.
 name: CI
 
+# push limité à main : sur une branche avec PR, l'événement pull_request suffit (sinon tout tourne deux fois).
 on:
   push:
+    branches: [main]
   pull_request:
 
 concurrency:

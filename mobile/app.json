@@ -43,6 +43,25 @@
         {
           "color": "#e8572f"
         }
+      ],
+      [
+        "expo-share-intent",
+        {
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsText": true,
+            "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+            "NSExtensionActivationSupportsImageWithMaxCount": 3
+          },
+          "iosShareExtensionName": "Ranger avec Elio",
+          "iosAppGroupIdentifier": "group.ch.elio.app",
+          "androidIntentFilters": [
+            "text/*",
+            "image/*"
+          ],
+          "androidMultiIntentFilters": [
+            "image/*"
+          ]
+        }
       ]
     ],
     "experiments": {

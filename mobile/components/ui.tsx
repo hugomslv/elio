@@ -3,7 +3,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { radius, shadow, space, type, useTheme } from "../theme";
+import { raised, radius, space, type, useTheme } from "../theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -22,7 +22,7 @@ export function Header({ eyebrow, title, subtitle }: { eyebrow?: string; title: 
 
 export function Card({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
   const p = useTheme();
-  const base = [styles.card, { backgroundColor: p.surface }, shadow(p), style];
+  const base = [styles.card, { backgroundColor: p.surface }, raised(p), style];
   if (!onPress) return <View style={base}>{children}</View>;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [base, pressed && styles.pressed]}>

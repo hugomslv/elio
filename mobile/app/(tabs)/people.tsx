@@ -3,10 +3,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, TextInput, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PersonCard } from "../../components/PersonCard";
 import { Rise } from "../../components/Rise";
+import { Skeleton } from "../../components/Skeleton";
 import { EmptyState, ErrorBanner, Header } from "../../components/ui";
 import { localIsoDate, matchesQuery } from "../../lib/format";
 import { usePeople } from "../../lib/people";
@@ -55,7 +56,7 @@ export default function PeopleScreen() {
   return (
     <FlatList
       style={{ backgroundColor: p.bg }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 20 }]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
       data={filtered}
       keyExtractor={(person) => person.id}
       keyboardDismissMode="on-drag"
@@ -68,7 +69,7 @@ export default function PeopleScreen() {
       )}
       ListEmptyComponent={
         !people && !error ? (
-          <ActivityIndicator color={p.ink3} style={{ marginTop: 40 }} />
+          <Skeleton variant="person" rows={4} />
         ) : people && count === 0 ? (
           <EmptyState
             icon="people-outline"

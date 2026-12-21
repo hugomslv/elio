@@ -9,6 +9,8 @@ import {
   frenchDayMonth,
   initials,
   localIsoDate,
+  greeting,
+  localTime,
   matchesQuery,
 } from "../lib/format";
 
@@ -86,5 +88,21 @@ describe("recherche et durées", () => {
     expect(formatDuration(30)).toBe("30 min");
     expect(formatDuration(60)).toBe("1 h");
     expect(formatDuration(95)).toBe("1 h 35");
+  });
+});
+
+describe("greeting", () => {
+  it("suit l'heure de la journée", () => {
+    expect(greeting(7)).toBe("Bonjour");
+    expect(greeting(12)).toBe("Bon après-midi");
+    expect(greeting(19)).toBe("Bonsoir");
+    expect(greeting(23)).toBe("Bonne nuit");
+    expect(greeting(3)).toBe("Bonne nuit");
+  });
+});
+
+describe("localTime", () => {
+  it("formate HH:MM avec zéros", () => {
+    expect(localTime(new Date(2026, 11, 21, 8, 5))).toBe("08:05");
   });
 });

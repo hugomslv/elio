@@ -107,3 +107,17 @@ export function formatDuration(min: number): string {
   const rest = min % 60;
   return rest ? `${h} h ${String(rest).padStart(2, "0")}` : `${h} h`;
 }
+
+/** Salutation selon l'heure locale (0 à 23). */
+export function greeting(hour: number): string {
+  if (hour >= 5 && hour < 12) return "Bonjour";
+  if (hour >= 12 && hour < 18) return "Bon après-midi";
+  if (hour >= 18 && hour < 23) return "Bonsoir";
+  return "Bonne nuit";
+}
+
+/** Heure locale "HH:MM" de l'appareil. */
+export function localTime(d = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}

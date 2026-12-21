@@ -1,6 +1,6 @@
 // Palette et constantes de design d'Elio, reprises de server/app/globals.css.
 
-import { Platform, useColorScheme, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, useColorScheme, type ViewStyle } from "react-native";
 
 export type Palette = {
   bg: string;
@@ -10,6 +10,8 @@ export type Palette = {
   ink2: string;
   ink3: string;
   line: string;
+  /** Liseré des cartes : invisible en clair (l'ombre suffit), discret en sombre où l'ombre ne se voit pas. */
+  edge: string;
   accent: string;
   accentSoft: string;
   task: string;
@@ -28,6 +30,7 @@ export const light: Palette = {
   ink2: "#6f6a62",
   ink3: "#a59f95",
   line: "rgba(28, 26, 23, 0.08)",
+  edge: "rgba(28, 26, 23, 0.04)",
   accent: "#e8572f",
   accentSoft: "rgba(232, 87, 47, 0.12)",
   task: "#3f7d5a",
@@ -46,6 +49,7 @@ export const dark: Palette = {
   ink2: "#a8a197",
   ink3: "#6d675f",
   line: "rgba(255, 255, 255, 0.07)",
+  edge: "rgba(255, 255, 255, 0.06)",
   accent: "#ff7a50",
   accentSoft: "rgba(255, 122, 80, 0.16)",
   task: "#6cc093",
@@ -70,6 +74,8 @@ export const type = {
   body: { fontSize: 16, lineHeight: 22 },
   callout: { fontSize: 15, lineHeight: 21 },
   footnote: { fontSize: 13, lineHeight: 18 },
+  subhead: { fontSize: 15, fontWeight: "600", letterSpacing: -0.1 },
+  caption: { fontSize: 12, fontWeight: "600", letterSpacing: 0.1 },
   eyebrow: { fontSize: 13, fontWeight: "600", letterSpacing: 0.8, textTransform: "uppercase" },
 } as const;
 
@@ -84,6 +90,11 @@ export function shadow(p: Palette): ViewStyle {
     },
     default: { elevation: 2 },
   });
+}
+
+/** Carte posée sur le fond : ombre douce et liseré (visible surtout en mode sombre). */
+export function raised(p: Palette): ViewStyle {
+  return { ...shadow(p), borderColor: p.edge, borderWidth: StyleSheet.hairlineWidth };
 }
 
 export function useTheme(): Palette {

@@ -1,6 +1,6 @@
 // Connexion : e-mail, puis code à 6 chiffres reçu par e-mail (Supabase Auth).
 
-import { useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -19,6 +19,8 @@ import { shadow, type, useTheme } from "../theme";
 
 const CODE_LENGTH = 6;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Délai avant de pouvoir redemander un code (Supabase limite aussi les envois). */
+const RESEND_DELAY = 60;
 
 export default function LoginScreen() {
   const p = useTheme();
@@ -28,7 +30,15 @@ export default function LoginScreen() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [wait, setWait] = useState(0);
   const codeInput = useRef<ComponentRef<typeof TextInput>>(null);
+
+  // Compte à rebours du bouton « Renvoyer le code ».
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
 
   const sendCode = async () => {
     const clean = email.trim().toLowerCase();
@@ -41,9 +51,11 @@ export default function LoginScreen() {
     setEmail(clean);
     setCode("");
     setStep("code");
+    setWait(RESEND_DELAY);
   };
 
   const verify = async (token: string) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     const { error: err } = await supabase.auth.verifyOtp({ email, token, type: "email" });
@@ -158,16 +170,23 @@ export default function LoginScreen() {
         </Pressable>
 
         {step === "code" ? (
-          <Pressable
-            onPress={() => {
-              setStep("email");
-              setError(null);
-            }}
-            hitSlop={10}
-            style={styles.back}
-          >
-            <Text style={[type.callout, { color: p.ink2 }]}>Changer d'adresse</Text>
-          </Pressable>
+          <View style={styles.links}>
+            <Pressable
+              onPress={() => {
+                setStep("email");
+                setError(null);
+              }}
+              hitSlop={10}
+            >
+              <Text style={[type.callout, { color: p.ink2 }]}>Changer d'adresse</Text>
+            </Pressable>
+            <Text style={{ color: p.ink3 }}>·</Text>
+            <Pressable onPress={sendCode} disabled={busy || wait > 0} hitSlop={10}>
+              <Text style={[type.callout, { color: wait > 0 ? p.ink3 : p.accent, fontVariant: ["tabular-nums"] }]}>
+                {wait > 0 ? `Renvoyer dans ${wait} s` : "Renvoyer le code"}
+              </Text>
+            </Pressable>
+          </View>
         ) : (
           <Text style={[type.footnote, styles.legal, { color: p.ink3 }]}>
             Pas de mot de passe : on t'envoie un code à chaque connexion.
@@ -193,6 +212,6 @@ const styles = StyleSheet.create({
   error: { textAlign: "center", marginTop: 12 },
   button: { marginTop: 14, borderRadius: 16, paddingVertical: 15, alignItems: "center", minHeight: 52, justifyContent: "center" },
   buttonText: { color: "white", fontWeight: "600", fontSize: 17 },
-  back: { alignSelf: "center", marginTop: 16 },
+  links: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 10, marginTop: 18 },
   legal: { textAlign: "center", marginTop: 16 },
 });

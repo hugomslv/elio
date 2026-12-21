@@ -1,15 +1,14 @@
 // Zone « Dis-le à Elio » : grandit avec le texte ; le micro du clavier iPhone fait la dictée.
 
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useChat } from "../lib/chat";
 import { shadow, useTheme } from "../theme";
 
 export function Composer({ onSent }: { onSent?: () => void }) {
   const p = useTheme();
-  const { send, thinking } = useChat();
-  const [text, setText] = useState("");
+  // Le brouillon vit dans le contexte : les suggestions de l'écran Aujourd'hui peuvent le remplir.
+  const { send, thinking, draft: text, setDraft: setText } = useChat();
   const canSend = text.trim().length > 0 && !thinking;
 
   const submit = async () => {

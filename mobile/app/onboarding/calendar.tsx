@@ -46,8 +46,8 @@ export default function CalendarStep() {
   return (
     <OnboardingFrame
       step={4}
-      title="Ton agenda"
-      subtitle="Je regarde tes rendez-vous et tes cours pour placer tes tâches dans les vrais trous."
+      title="Où sont tes cours et tes rendez-vous ?"
+      subtitle="Je lis ton agenda pour caser tes tâches dans les vrais trous, jamais par-dessus un cours."
       primary={{ label: url.trim() ? "Enregistrer et continuer" : "Continuer", onPress: submit, busy }}
       onSkip={next}
       error={error}

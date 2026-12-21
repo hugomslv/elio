@@ -146,3 +146,36 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
     );
   });
 }
+
+/** Durée lisible en heures : 900 → "15 h", 930 → "15 h 30". */
+export function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`;
+}
+
+/** "07:30" → "7 h 30", "08:00" → "8 h" : l'heure telle qu'on la dit. */
+export function spokenTime(time: string): string {
+  const total = toMinutes(time);
+  if (Number.isNaN(total)) return time;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return m ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`;
+}
+
+/**
+ * Aperçu de la journée pour la frise : positions en fraction de 24 h et phrase de résumé.
+ * null si le rythme n'est pas valide (la frise s'efface, le message d'erreur prend le relais).
+ */
+export function dayPreview(r: Rhythm): { start: number; end: number; morning: number; summary: string } | null {
+  if (rhythmIssue(r)) return null;
+  const start = toMinutes(r.dayStart);
+  const end = toMinutes(r.dayEnd);
+  const day = 24 * 60;
+  return {
+    start: start / day,
+    end: end / day,
+    morning: toMinutes(r.morningTime) / day,
+    summary: `Je place tes tâches dans ces ${formatDuration(end - start)}. Ta to-do arrive à ${spokenTime(r.morningTime)}.`,
+  };
+}

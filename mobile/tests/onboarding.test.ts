@@ -2,12 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import {
   cleanFirstName,
   cleanIcalUrl,
+  dayPreview,
+  formatDuration,
   fromMinutes,
   isValidTime,
   nearestSlot,
   profilePatch,
   rhythmIssue,
   shouldShowOnboarding,
+  spokenTime,
   stepSlot,
   timeSlots,
   toMinutes,
@@ -140,5 +143,26 @@ describe("attente du profil au lancement", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("aperçu de la journée", () => {
+  it("durées et heures dites comme à l'oral", () => {
+    expect(formatDuration(900)).toBe("15 h");
+    expect(formatDuration(930)).toBe("15 h 30");
+    expect(spokenTime("07:30")).toBe("7 h 30");
+    expect(spokenTime("08:00")).toBe("8 h");
+  });
+  it("positions sur 24 h et résumé", () => {
+    const preview = dayPreview({ dayStart: "06:00", dayEnd: "22:00", morningTime: "07:30" });
+    expect(preview).toEqual({
+      start: 0.25,
+      end: 22 / 24,
+      morning: 7.5 / 24,
+      summary: "Je place tes tâches dans ces 16 h. Ta to-do arrive à 7 h 30.",
+    });
+  });
+  it("rien pour un rythme invalide", () => {
+    expect(dayPreview({ dayStart: "22:00", dayEnd: "06:00", morningTime: "07:00" })).toBeNull();
   });
 });

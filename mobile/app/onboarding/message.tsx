@@ -9,9 +9,9 @@ import { useProfile } from "../../lib/profile";
 import { shadow, type, useTheme } from "../../theme";
 
 const EXAMPLES = [
-  "Lundi j'ai un examen de maths à 8 h, je dois réviser 3 h avant",
+  "Exam de maths lundi à 8 h, je dois réviser 3 h avant",
   "Sport mardi et jeudi à 18 h, et appeler mamie ce week-end",
-  "Rendre mon rapport de stage vendredi, ça me prend environ 4 h",
+  "Rendre mon dossier d'apprentissage vendredi, ça me prend environ 4 h",
 ];
 
 export default function FirstMessageStep() {
@@ -31,8 +31,8 @@ export default function FirstMessageStep() {
   return (
     <OnboardingFrame
       step={5}
-      title="Dis-moi ce que tu as de prévu cette semaine"
-      subtitle="Comme à un ami : je m'occupe de tout ranger dans ta semaine."
+      title="Qu'est-ce qui t'attend cette semaine ?"
+      subtitle="Écris en vrac, comme à un pote. Je trie et je place tout au bon endroit."
       primary={{ label: "Envoyer à Elio", onPress: submit, disabled: !text.trim() }}
       onSkip={finishOnboarding}
       skipLabel="Plus tard"

@@ -3,11 +3,12 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { stepSlot, timeSlots } from "../lib/onboarding";
+import { dayPreview, stepSlot, timeSlots } from "../lib/onboarding";
 import type { MoveMode, Rhythm } from "../lib/types";
-import { type, useTheme } from "../theme";
+import { brandGradient, type, useTheme } from "../theme";
 import { ChoiceCard } from "./Onboarding";
 
 const SLOTS = timeSlots();
@@ -83,11 +84,43 @@ function TimeRow({
   );
 }
 
-/** Les trois heures du rythme, en lignes (à poser dans une carte). */
+const MARKS = ["0 h", "6 h", "12 h", "18 h", "24 h"];
+
+/** Frise de 24 h : la plage éveillée en corail, la to-do du matin en point vert, et une phrase. */
+function DayPreview({ value }: { value: Rhythm }) {
+  const p = useTheme();
+  const preview = dayPreview(value);
+  if (!preview) return null;
+  const pct = (x: number) => `${(x * 100).toFixed(2)}%` as const;
+  return (
+    <View style={[styles.preview, { borderBottomColor: p.line }]} accessible accessibilityLabel={preview.summary}>
+      <View style={[styles.track, { backgroundColor: p.surface2 }]}>
+        <LinearGradient
+          colors={brandGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={[styles.span, { left: pct(preview.start), width: pct(preview.end - preview.start) }]}
+        />
+        <View style={[styles.dot, { left: pct(preview.morning), backgroundColor: p.task, borderColor: p.surface }]} />
+      </View>
+      <View style={styles.marks}>
+        {MARKS.map((m) => (
+          <Text key={m} style={[styles.mark, { color: p.ink3 }]}>
+            {m}
+          </Text>
+        ))}
+      </View>
+      <Text style={[type.footnote, styles.summary, { color: p.ink2 }]}>{preview.summary}</Text>
+    </View>
+  );
+}
+
+/** Les trois heures du rythme, en lignes (à poser dans une carte), sous la frise de la journée. */
 export function RhythmFields({ value, onChange }: { value: Rhythm; onChange: (r: Rhythm) => void }) {
   const p = useTheme();
   return (
     <View>
+      <DayPreview value={value} />
       <TimeRow icon="sunny" tint="#e9a23b" label="Réveil" value={value.dayStart} onChange={(dayStart) => onChange({ ...value, dayStart })} />
       <TimeRow icon="moon" tint={p.school} label="Coucher" value={value.dayEnd} onChange={(dayEnd) => onChange({ ...value, dayEnd })} />
       <TimeRow
@@ -130,4 +163,11 @@ const styles = StyleSheet.create({
   stepButton: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   time: { fontSize: 17, fontWeight: "600", fontVariant: ["tabular-nums"], minWidth: 52, textAlign: "center" },
   choices: { gap: 10 },
+  preview: { paddingTop: 14, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  track: { height: 12, borderRadius: 6, justifyContent: "center" },
+  span: { position: "absolute", top: 0, bottom: 0, borderRadius: 6 },
+  dot: { position: "absolute", width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, marginLeft: -7 },
+  marks: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
+  mark: { fontSize: 11, fontWeight: "500", fontVariant: ["tabular-nums"] },
+  summary: { marginTop: 8 },
 });

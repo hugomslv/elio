@@ -2,8 +2,8 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import type { ComponentProps } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, type ComponentProps } from "react";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { ElioMark } from "../../components/ElioMark";
 import { OnboardingFrame } from "../../components/Onboarding";
 import { Rise } from "../../components/Rise";
@@ -16,6 +16,30 @@ const POINTS: { icon: ComponentProps<typeof Ionicons>["name"]; text: string }[] 
   { icon: "sparkles", text: "Si ta journée bouge, je réorganise tout et je te préviens." },
 ];
 
+/** Le logo posé sur deux halos corail, le plus large respire doucement. */
+function Hero() {
+  const p = useTheme();
+  const breath = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breath, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(breath, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [breath]);
+  const scale = breath.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
+  return (
+    <View style={styles.hero}>
+      <Animated.View style={[styles.halo, styles.haloOuter, { backgroundColor: p.accentSoft, transform: [{ scale }] }]} />
+      <View style={[styles.halo, styles.haloInner, { backgroundColor: p.accentSoft }]} />
+      <ElioMark size={88} />
+    </View>
+  );
+}
+
 export default function WelcomeStep() {
   const p = useTheme();
   const { finishOnboarding } = useProfile();
@@ -25,9 +49,9 @@ export default function WelcomeStep() {
   return (
     <OnboardingFrame
       step={1}
-      hero={<ElioMark size={88} />}
+      hero={<Hero />}
       title="Salut, moi c'est Elio."
-      subtitle="Ton assistant de la vie de tous les jours. On règle l'essentiel en moins d'une minute."
+      subtitle="Je range ta semaine entre tes cours, ton boulot et tout le reste. On règle l'essentiel en moins d'une minute."
       primary={{ label: "On commence", onPress: () => router.push("/onboarding/name") }}
       onSkip={finishOnboarding}
     >
@@ -46,6 +70,10 @@ export default function WelcomeStep() {
 }
 
 const styles = StyleSheet.create({
+  hero: { width: 168, height: 168, alignItems: "center", justifyContent: "center", marginLeft: -40, marginBottom: -20 },
+  halo: { position: "absolute", borderRadius: 999 },
+  haloOuter: { width: 168, height: 168, opacity: 0.6 },
+  haloInner: { width: 124, height: 124 },
   points: { gap: 18 },
   point: { flexDirection: "row", alignItems: "center", gap: 14 },
   icon: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },

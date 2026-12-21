@@ -47,8 +47,8 @@ export default function RhythmStep() {
   return (
     <OnboardingFrame
       step={3}
-      title="Ton rythme"
-      subtitle={`${hello}Je ne place rien en dehors de tes heures.`}
+      title="Tes journées, ça ressemble à quoi ?"
+      subtitle={`${hello}Je ne place rien en dehors de ces heures.`}
       primary={{ label: "Continuer", onPress: submit, disabled: !!issue, busy }}
       onSkip={next}
       error={issue ?? saveError}

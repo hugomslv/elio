@@ -65,6 +65,20 @@ Après la connexion, l'app montre un écran « Elio t'envoie ta journée chaque 
 4. Pour l'App Store (licence Apple requise), `eas build` crée la clé APNs et la confie à Expo.
    Si tu actives « Enhanced security for push notifications » sur expo.dev, ajoute `EXPO_ACCESS_TOKEN` sur Vercel.
 
+### Partager un message vers Elio (iPhone)
+
+WhatsApp et iMessage n'ont pas d'API : on partage à Elio un message, une capture d'écran ou un lien
+(Partager > « Ranger avec Elio »). L'écran « Partagé avec Elio » montre l'aperçu, propose d'ajouter un mot,
+puis affiche ce qu'Elio a rangé (agenda, tâches, personnes, notes) et, si une réponse est attendue,
+un brouillon à copier. Elio n'envoie jamais de message à ta place.
+
+- Côté serveur : `POST /api/share` (`server/lib/share.ts`). Claude Haiku lit les captures, puis le flux habituel range tout.
+  Au plus 3 images JPEG/PNG/WebP/GIF de 3 Mo chacune (l'app les réduit avant l'envoi, ~300 Ko).
+- Côté app : `expo-share-intent` ajoute une extension de partage iOS (app group `group.ch.elio.app`).
+  **Elle ne marche pas dans Expo Go** (l'app y fonctionne normalement, sans le partage) : il faut un build
+  de développement (`npx eas-cli@latest build --profile development --platform ios`, licence Apple requise)
+  ou `npx expo run:ios` sur un Mac avec Xcode.
+
 ## Mise en ligne
 
 1. Supabase : créer un projet, coller `server/supabase/migrations/ (dans l'ordre)` dans SQL Editor, activer la connexion par e-mail (code à 6 chiffres).

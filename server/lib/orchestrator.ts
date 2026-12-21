@@ -118,6 +118,7 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
             deadline: a.deadline,
             earliest: a.earliest,
             priority: a.priority,
+            school_ok: a.schoolOk,
           })
           .select()
           .single(),

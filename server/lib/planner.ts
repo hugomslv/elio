@@ -22,7 +22,7 @@ export type FlexTask = {
   earliest: string | null;
   priority: number; // plus grand = plus important
   postponeCount: number;
-  /** La tâche peut se faire pendant un cours. Pas utilisé en V1 (réglage « rien pendant l'école »). */
+  /** La tâche peut se faire pendant un cours (si le réglage `schoolTasks` vaut « small » et qu'elle est courte). */
   schoolOk: boolean;
 };
 
@@ -33,6 +33,12 @@ export type Settings = {
   bufferMin: number; // marge autour des rendez-vous fixes (trajets)
   horizonDays: number; // jusqu'où chercher sans date limite
   maxPostpones: number; // après ce nombre de reports, on demande
+  morningTime: string; // "07:00" : heure du programme du jour
+  eveningTime: string; // "21:00" : heure du bilan du soir
+  /** auto = Elio déplace seul et prévient ; ask = Elio propose et attend un « oui ». */
+  moveMode: "auto" | "ask";
+  /** none = rien pendant les cours ; small = petites tâches (≤ 20 min, marquées schoolOk) autorisées. */
+  schoolTasks: "none" | "small";
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -45,7 +51,19 @@ export const DEFAULT_SETTINGS: Settings = {
   bufferMin: 15,
   horizonDays: 14,
   maxPostpones: 3,
+  morningTime: "07:00",
+  eveningTime: "21:00",
+  moveMode: "auto",
+  schoolTasks: "none",
 };
+
+/** Durée maximale d'une tâche qu'on peut glisser pendant un cours. */
+export const SCHOOL_TASK_MAX_MIN = 20;
+
+/** Vrai si la tâche peut être placée pendant un cours, selon les réglages. */
+export function fitsDuringSchool(task: FlexTask, s: Settings): boolean {
+  return s.schoolTasks === "small" && task.schoolOk && task.durationMin <= SCHOOL_TASK_MAX_MIN;
+}
 
 export function overlaps(a: Interval, b: Interval): boolean {
   return a.start < b.end && b.start < a.end;
@@ -98,7 +116,9 @@ export function findSlot(task: FlexTask, busy: Busy[], s: Settings, now: number,
   const lastDay = task.deadline ?? addDays(today, s.horizonDays - 1);
   if (lastDay < from) return null;
   const days = daysBetween(from, lastDay) + 1;
-  const free = freeSlots(allowedWindows(from, days, s), busy, s);
+  // Une petite tâche autorisée pendant les cours ignore les cours (et leur marge), pas le reste.
+  const blocking = fitsDuringSchool(task, s) ? busy.filter((b) => b.kind !== "school") : busy;
+  const free = freeSlots(allowedWindows(from, days, s), blocking, s);
   const need = task.durationMin * MIN;
   for (const slot of free) {
     const start = Math.max(slot.start, roundUp(now, 15));

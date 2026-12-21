@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, findSlot, resolveConflicts, rollover, type Busy, type FlexTask } from "@/lib/planner";
+import { DEFAULT_SETTINGS, findSlot, fitsDuringSchool, resolveConflicts, rollover, type Busy, type FlexTask } from "@/lib/planner";
 import { localToMs, msToLocal, humanSlot } from "@/lib/time";
 
 const at = (date: string, time: string) => localToMs(date, time);
@@ -104,5 +104,47 @@ describe("rollover : bilan du soir", () => {
     const urgent = { ...german, id: "urgent", title: "Dossier", priority: 3 };
     const moves = rollover([german, urgent], busy, DEFAULT_SETTINGS, at("2026-12-26", "21:00"), "2026-12-27");
     expect(moves[0]).toMatchObject({ kind: "moved", taskId: "urgent" });
+  });
+});
+
+describe("schoolTasks : petites tâches pendant les cours", () => {
+  const today = "2026-12-28";
+  const now = at(today, "07:00");
+  const cours: Busy[] = [{ id: "cours", title: "Maths", kind: "school", start: at(today, "07:00"), end: at(today, "11:45") }];
+  const vocab: FlexTask = { ...german, id: "vocab", title: "Vocabulaire", durationMin: 15, schoolOk: true };
+  const small = { ...DEFAULT_SETTINGS, schoolTasks: "small" as const };
+
+  it("par défaut, rien pendant l'école", () => {
+    expect(DEFAULT_SETTINGS.schoolTasks).toBe("none");
+    const slot = findSlot(vocab, cours, DEFAULT_SETTINGS, now, today)!;
+    expect(local(slot.start)).toBe("2026-12-28 13:00");
+  });
+
+  it("avec « small », une tâche courte marquée schoolOk se place pendant le cours", () => {
+    const slot = findSlot(vocab, cours, small, now, today)!;
+    expect(local(slot.start)).toBe("2026-12-28 07:00");
+  });
+
+  it("une tâche de plus de 20 minutes reste en dehors des cours", () => {
+    const long = { ...vocab, durationMin: 25 };
+    expect(fitsDuringSchool(long, small)).toBe(false);
+    expect(local(findSlot(long, cours, small, now, today)!.start)).toBe("2026-12-28 13:00");
+  });
+
+  it("une tâche non marquée schoolOk reste en dehors des cours", () => {
+    const notOk = { ...vocab, schoolOk: false };
+    expect(fitsDuringSchool(notOk, small)).toBe(false);
+    expect(local(findSlot(notOk, cours, small, now, today)!.start)).toBe("2026-12-28 13:00");
+  });
+
+  it("les rendez-vous fixes et les autres tâches bloquent toujours", () => {
+    const busy: Busy[] = [
+      ...cours,
+      { id: "dentiste", title: "Dentiste", kind: "fixed", start: at(today, "07:00"), end: at(today, "08:00") },
+      { id: "autre", title: "Autre", kind: "flexible", start: at(today, "08:15"), end: at(today, "09:00") },
+    ];
+    const slot = findSlot(vocab, busy, small, now, today)!;
+    // 8 h 15 de marge après le dentiste, puis la tâche « autre » jusqu'à 9 h.
+    expect(local(slot.start)).toBe("2026-12-28 09:00");
   });
 });

@@ -34,6 +34,7 @@ export const Action = z.discriminatedUnion("type", [
     deadline: date.nullable(),
     earliest: date.nullable().describe("Pas avant cette date"),
     priority: z.number().int().describe("1 normal, 2 important, 3 urgent"),
+    schoolOk: z.boolean().describe("true si la tâche peut se faire discrètement pendant un cours (ex. apprendre du vocabulaire)"),
   }),
   z.object({
     type: z.literal("complete_task"),

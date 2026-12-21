@@ -8,9 +8,17 @@ import type { EventInput } from "./types";
 /** Propriété ics qui porte l'id de la tâche d'Elio (node-ical la lit sans le préfixe X-). */
 const TASK_PROP = "X-ELIO-TASK";
 
-/** Échappe un texte ics : antislash, point-virgule, virgule et retours à la ligne. */
+/**
+ * Échappe un texte ics : antislash, point-virgule, virgule et retours à la ligne (CRLF, LF ou CR seul).
+ * Les autres caractères de contrôle, interdits par la RFC 5545, sont retirés : un titre ne peut pas ouvrir de ligne.
+ */
 export function escapeText(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return s
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r\n|\r|\n|\u2028|\u2029/g, "\\n")
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
 }
 
 /** Plie une ligne à 75 octets au plus (RFC 5545 §3.1), sans couper un caractère UTF-8. */

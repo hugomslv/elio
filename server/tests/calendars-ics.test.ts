@@ -36,6 +36,11 @@ describe("génération ics", () => {
 
   it("échappe et plie les lignes longues sans couper un caractère", () => {
     expect(escapeText("a\\b;c,d\ne")).toBe("a\\\\b\\;c\\,d\\ne");
+    // Injection de lignes par un titre : CR seul, CRLF, séparateurs Unicode et caractères de contrôle.
+    expect(escapeText("x\rEND:VEVENT\r\nBEGIN:VALARM\u2028y\u0000\u001b")).toBe("x\\nEND:VEVENT\\nBEGIN:VALARM\\ny");
+    const ics = buildEvent({ uid: "u@elio", title: "a\rDTSTART:19700101T000000Z", start: 0, end: 3_600_000 }, 0);
+    expect(ics.split(/\r\n|\r|\n/).filter((l) => l.startsWith("DTSTART"))).toEqual(["DTSTART:19700101T000000Z"]);
+    expect(ics).toContain("SUMMARY:a\\nDTSTART:19700101T000000Z\r\n");
     const folded = foldLine(`SUMMARY:${"é".repeat(60)}`);
     for (const line of folded.split("\r\n")) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
     expect(folded.replace(/\r\n /g, "")).toBe(`SUMMARY:${"é".repeat(60)}`);

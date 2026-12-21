@@ -2,10 +2,13 @@
 
 import ical from "node-ical";
 import type { Busy } from "./planner";
+import { safeFetch, UnsafeUrl } from "./safeFetch";
 
 export async function listSchool(url: string | null, from: number, to: number): Promise<Busy[]> {
   if (!url) return [];
-  const data = await ical.async.fromURL(url);
+  const res = await safeFetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: "text/calendar" } });
+  if (!res.ok) throw new Error(`HyperPlanning a répondu ${res.status}`);
+  const data = await ical.async.parseICS(await res.text());
   const out: Busy[] = [];
   for (const [key, item] of Object.entries(data)) {
     if (!item || item.type !== "VEVENT") continue;
@@ -31,8 +34,9 @@ export function looksLikeIcal(text: string): boolean {
 export async function checkIcalUrl(url: string): Promise<string | null> {
   let res: Response;
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: "text/calendar" } });
-  } catch {
+    res = await safeFetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: "text/calendar" } });
+  } catch (err) {
+    if (err instanceof UnsafeUrl) return "Ce lien ne pointe pas vers un site public. Copie le lien iCal donné par HyperPlanning.";
     return "Impossible d'ouvrir ce lien HyperPlanning. Vérifie qu'il est complet et réessaie.";
   }
   if (!res.ok) return `HyperPlanning a répondu ${res.status} : le lien a peut-être expiré. Copie à nouveau le lien iCal depuis HyperPlanning.`;

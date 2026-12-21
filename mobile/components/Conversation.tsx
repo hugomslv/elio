@@ -1,19 +1,21 @@
-// Bulles des échanges récents avec Elio, et l'indicateur « Elio écrit » (trois points).
+// Échanges récents avec Elio (écran Parler) : tes messages à droite en verre teinté cyan,
+// les réponses d'Elio à gauche avec la mascotte, et l'indicateur « Elio réfléchit » (trois points).
 
-import { Ionicons } from "@expo/vector-icons";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef, type ReactNode } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import type { ChatMessage } from "../lib/chat";
-import { raised, radius, type, useTheme } from "../theme";
+import { glass, radius, type, useTheme } from "../theme";
 import { ElioMark } from "./ElioMark";
+import { Icon } from "./Icon";
 import { Rise } from "./Rise";
+import { Button } from "./ui";
 
 /** Ligne d'Elio : son logo à gauche, la bulle à droite. */
-function FromElio({ children }: { children: ReactNode }) {
+function FromElio({ children, thinking = false }: { children: ReactNode; thinking?: boolean }) {
   return (
     <View style={styles.elioRow}>
-      <ElioMark size={26} flat />
+      <ElioMark size={24} mood={thinking ? "reflechit" : "repos"} />
       {children}
     </View>
   );
@@ -23,35 +25,33 @@ function Bubble({ m }: { m: ChatMessage }) {
   const p = useTheme();
   if (m.from === "me") {
     return (
-      <View style={[styles.bubble, styles.me, { backgroundColor: p.accent }]}>
-        <Text style={[type.callout, { color: "white" }]}>{m.text}</Text>
+      <View style={[styles.bubble, styles.me, { backgroundColor: p.accentSoft, borderColor: p.accentEdge }]}>
+        <Text style={[type.body, { color: p.ink }]}>{m.text}</Text>
       </View>
     );
   }
   if (m.from === "notice") {
     return (
-      <View style={[styles.notice, { backgroundColor: p.accentSoft }]} accessibilityLiveRegion="polite">
+      <View style={[styles.notice, glass(p)]} accessibilityLiveRegion="polite">
         <View style={styles.noticeRow}>
-          <Ionicons name="sparkles" size={16} color={p.accent} style={{ marginTop: 2 }} />
+          <Icon name="spark" size={16} color={p.accent} style={{ marginTop: 2 }} />
           <Text style={[type.callout, { color: p.ink, flex: 1 }]}>{m.text}</Text>
         </View>
         {m.action ? (
-          <Pressable
+          <Button
+            label={m.action.label}
             onPress={() => WebBrowser.openBrowserAsync(m.action!.url)}
-            style={({ pressed }) => [styles.action, { backgroundColor: p.accent }, pressed && { opacity: 0.85 }]}
-            accessibilityRole="link"
-          >
-            <Text style={styles.actionText}>{m.action.label}</Text>
-            <Ionicons name="arrow-forward" size={14} color="white" />
-          </Pressable>
+            small
+            style={styles.action}
+          />
         ) : null}
       </View>
     );
   }
   return (
     <FromElio>
-      <View style={[styles.bubble, styles.elio, { backgroundColor: p.surface }, raised(p)]}>
-        <Text style={[type.callout, { color: p.ink }]} selectable>
+      <View style={[styles.bubble, styles.elio, glass(p)]}>
+        <Text style={[type.body, { color: p.ink }]} selectable>
           {m.text}
         </Text>
       </View>
@@ -85,9 +85,9 @@ function Dot({ index }: { index: number }) {
 function Thinking() {
   const p = useTheme();
   return (
-    <FromElio>
+    <FromElio thinking>
       <View
-        style={[styles.bubble, styles.elio, styles.typing, { backgroundColor: p.surface }, raised(p)]}
+        style={[styles.bubble, styles.elio, styles.typing, glass(p)]}
         accessibilityLabel="Elio réfléchit"
         accessibilityLiveRegion="polite"
       >
@@ -118,25 +118,14 @@ export function Conversation({ messages, thinking }: { messages: ChatMessage[]; 
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 10, marginBottom: 32 },
+  list: { gap: 12 },
   elioRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   bubble: { borderRadius: radius, paddingVertical: 11, paddingHorizontal: 15, maxWidth: "84%" },
-  me: { alignSelf: "flex-end", borderBottomRightRadius: 6 },
+  me: { alignSelf: "flex-end", borderBottomRightRadius: 6, borderWidth: 1 },
   elio: { borderBottomLeftRadius: 6, flexShrink: 1 },
   typing: { flexDirection: "row", gap: 5, paddingVertical: 16, paddingHorizontal: 16 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   notice: { borderRadius: radius, padding: 14 },
   noticeRow: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
-  action: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    alignSelf: "flex-start",
-    marginTop: 12,
-    marginLeft: 26,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 99,
-  },
-  actionText: { color: "white", fontWeight: "600", fontSize: 14 },
+  action: { alignSelf: "flex-start", marginTop: 12, marginLeft: 26 },
 });

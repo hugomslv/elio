@@ -1,19 +1,15 @@
 // Réglage du rythme (réveil, coucher, to-do du matin) et du mode de déplacement des tâches.
 // Partagé entre l'introduction et l'écran Réglages.
 
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { LinearGradient } from "expo-linear-gradient";
-import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { dayPreview, stepSlot, timeSlots } from "../lib/onboarding";
 import type { MoveMode, Rhythm } from "../lib/types";
-import { brandGradient, type, useTheme } from "../theme";
+import { font, type, useTheme } from "../theme";
+import { Icon, type IconName } from "./Icon";
 import { ChoiceCard } from "./Onboarding";
 
 const SLOTS = timeSlots();
-
-type IconName = ComponentProps<typeof Ionicons>["name"];
 
 /** Sélecteur d'heure par pas de 30 minutes : « − 07:30 + ». */
 export function TimeStepper({ value, onChange, label }: { value: string; onChange: (t: string) => void; label: string }) {
@@ -33,7 +29,7 @@ export function TimeStepper({ value, onChange, label }: { value: string; onChang
       accessibilityRole="button"
       accessibilityLabel={`${label} : ${delta > 0 ? "30 minutes plus tard" : "30 minutes plus tôt"}`}
     >
-      <Ionicons name={delta > 0 ? "add" : "remove"} size={20} color={p.ink} />
+      <Icon name={delta > 0 ? "plus" : "minus"} size={18} color={p.ink} />
     </Pressable>
   );
   return (
@@ -72,9 +68,7 @@ function TimeRow({
   const p = useTheme();
   return (
     <View style={[styles.row, !last && { borderBottomColor: p.line, borderBottomWidth: StyleSheet.hairlineWidth }]}>
-      <View style={[styles.rowIcon, { backgroundColor: tint }]}>
-        <Ionicons name={icon} size={16} color="white" />
-      </View>
+      <Icon name={icon} size={19} color={tint} />
       <View style={{ flex: 1 }}>
         <Text style={[type.body, { color: p.ink }]}>{label}</Text>
         {hint ? <Text style={[type.footnote, { color: p.ink3 }]}>{hint}</Text> : null}
@@ -86,7 +80,7 @@ function TimeRow({
 
 const MARKS = ["0 h", "6 h", "12 h", "18 h", "24 h"];
 
-/** Frise de 24 h : la plage éveillée en corail, la to-do du matin en point vert, et une phrase. */
+/** Frise de 24 h : la plage éveillée en cyan, la to-do du matin en point blanc, et une phrase. */
 function DayPreview({ value }: { value: Rhythm }) {
   const p = useTheme();
   const preview = dayPreview(value);
@@ -95,13 +89,8 @@ function DayPreview({ value }: { value: Rhythm }) {
   return (
     <View style={[styles.preview, { borderBottomColor: p.line }]} accessible accessibilityLabel={preview.summary}>
       <View style={[styles.track, { backgroundColor: p.surface2 }]}>
-        <LinearGradient
-          colors={brandGradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={[styles.span, { left: pct(preview.start), width: pct(preview.end - preview.start) }]}
-        />
-        <View style={[styles.dot, { left: pct(preview.morning), backgroundColor: p.task, borderColor: p.surface }]} />
+        <View style={[styles.span, { backgroundColor: p.accent, left: pct(preview.start), width: pct(preview.end - preview.start) }]} />
+        <View style={[styles.dot, { left: pct(preview.morning), backgroundColor: p.ink, borderColor: p.bg }]} />
       </View>
       <View style={styles.marks}>
         {MARKS.map((m) => (
@@ -121,11 +110,11 @@ export function RhythmFields({ value, onChange }: { value: Rhythm; onChange: (r:
   return (
     <View>
       <DayPreview value={value} />
-      <TimeRow icon="sunny" tint="#e9a23b" label="Réveil" value={value.dayStart} onChange={(dayStart) => onChange({ ...value, dayStart })} />
-      <TimeRow icon="moon" tint={p.school} label="Coucher" value={value.dayEnd} onChange={(dayEnd) => onChange({ ...value, dayEnd })} />
+      <TimeRow icon="sun" tint={p.ink2} label="Réveil" value={value.dayStart} onChange={(dayStart) => onChange({ ...value, dayStart })} />
+      <TimeRow icon="moon" tint={p.ink2} label="Coucher" value={value.dayEnd} onChange={(dayEnd) => onChange({ ...value, dayEnd })} />
       <TimeRow
-        icon="list"
-        tint={p.task}
+        icon="check"
+        tint={p.accent}
         label="To-do du matin"
         hint="Elio t'envoie ta journée"
         value={value.morningTime}
@@ -158,16 +147,15 @@ export function MoveModePicker({ value, onChange }: { value: MoveMode; onChange:
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, minHeight: 60 },
-  rowIcon: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center" },
-  stepper: { flexDirection: "row", alignItems: "center", gap: 6 },
+    stepper: { flexDirection: "row", alignItems: "center", gap: 6 },
   stepButton: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  time: { fontSize: 17, fontWeight: "600", fontVariant: ["tabular-nums"], minWidth: 52, textAlign: "center" },
+  time: { fontFamily: font.monoSemibold, fontSize: 16, fontVariant: ["tabular-nums"], minWidth: 56, textAlign: "center" },
   choices: { gap: 10 },
   preview: { paddingTop: 14, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  track: { height: 12, borderRadius: 6, justifyContent: "center" },
-  span: { position: "absolute", top: 0, bottom: 0, borderRadius: 6 },
+  track: { height: 10, borderRadius: 5, justifyContent: "center" },
+  span: { position: "absolute", top: 0, bottom: 0, borderRadius: 5 },
   dot: { position: "absolute", width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, marginLeft: -7 },
   marks: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
-  mark: { fontSize: 11, fontWeight: "500", fontVariant: ["tabular-nums"] },
+  mark: { fontFamily: font.mono, fontSize: 10.5, fontVariant: ["tabular-nums"] },
   summary: { marginTop: 8 },
 });

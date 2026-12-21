@@ -1,9 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { LinkedItem } from "../lib/types";
 import { type, useTheme } from "../theme";
 import { Avatar } from "./Avatar";
+import { Icon } from "./Icon";
 import { Card } from "./ui";
 
 /** Ouvre une note ou une fiche personne. */
@@ -12,7 +12,7 @@ export function openLinked(item: Pick<LinkedItem, "type" | "id">) {
   else router.push(`/note/${item.id}`);
 }
 
-/** Liste de liens (sortants ou rétroliens) : avatar pour les personnes, pastille pour les notes. */
+/** Liste de liens (sortants ou rétroliens) : avatar pour les personnes, icône de note sinon. */
 export function LinkedList({ items, empty }: { items: LinkedItem[]; empty: string }) {
   const p = useTheme();
   if (!items.length) return <Text style={[type.footnote, styles.empty, { color: p.ink3 }]}>{empty}</Text>;
@@ -31,16 +31,16 @@ export function LinkedList({ items, empty }: { items: LinkedItem[]; empty: strin
           accessibilityLabel={`${item.type === "person" ? "Personne" : "Note"} : ${item.label}`}
         >
           {item.type === "person" ? (
-            <Avatar name={item.label} size={26} />
+            <Avatar name={item.label} size={32} />
           ) : (
-            <View style={[styles.noteDot, { backgroundColor: p.schoolSoft }]}>
-              <Ionicons name="document-text-outline" size={14} color={p.school} />
+            <View style={[styles.noteDot, { borderColor: p.edge }]}>
+              <Icon name="note" size={16} color={p.school} />
             </View>
           )}
           <Text style={[type.callout, { color: p.ink, flex: 1 }]} numberOfLines={1}>
             {item.label}
           </Text>
-          <Ionicons name="chevron-forward" size={16} color={p.ink3} />
+          <Icon name="chev" size={18} color={p.ink3} />
         </Pressable>
       ))}
     </Card>
@@ -48,8 +48,8 @@ export function LinkedList({ items, empty }: { items: LinkedItem[]; empty: strin
 }
 
 const styles = StyleSheet.create({
-  card: { paddingVertical: 4 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 },
-  noteDot: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
-  empty: { marginLeft: 4 },
+  card: { paddingVertical: 2 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 },
+  noteDot: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  empty: { marginLeft: 2 },
 });

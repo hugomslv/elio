@@ -18,7 +18,7 @@ Tout est dans **[docs/mise-en-route.md](docs/mise-en-route.md)** : guide pas à 
 | `server/` | Le cerveau d'Elio : API Next.js (Vercel), planificateur, Claude, Google Agenda, HyperPlanning, notifications, routines du matin et du soir |
 | `server/supabase/migrations/` | La base de données, multi-utilisateur (dans l'ordre ; `all_migrations.sql` les réunit pour un projet neuf) |
 | `server/tests/` | Tests du planificateur, des routines et du reste (`npm test`) |
-| `mobile/` | L'app iPhone (Expo, React Native) : connexion, introduction, Aujourd'hui, Courrier, parler à Elio, Personnes, Notes et graphe |
+| `mobile/` | L'app iPhone (Expo, React Native), design « Verre de nuit » : connexion, introduction, Aujourd'hui (to-do avec colis et mails), Agenda, Parler (la mascotte Elio, qui suit ton doigt et danse quand tu parles), Personnes, Notes et graphe, Courrier, Réglages |
 
 ## Comment Elio décide
 
@@ -61,6 +61,14 @@ vise le build de développement (`expo-dev-client`, profil `development` de `mob
 
 Commandes utiles dans `mobile/` : `npm test` (tests de la logique pure), `npm run typecheck`,
 `npm run icons` (régénère l'icône et le splash dans `assets/`).
+
+### La mascotte Elio
+
+Le logo est un petit personnage (`mobile/components/ElioMascot.tsx`) : il cligne, flotte, suit des yeux ton doigt
+et l'inclinaison du téléphone. Sur l'écran Parler, il écoute (il tremble et sautille à chaque mot dicté), réfléchit pendant la réponse,
+est content quand c'est fait et dort la nuit. L'app n'utilise pas le micro elle-même : la dictée reste
+celle du clavier iPhone, sans autorisation à donner.
+Avec « Réduire les animations » (Réglages iOS > Accessibilité), il reste immobile.
 
 ### Notifications sur l'iPhone
 

@@ -1,14 +1,12 @@
 // « Partagé avec Elio » : aperçu de ce qui arrive du bouton Partager d'iOS, un mot facultatif,
 // puis ce qu'Elio a rangé et, si une réponse est attendue, un brouillon à copier (Elio n'envoie rien).
 
-import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -21,7 +19,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ElioMark } from "../components/ElioMark";
+import { Icon, type IconName } from "../components/Icon";
 import { Rise } from "../components/Rise";
+import { Button, Eyebrow, IconButton } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { SITE_URL } from "../lib/env";
 import { chatNotice, type Notice } from "../lib/errors";
@@ -29,15 +29,13 @@ import { usePeople } from "../lib/people";
 import { SHARE_AVAILABLE, usePendingShare, useSendShare } from "../lib/share";
 import { displayUrl, resultTitle, SHARE_LIMITS, shareTitle, type SavedItem, type SharedContent, type ShareResult } from "../lib/shareLogic";
 import { useToday } from "../lib/today";
-import { raised, radius, space, type, useTheme, type Palette } from "../theme";
-
-type IconName = ComponentProps<typeof Ionicons>["name"];
+import { font, glass, radius, space, type, useTheme, type Palette } from "../theme";
 
 const KIND: Record<SavedItem["kind"], { icon: IconName; label: string; tone: (p: Palette) => [string, string] }> = {
-  event: { icon: "calendar-outline", label: "Agenda", tone: (p) => [p.accent, p.accentSoft] },
-  task: { icon: "checkmark-circle-outline", label: "À faire", tone: (p) => [p.task, p.taskSoft] },
-  person: { icon: "person-outline", label: "Personne", tone: (p) => [p.school, p.schoolSoft] },
-  note: { icon: "document-text-outline", label: "Note", tone: (p) => [p.ink2, p.surface2] },
+  event: { icon: "cal", label: "Agenda", tone: (p) => [p.school, p.schoolSoft] },
+  task: { icon: "check", label: "À faire", tone: (p) => [p.accent, p.accentSoft] },
+  person: { icon: "user", label: "Personne", tone: (p) => [p.neutral, p.neutralSoft] },
+  note: { icon: "note", label: "Note", tone: (p) => [p.ink2, p.surface] },
 };
 
 export default function ShareScreen() {
@@ -103,18 +101,10 @@ export default function ShareScreen() {
       >
         <View style={styles.top}>
           <View style={styles.brand}>
-            <ElioMark size={30} flat />
-            <Text style={[type.eyebrow, { color: p.accent }]}>Partagé avec Elio</Text>
+            <ElioMark size={28} />
+            <Eyebrow>Partagé avec Elio</Eyebrow>
           </View>
-          <Pressable
-            onPress={close}
-            hitSlop={12}
-            style={[styles.close, { backgroundColor: p.surface2 }]}
-            accessibilityRole="button"
-            accessibilityLabel="Fermer"
-          >
-            <Ionicons name="close" size={18} color={p.ink2} />
-          </Pressable>
+          <IconButton icon="x" label="Fermer" onPress={close} />
         </View>
 
         {!content ? (
@@ -124,7 +114,7 @@ export default function ShareScreen() {
         ) : (
           <>
             <Rise index={0}>
-              <Text style={[type.largeTitle, { color: p.ink }]} accessibilityRole="header">
+              <Text style={[type.largeTitle, { color: p.ink, fontSize: 26, lineHeight: 32 }]} accessibilityRole="header">
                 {shareTitle(content)}
               </Text>
               <Text style={[type.callout, { color: p.ink2, marginTop: 6 }]}>
@@ -137,7 +127,7 @@ export default function ShareScreen() {
             </Rise>
 
             <Rise index={2}>
-              <View style={[styles.noteBox, { backgroundColor: p.surface, borderColor: p.line }]}>
+              <View style={[styles.noteBox, glass(p)]}>
                 <TextInput
                   value={note}
                   onChangeText={setNote}
@@ -147,6 +137,7 @@ export default function ShareScreen() {
                   multiline
                   maxLength={SHARE_LIMITS.maxNoteChars}
                   selectionColor={p.accent}
+                  keyboardAppearance="dark"
                   editable={!busy}
                   accessibilityLabel="Ajoute un mot"
                 />
@@ -156,29 +147,7 @@ export default function ShareScreen() {
             {error ? <ErrorNotice notice={error} /> : null}
 
             <Rise index={3}>
-              <Pressable
-                onPress={ranger}
-                disabled={busy}
-                style={({ pressed }) => [
-                  styles.button,
-                  { backgroundColor: p.accent, opacity: busy ? 0.85 : 1 },
-                  pressed && { transform: [{ scale: 0.98 }] },
-                ]}
-                accessibilityRole="button"
-                accessibilityState={{ busy }}
-              >
-                {busy ? (
-                  <View style={styles.busy}>
-                    <ActivityIndicator color="white" />
-                    <Text style={styles.buttonText}>Elio range…</Text>
-                  </View>
-                ) : (
-                  <View style={styles.busy}>
-                    <Ionicons name="sparkles" size={18} color="white" />
-                    <Text style={styles.buttonText}>Ranger</Text>
-                  </View>
-                )}
-              </Pressable>
+              <Button label={busy ? "Elio range…" : "Ranger"} icon="spark" onPress={ranger} busy={busy} />
             </Rise>
           </>
         )}
@@ -193,7 +162,7 @@ function Preview({ content }: { content: SharedContent }) {
   const [expanded, setExpanded] = useState(false);
   const long = (content.text?.length ?? 0) > 280;
   return (
-    <View style={[styles.card, { backgroundColor: p.surface }, raised(p)]}>
+    <View style={[styles.card, glass(p)]}>
       {content.images.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shots}>
           {content.images.map((img) => (
@@ -202,7 +171,7 @@ function Preview({ content }: { content: SharedContent }) {
               source={{ uri: img.uri }}
               style={[
                 styles.shot,
-                { backgroundColor: p.surface2, aspectRatio: img.width && img.height ? img.width / img.height : 0.5 },
+                { backgroundColor: p.surface, aspectRatio: img.width && img.height ? img.width / img.height : 0.5 },
               ]}
               resizeMode="cover"
               accessibilityLabel="Capture partagée"
@@ -218,15 +187,15 @@ function Preview({ content }: { content: SharedContent }) {
             </Text>
           </View>
           {long ? (
-            <Text style={[type.footnote, { color: p.accent, fontWeight: "600", marginTop: 6 }]}>
+            <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold, marginTop: 6 }]}>
               {expanded ? "Réduire" : "Voir tout"}
             </Text>
           ) : null}
         </Pressable>
       ) : null}
       {content.url ? (
-        <View style={[styles.link, { backgroundColor: p.surface2 }]}>
-          <Ionicons name="link" size={16} color={p.ink2} />
+        <View style={[styles.link, { backgroundColor: p.surface }]}>
+          <Icon name="link" size={16} color={p.ink2} />
           <Text style={[type.footnote, { color: p.ink2, flex: 1 }]} numberOfLines={1}>
             {displayUrl(content.url)}
           </Text>
@@ -242,7 +211,7 @@ function Result({ result, onDone }: { result: ShareResult; onDone: () => void })
   return (
     <>
       <Rise index={0}>
-        <Text style={[type.largeTitle, { color: p.ink }]} accessibilityRole="header">
+        <Text style={[type.largeTitle, { color: p.ink, fontSize: 26, lineHeight: 32 }]} accessibilityRole="header">
           {resultTitle(result)}
         </Text>
         {result.source ? (
@@ -252,14 +221,14 @@ function Result({ result, onDone }: { result: ShareResult; onDone: () => void })
 
       {result.saved.length ? (
         <Rise index={1}>
-          <View style={[styles.card, { backgroundColor: p.surface, gap: 12 }, raised(p)]}>
+          <View style={[styles.card, glass(p), { gap: 12 }]}>
             {result.saved.map((item, i) => {
               const k = KIND[item.kind];
               const [fg, bg] = k.tone(p);
               return (
                 <View key={`${item.kind}-${i}`} style={styles.saved}>
                   <View style={[styles.savedIcon, { backgroundColor: bg }]}>
-                    <Ionicons name={k.icon} size={17} color={fg} />
+                    <Icon name={k.icon} size={17} color={fg} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[type.caption, { color: p.ink3 }]}>{k.label}</Text>
@@ -274,8 +243,8 @@ function Result({ result, onDone }: { result: ShareResult; onDone: () => void })
 
       <Rise index={2}>
         <View style={styles.reply}>
-          <ElioMark size={28} flat />
-          <View style={[styles.bubble, { backgroundColor: p.surface }, raised(p)]}>
+          <ElioMark size={26} />
+          <View style={[styles.bubble, glass(p)]}>
             <Text style={[type.callout, { color: p.ink }]}>{result.reply}</Text>
           </View>
         </View>
@@ -288,13 +257,7 @@ function Result({ result, onDone }: { result: ShareResult; onDone: () => void })
       ) : null}
 
       <Rise index={4}>
-        <Pressable
-          onPress={onDone}
-          style={({ pressed }) => [styles.button, { backgroundColor: p.ink }, pressed && { transform: [{ scale: 0.98 }] }]}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.buttonText, { color: p.bg }]}>Terminé</Text>
-        </Pressable>
+        <Button label="Terminé" kind="glass" onPress={onDone} />
       </Rise>
     </>
   );
@@ -318,20 +281,20 @@ function Draft({ text }: { text: string }) {
   };
 
   return (
-    <View style={[styles.card, { backgroundColor: p.surface }, raised(p)]}>
+    <View style={[styles.card, glass(p)]}>
       <View style={styles.draftHead}>
         <Text style={[type.subhead, { color: p.ink }]}>Tu pourrais répondre</Text>
         <Pressable
           onPress={copy}
-          style={({ pressed }) => [styles.copy, { backgroundColor: copied ? p.taskSoft : p.accentSoft }, pressed && { opacity: 0.8 }]}
+          style={({ pressed }) => [styles.copy, { backgroundColor: p.accentSoft, borderColor: p.accentEdge }, pressed && { opacity: 0.8 }]}
           accessibilityRole="button"
           accessibilityLabel="Copier le brouillon"
         >
-          <Ionicons name={copied ? "checkmark" : "copy-outline"} size={15} color={copied ? p.task : p.accent} />
-          <Text style={[type.footnote, { color: copied ? p.task : p.accent, fontWeight: "700" }]}>{copied ? "Copié" : "Copier"}</Text>
+          <Icon name={copied ? "check" : "copy"} size={15} color={p.accent} />
+          <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold }]}>{copied ? "Copié" : "Copier"}</Text>
         </Pressable>
       </View>
-      <View style={[styles.draft, { backgroundColor: p.surface2 }]}>
+      <View style={[styles.draft, { backgroundColor: p.surface }]}>
         <Text style={[type.callout, { color: p.ink }]} selectable>
           {text}
         </Text>
@@ -344,14 +307,14 @@ function Draft({ text }: { text: string }) {
 function ErrorNotice({ notice }: { notice: Notice }) {
   const p = useTheme();
   return (
-    <View style={[styles.notice, { backgroundColor: p.accentSoft }]} accessibilityLiveRegion="polite">
+    <View style={[styles.notice, { backgroundColor: p.dangerSoft }]} accessibilityLiveRegion="polite">
       <View style={styles.noticeRow}>
-        <Ionicons name="alert-circle-outline" size={18} color={p.accent} />
+        <Icon name="alert" size={18} color={p.danger} />
         <Text style={[type.footnote, { color: p.ink, flex: 1 }]}>{notice.text}</Text>
       </View>
       {notice.action ? (
         <Pressable onPress={() => WebBrowser.openBrowserAsync(notice.action!.url)} hitSlop={8} style={{ marginTop: 8 }}>
-          <Text style={[type.footnote, { color: p.accent, fontWeight: "700" }]}>{notice.action.label}</Text>
+          <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold }]}>{notice.action.label}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -364,17 +327,17 @@ function Nothing() {
   const steps = ["Dans WhatsApp, Messages ou Photos, touche Partager", "Choisis « Ranger avec Elio »", "Ajoute un mot si tu veux, puis Ranger"];
   return (
     <Rise>
-      <Text style={[type.largeTitle, { color: p.ink }]} accessibilityRole="header">
+      <Text style={[type.largeTitle, { color: p.ink, fontSize: 26, lineHeight: 32 }]} accessibilityRole="header">
         Partage-moi tes messages
       </Text>
       <Text style={[type.callout, { color: p.ink2, marginTop: 6 }]}>
         Un message, une capture d'écran ou un lien : je range les rendez-vous, les tâches et ce que j'apprends sur les gens.
       </Text>
-      <View style={[styles.card, { backgroundColor: p.surface, gap: 12, marginTop: space.xl }, raised(p)]}>
+      <View style={[styles.card, glass(p), { gap: 12, marginTop: space.xl }]}>
         {steps.map((s, i) => (
           <View key={s} style={styles.saved}>
             <View style={[styles.savedIcon, { backgroundColor: p.accentSoft }]}>
-              <Text style={{ color: p.accent, fontWeight: "700" }}>{i + 1}</Text>
+              <Text style={{ color: p.accent, fontFamily: font.monoSemibold }}>{i + 1}</Text>
             </View>
             <Text style={[type.callout, { color: p.ink, flex: 1 }]}>{s}</Text>
           </View>
@@ -393,23 +356,19 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingTop: 18, gap: space.xl },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   brand: { flexDirection: "row", alignItems: "center", gap: 10 },
-  close: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   card: { borderRadius: radius, padding: space.lg, gap: space.md },
   shots: { gap: 10 },
   shot: { height: 220, borderRadius: 16 },
   quote: { borderLeftWidth: 3, paddingLeft: 12, paddingVertical: 2 },
   link: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
-  noteBox: { borderRadius: radius, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 4 },
+  noteBox: { borderRadius: radius, paddingHorizontal: 16, paddingVertical: 4 },
   noteInput: { minHeight: 52, maxHeight: 140, paddingTop: 12, paddingBottom: 12 },
-  button: { borderRadius: radius, minHeight: 54, alignItems: "center", justifyContent: "center" },
-  busy: { flexDirection: "row", alignItems: "center", gap: 10 },
-  buttonText: { color: "white", fontWeight: "600", fontSize: 17 },
   saved: { flexDirection: "row", alignItems: "center", gap: 12 },
   savedIcon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   reply: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   bubble: { flex: 1, borderRadius: radius, borderTopLeftRadius: 6, padding: 14 },
   draftHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  copy: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99 },
+  copy: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, minHeight: 32, borderRadius: 16, borderWidth: 1 },
   draft: { borderRadius: 14, padding: 12 },
   notice: { borderRadius: radius, padding: 14 },
   noticeRow: { flexDirection: "row", gap: 10, alignItems: "flex-start" },

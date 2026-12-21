@@ -5,6 +5,7 @@ import { API_URL } from "./env";
 import { errorMessage } from "./errors";
 import { forgetDevice, once } from "./forgetDevice";
 import { supabase } from "./supabase";
+import type { Agenda } from "./agenda";
 import type { ShareBody, ShareResult } from "./shareLogic";
 import type {
   Graph,
@@ -97,6 +98,9 @@ async function request<T>(path: string, init: Init = {}): Promise<T> {
 
 export const api = {
   today: () => request<TodayPlan>("/api/tasks"),
+  /** Plusieurs jours d'agenda (écran Agenda, ELIO-20) : rendez-vous, cours et tâches. */
+  agenda: (start: string, days: number) =>
+    request<Agenda>(`/api/agenda?start=${encodeURIComponent(start)}&days=${days}`),
   setTaskDone: (id: string, done: boolean) => request<{ ok: true }>("/api/tasks", { method: "POST", body: { id, done } }),
   send: (text: string) => request<{ reply: string }>("/api/message", { method: "POST", body: { text } }),
   /** Message, capture ou lien partagé depuis iOS (ELIO-19). */

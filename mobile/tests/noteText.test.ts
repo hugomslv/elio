@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  tagsOf,
   activeLinkQuery,
   completeLink,
   deducedTitle,
@@ -142,5 +143,14 @@ describe("resolveLink", () => {
     expect(resolveLink("Tom", people, notes)?.id).toBe("p2");
     expect(resolveLink("Léa", people, notes)).toBeNull();
     expect(resolveLink("leçons de piano", people, notes)).toEqual({ type: "note", id: "n2", label: "Leçons de piano" });
+  });
+});
+
+describe("tagsOf", () => {
+  it("classe les tags par fréquence puis par ordre alphabétique", () => {
+    const notes = [{ tags: ["école", "idées"] }, { tags: ["idées", "idées"] }, { tags: ["business"] }];
+    expect(tagsOf(notes)).toEqual(["idées", "business", "école"]);
+    expect(tagsOf(notes, 1)).toEqual(["idées"]);
+    expect(tagsOf([])).toEqual([]);
   });
 });

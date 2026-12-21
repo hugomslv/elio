@@ -1,6 +1,5 @@
 // Réglages > Telegram : relier un chat pour parler à Elio depuis Telegram, y recevoir les rappels, délier.
 
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useState } from "react";
@@ -9,7 +8,8 @@ import { api, ApiError } from "../lib/api";
 import { isTelegramLink, telegramLabel } from "../lib/telegram";
 import type { TelegramStatus } from "../lib/types";
 import { type, useTheme } from "../theme";
-import { Card } from "./ui";
+import { Icon } from "./Icon";
+import { Button, Card } from "./ui";
 
 export function TelegramSection() {
   const p = useTheme();
@@ -82,11 +82,9 @@ export function TelegramSection() {
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
-        <View style={[styles.icon, { backgroundColor: p.school }]}>
-          <Ionicons name="paper-plane" size={15} color="white" />
-        </View>
+        <Icon name="send" size={19} color={p.ink2} />
         <Text style={[type.body, { color: p.ink, flex: 1 }]}>Telegram</Text>
-        <Text style={[type.callout, { color: linked ? p.task : p.ink3 }]} numberOfLines={1}>
+        <Text style={[type.callout, { color: linked ? p.accent : p.ink3 }]} numberOfLines={1}>
           {telegramLabel(status)}
         </Text>
       </View>
@@ -103,13 +101,15 @@ export function TelegramSection() {
               value={status.notify}
               onValueChange={toggleNotify}
               disabled={busy === "notify"}
-              trackColor={{ true: p.task }}
+              trackColor={{ true: p.accent, false: p.surface2 }}
+              thumbColor={status.notify ? p.onAccent : p.ink3}
+              ios_backgroundColor={p.surface2}
               accessibilityLabel="Recevoir les rappels sur Telegram"
             />
           </View>
           <View style={[styles.separator, { backgroundColor: p.line }]} />
           <Pressable onPress={unlink} disabled={busy === "unlink"} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-            <Text style={[type.body, { color: p.accent, flex: 1 }]}>Délier Telegram</Text>
+            <Text style={[type.body, { color: p.danger, flex: 1 }]}>Délier Telegram</Text>
             {busy === "unlink" ? <ActivityIndicator size="small" color={p.ink3} /> : null}
           </Pressable>
         </>
@@ -118,14 +118,7 @@ export function TelegramSection() {
           <Text style={[type.footnote, styles.hint, { color: p.ink2 }]}>
             Écris à Elio depuis Telegram, ou transfère-lui un message à ranger. Il te répond là-bas.
           </Text>
-          <Pressable
-            onPress={link}
-            disabled={!status || busy === "link"}
-            style={({ pressed }) => [styles.button, { backgroundColor: p.school }, (pressed || busy === "link" || !status) && { opacity: 0.8 }]}
-            accessibilityRole="button"
-          >
-            {busy === "link" ? <ActivityIndicator color="white" size="small" /> : <Text style={styles.buttonText}>Relier Telegram</Text>}
-          </Pressable>
+          <Button label="Relier Telegram" onPress={link} kind="glass" small busy={busy === "link"} disabled={!status} style={styles.button} />
         </>
       )}
     </Card>
@@ -133,12 +126,10 @@ export function TelegramSection() {
 }
 
 const styles = StyleSheet.create({
-  card: { paddingVertical: 12, paddingHorizontal: 14, marginBottom: 24 },
+  card: { paddingVertical: 12, paddingHorizontal: 16, marginBottom: 24 },
   head: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 36 },
-  icon: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center" },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 42, marginVertical: 4 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingLeft: 42 },
-  hint: { marginTop: 8, marginLeft: 42 },
-  button: { marginTop: 12, borderRadius: 14, minHeight: 46, alignItems: "center", justifyContent: "center" },
-  buttonText: { color: "white", fontWeight: "600", fontSize: 16 },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: 31, marginVertical: 4 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingLeft: 31 },
+  hint: { marginTop: 8, marginLeft: 31 },
+  button: { marginTop: 12 },
 });

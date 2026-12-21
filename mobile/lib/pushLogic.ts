@@ -45,3 +45,15 @@ export function resolveProjectId(c: ConstantsLike): string | null {
   const id = c.easConfig?.projectId ?? c.expoConfig?.extra?.eas?.projectId;
   return typeof id === "string" && id.trim() ? id.trim() : null;
 }
+
+export type PushEnv = { os: string; isDevice: boolean; expoGo: boolean; projectId: string | null };
+
+/**
+ * L'appareil peut-il recevoir des notifications ? Sinon, inutile de proposer l'écran d'autorisation :
+ * web, simulateur, Expo Go sur Android (plus de push depuis le SDK 53), projet sans `eas init`.
+ */
+export function pushAvailable(env: PushEnv): boolean {
+  if (env.os !== "ios" && env.os !== "android") return false;
+  if (!env.isDevice || !env.projectId) return false;
+  return !(env.os === "android" && env.expoGo);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_AGAIN_AFTER_MS, pushStep, resolveProjectId, routeForUrl, type PermissionState } from "../lib/pushLogic";
+import { ASK_AGAIN_AFTER_MS, pushAvailable, pushStep, resolveProjectId, routeForUrl, type PermissionState } from "../lib/pushLogic";
 
 const undetermined: PermissionState = { status: "undetermined", granted: false, canAskAgain: true };
 const now = 1_800_000_000_000;
@@ -54,5 +54,21 @@ describe("resolveProjectId", () => {
     expect(resolveProjectId({ easConfig: null, expoConfig: { extra: null } })).toBeNull();
     expect(resolveProjectId({ expoConfig: { extra: { eas: { projectId: "  " } } } })).toBeNull();
     expect(resolveProjectId({ expoConfig: { extra: { eas: { projectId: 42 } } } })).toBeNull();
+  });
+});
+
+describe("pushAvailable", () => {
+  const iphone = { os: "ios", isDevice: true, expoGo: true, projectId: "abc" };
+
+  it("accepte un vrai téléphone, Expo Go compris sur iPhone", () => {
+    expect(pushAvailable(iphone)).toBe(true);
+    expect(pushAvailable({ ...iphone, os: "android", expoGo: false })).toBe(true);
+  });
+
+  it("refuse simulateur, web, Expo Go Android et projet sans projectId", () => {
+    expect(pushAvailable({ ...iphone, isDevice: false })).toBe(false);
+    expect(pushAvailable({ ...iphone, os: "web" })).toBe(false);
+    expect(pushAvailable({ ...iphone, os: "android" })).toBe(false);
+    expect(pushAvailable({ ...iphone, projectId: null })).toBe(false);
   });
 });

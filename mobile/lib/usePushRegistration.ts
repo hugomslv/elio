@@ -4,7 +4,7 @@
 import * as Notifications from "expo-notifications";
 import { useRootNavigationState, useRouter } from "expo-router";
 import { useEffect } from "react";
-import { readDismissedAt, readPermission, registerDevice } from "./pushDevice";
+import { canReceivePush, readDismissedAt, readPermission, registerDevice } from "./pushDevice";
 import { pushStep, routeForUrl } from "./pushLogic";
 
 /** Laisse l'écran Aujourd'hui s'afficher avant de proposer les notifications. */
@@ -17,7 +17,8 @@ export function usePushRegistration(userId: string | null) {
 
   // À chaque connexion : inscrire l'appareil si c'est déjà autorisé, sinon proposer l'écran explicatif.
   useEffect(() => {
-    if (!userId || !navReady) return;
+    // Simulateur, Expo Go Android ou pas de projectId : ne pas promettre des notifications qui n'arriveront pas.
+    if (!userId || !navReady || !canReceivePush()) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     (async () => {

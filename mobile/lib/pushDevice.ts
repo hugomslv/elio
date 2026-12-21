@@ -1,12 +1,13 @@
 // Notifications sur l'appareil : jeton Expo, inscription auprès du serveur, oubli à la déconnexion.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { isRunningInExpoGo } from "expo";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { api } from "./api";
-import { resolveProjectId, type PermissionState } from "./pushLogic";
+import { pushAvailable, resolveProjectId, type PermissionState } from "./pushLogic";
 import { supabase } from "./supabase";
 
 const TOKEN_KEY = "elio.push.token";
@@ -50,17 +51,22 @@ export async function requestAndRegister(): Promise<boolean> {
   return registerDevice();
 }
 
+/** Vrai si cet appareil peut recevoir des notifications (voir pushAvailable). */
+export function canReceivePush(): boolean {
+  const projectId = resolveProjectId(Constants);
+  if (!projectId && __DEV__ && Device.isDevice) {
+    console.info("Notifications désactivées : lance `npx eas-cli@latest init` dans mobile/ pour obtenir un projectId.");
+  }
+  return pushAvailable({ os: Platform.OS, isDevice: Device.isDevice, expoGo: isRunningInExpoGo(), projectId });
+}
+
 /**
  * Obtient le jeton Expo et l'envoie au serveur. Renvoie false, sans planter, quand c'est impossible :
  * simulateur, Expo Go sur Android (plus de push depuis le SDK 53), projet sans `eas init`, pas de réseau.
  */
 export async function registerDevice(): Promise<boolean> {
-  if (Platform.OS === "web" || !Device.isDevice) return false;
   const projectId = resolveProjectId(Constants);
-  if (!projectId) {
-    if (__DEV__) console.info("Notifications désactivées : lance `npx eas-cli@latest init` dans mobile/ pour obtenir un projectId.");
-    return false;
-  }
+  if (!projectId || !canReceivePush()) return false;
   try {
     await ensureChannel();
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });

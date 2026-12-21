@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   cleanFirstName,
   cleanIcalUrl,
@@ -11,6 +11,7 @@ import {
   stepSlot,
   timeSlots,
   toMinutes,
+  withTimeout,
 } from "../lib/onboarding";
 
 describe("créneaux de 30 min", () => {
@@ -119,5 +120,25 @@ describe("corps du PATCH /api/profile", () => {
     expect(profilePatch({ hyperplanningUrl: "webcal://ecole.ch/a.ics" })).toEqual({ hyperplanning_url: "https://ecole.ch/a.ics" });
     expect(profilePatch({ hyperplanningUrl: "" })).toEqual({ hyperplanning_url: null });
     expect(cleanIcalUrl("WEBCALS://x.ch/a")).toBe("https://x.ch/a");
+  });
+});
+
+describe("attente du profil au lancement", () => {
+  it("laisse passer une réponse à temps", async () => {
+    await expect(withTimeout(Promise.resolve("ok"), 50)).resolves.toBe("ok");
+  });
+  it("transmet l'erreur d'origine", async () => {
+    await expect(withTimeout(Promise.reject(new Error("réseau")), 50)).rejects.toThrow("réseau");
+  });
+  it("abandonne un réseau qui ne répond pas", async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = withTimeout(new Promise(() => {}), 6000);
+      const check = expect(pending).rejects.toThrow("timeout");
+      await vi.advanceTimersByTimeAsync(6000);
+      await check;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

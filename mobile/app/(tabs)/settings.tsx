@@ -127,26 +127,42 @@ function RhythmSection({ settings }: { settings: Settings }) {
     morningTime: nearestSlot(settings.morningTime, SLOTS),
   });
   const [moveMode, setMoveMode] = useState<MoveMode>(settings.moveMode);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Rythme en attente d'envoi : on attend que l'utilisateur ait fini de taper sur + / −.
+  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; rhythm: Rhythm } | null>(null);
   const issue = rhythmIssue(rhythm);
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+  const persist = useCallback(
+    async (changes: ProfileChanges) => {
+      try {
+        await save(changes);
+      } catch (err) {
+        Alert.alert("Réglages", err instanceof ApiError ? err.message : "Le réglage n'a pas pu être enregistré.");
+      }
+    },
+    [save],
+  );
 
-  const persist = async (changes: ProfileChanges) => {
-    try {
-      await save(changes);
-    } catch (err) {
-      Alert.alert("Réglages", err instanceof ApiError ? err.message : "Le réglage n'a pas pu être enregistré.");
-    }
-  };
+  // Section démontée avant la fin du délai (intro relancée) : on envoie quand même, sans alerte
+  // sur un écran qui n'est plus là.
+  useEffect(
+    () => () => {
+      if (!pending.current) return;
+      clearTimeout(pending.current.timer);
+      save({ rhythm: pending.current.rhythm }).catch(() => undefined);
+    },
+    [save],
+  );
 
   const changeRhythm = (next: Rhythm) => {
     setRhythm(next);
-    if (timer.current) clearTimeout(timer.current);
-    // On attend que l'utilisateur ait fini de taper sur + / − avant d'envoyer.
-    if (!rhythmIssue(next)) timer.current = setTimeout(() => persist({ rhythm: next }), 700);
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = null;
+    if (rhythmIssue(next)) return;
+    const timer = setTimeout(() => {
+      pending.current = null;
+      persist({ rhythm: next });
+    }, 700);
+    pending.current = { timer, rhythm: next };
   };
 
   const changeMoveMode = (next: MoveMode) => {

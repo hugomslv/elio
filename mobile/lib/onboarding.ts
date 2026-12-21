@@ -126,3 +126,23 @@ export function shouldShowOnboarding(input: {
   if (!input.profileLoaded || input.done) return false;
   return !input.firstName?.trim();
 }
+
+/** Attente maximale du profil au lancement, sous l'écran de lancement. */
+export const PROFILE_FIRST_LOAD_MS = 6000;
+
+/** Rejette la promesse si elle n'a pas abouti à temps (réseau qui ne répond pas). */
+export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    promise.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}

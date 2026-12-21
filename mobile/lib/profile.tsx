@@ -1,9 +1,16 @@
 // Profil et réglages (GET/PATCH /api/profile), et état de l'introduction (drapeau local).
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "./api";
-import { ONBOARDING_DONE_KEY, profilePatch, shouldShowOnboarding, type ProfileChanges } from "./onboarding";
+import {
+  ONBOARDING_DONE_KEY,
+  PROFILE_FIRST_LOAD_MS,
+  profilePatch,
+  shouldShowOnboarding,
+  withTimeout,
+  type ProfileChanges,
+} from "./onboarding";
 import type { Profile } from "./types";
 
 type ProfileState = {
@@ -33,10 +40,18 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   // Introduction en cours (ou redemandée) : elle reste affichée jusqu'au bout, même une fois
   // le prénom enregistré à la deuxième étape.
   const [active, setActive] = useState(false);
+  // La décision automatique se prend une seule fois, au lancement. Si le profil arrive plus tard
+  // (réseau lent, nouvel essai depuis les Réglages), on ne bascule pas l'app dans l'introduction
+  // sous les doigts de l'utilisateur.
+  const [decided, setDecided] = useState(false);
+  // Enregistrements en file : le serveur fusionne les réglages à partir de ce qu'il a lu, deux PATCH
+  // simultanés (rythme puis mode de déplacement) s'écraseraient.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async (timeoutMs?: number) => {
     try {
-      setProfile(await api.profile());
+      const next = await (timeoutMs ? withTimeout(api.profile(), timeoutMs) : api.profile());
+      setProfile(next);
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Impossible de charger ton profil.");
@@ -44,19 +59,24 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       setLoaded(true);
     }
   }, []);
+  const refresh = useCallback(() => load(), [load]);
 
   useEffect(() => {
-    refresh();
+    // Au lancement, l'écran de lancement attend le profil : jamais plus de quelques secondes.
+    load(PROFILE_FIRST_LOAD_MS);
     AsyncStorage.getItem(ONBOARDING_DONE_KEY)
       .then((v) => setDone(v === "1"))
       .catch(() => setDone(false));
-  }, [refresh]);
+  }, [load]);
 
-  const save = useCallback(async (changes: ProfileChanges) => {
-    const next = await api.updateProfile(profilePatch(changes));
-    setProfile(next);
-    setError(null);
-    return next;
+  const save = useCallback((changes: ProfileChanges) => {
+    const run = queue.current.catch(() => undefined).then(() => api.updateProfile(profilePatch(changes)));
+    queue.current = run;
+    return run.then((next) => {
+      setProfile(next);
+      setError(null);
+      return next;
+    });
   }, []);
 
   const disconnectGoogle = useCallback(async () => {
@@ -75,16 +95,18 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const replayOnboarding = useCallback(() => setActive(true), []);
 
   const ready = loaded && done !== null;
-  const showOnboarding = shouldShowOnboarding({
+  const firstLaunch = !decided && shouldShowOnboarding({
     profileLoaded: ready && profile !== null,
     firstName: profile?.firstName,
     done: done ?? false,
-    replay: active,
   });
+  const showOnboarding = active || firstLaunch;
 
   useEffect(() => {
-    if (showOnboarding) setActive(true);
-  }, [showOnboarding]);
+    if (!ready || decided) return;
+    if (firstLaunch) setActive(true);
+    setDecided(true);
+  }, [ready, decided, firstLaunch]);
 
   const value = useMemo(
     () => ({ profile, error, ready, showOnboarding, refresh, save, disconnectGoogle, finishOnboarding, replayOnboarding }),

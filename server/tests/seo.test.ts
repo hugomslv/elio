@@ -1,0 +1,64 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import robots from "@/app/robots";
+import sitemap from "@/app/sitemap";
+import { FAQ, homeJsonLd, llmsTxt, pageMetadata } from "@/lib/site";
+import { config, proxy } from "@/proxy";
+
+vi.mock("@supabase/ssr", () => ({ createServerClient: () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }) }));
+
+beforeEach(() => vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://elio.test/"));
+afterEach(() => vi.unstubAllEnvs());
+
+const runsProxy = (url: string) => unstable_doesMiddlewareMatch({ config, nextConfig: {}, url });
+
+describe("proxy.ts", () => {
+  it("laisse les fichiers des moteurs hors de l'authentification", () => {
+    for (const path of ["/robots.txt", "/sitemap.xml", "/llms.txt", "/opengraph-image"]) expect(runsProxy(path), path).toBe(false);
+    for (const path of ["/compte", "/api/people", "/api/waitlist"]) expect(runsProxy(path), path).toBe(true);
+  });
+
+  it("ouvre /api/waitlist sans compte, et rien d'autre", async () => {
+    const call = (path: string) => proxy(new NextRequest(`https://elio.test${path}`));
+    expect((await call("/api/waitlist")).status).toBe(200);
+    expect((await call("/api/waitlist/export")).status).toBe(401);
+    expect((await call("/api/people")).status).toBe(401);
+    expect((await call("/compte")).headers.get("location")).toContain("/login");
+  });
+});
+
+describe("robots, sitemap et métadonnées", () => {
+  it("interdit /api, /compte et /login à tous les groupes", () => {
+    const { rules, sitemap: map } = robots();
+    for (const rule of [rules].flat()) expect(rule).toMatchObject({ allow: "/", disallow: ["/api", "/compte", "/login"] });
+    expect(map).toBe("https://elio.test/sitemap.xml");
+  });
+
+  it("le sitemap ne liste que des pages publiques", () => {
+    expect(sitemap().map((p) => p.url)).toEqual(["/", "/prix", "/mentions-legales", "/cgv"].map((p) => `https://elio.test${p}`));
+  });
+
+  it("une seule adresse canonique, avec une image de partage", () => {
+    const meta = pageMetadata("/prix", "Prix");
+    expect(meta.alternates?.canonical).toBe("/prix");
+    expect(JSON.stringify([meta.openGraph, meta.twitter]).match(/opengraph-image/g)).toHaveLength(2);
+  });
+});
+
+describe("données structurées et llms.txt", () => {
+  it("FAQPage reprend exactement la liste affichée, sans note ni avis", () => {
+    const graph = homeJsonLd(FAQ)["@graph"] as Record<string, unknown>[];
+    expect(graph.map((n) => n["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
+    const faq = graph[3].mainEntity as { name: string; acceptedAnswer: { text: string } }[];
+    expect(faq.map((f) => [f.name, f.acceptedAnswer.text])).toEqual(FAQ.map((f) => [f.q, f.a]));
+    expect(JSON.stringify(graph)).not.toMatch(/aggregateRating|"Review"/);
+  });
+
+  it("llms.txt dit que l'app n'est pas encore sur l'App Store et ne se vante pas", () => {
+    const text = llmsTxt();
+    expect(text).toContain("pas encore sur l'App Store");
+    expect(text).toContain("https://elio.test/prix");
+    expect(text).not.toMatch(/meilleur|numéro 1|n° ?1|utilisateurs satisfaits/i);
+  });
+});

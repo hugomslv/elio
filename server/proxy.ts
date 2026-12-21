@@ -4,8 +4,9 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Connexion Google depuis l'app : le navigateur système n'a pas la session, ces routes vérifient leur propre jeton.
  * /api/health : état du déploiement, que des booléens (aucune valeur, aucune donnée).
+ * /api/waitlist : inscription publique à la liste d'attente (validée et limitée dans la route).
  */
-const PUBLIC_API = new Set(["/api/google/start", "/api/google/callback", "/api/health"]);
+const PUBLIC_API = new Set(["/api/google/start", "/api/google/callback", "/api/health", "/api/waitlist"]);
 
 /** Site vitrine et webhooks (Stripe, Telegram : chacun vérifie sa signature ou son secret) : accessibles sans compte. */
 const PUBLIC_PATHS = new Set(["/", "/prix", "/merci", "/mentions-legales", "/cgv", "/api/stripe/webhook", "/api/telegram/webhook"]);
@@ -36,6 +37,7 @@ export async function proxy(req: NextRequest) {
   return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(pathname)}`, req.url));
 }
 
+/** Fichiers publics pour les moteurs et les aperçus (robots.txt, sitemap.xml, llms.txt, image de partage) : jamais de connexion. */
 export const config = {
-  matcher: ["/((?!login|manifest.webmanifest|sw.js|icon|apple-icon|_next/).*)"],
+  matcher: ["/((?!login|manifest.webmanifest|sw.js|icon|apple-icon|robots.txt|sitemap.xml|llms.txt|opengraph-image|_next/).*)"],
 };

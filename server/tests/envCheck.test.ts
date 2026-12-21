@@ -22,6 +22,7 @@ const FULL = {
   VAPID_SUBJECT: "mailto:joe@example.ch",
   TELEGRAM_BOT_TOKEN: "123456:TOPSECRETTELEGRAM",
   TELEGRAM_WEBHOOK_SECRET: "t".repeat(64),
+  NEXT_PUBLIC_POSTHOG_KEY: "phc_PUBLICVALUE",
 };
 
 describe("checkEnv", () => {

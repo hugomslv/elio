@@ -1,35 +1,16 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { trackCta, trackSection } from "@/lib/analytics-events";
 import { PRICING, TRIAL_DAYS } from "@/lib/billing-core";
+import { FAQ, HOME_DESCRIPTION, HOME_TITLE, homeJsonLd, pageMetadata } from "@/lib/site";
+import { readLanding } from "@/lib/variant";
+import { waitlistOpen } from "@/lib/waitlist-form";
+import { Faq } from "./_components/Faq";
+import { JsonLd } from "./_components/JsonLd";
+import { LandingMarker } from "./_components/LandingMarker";
 import { VoiceDemo } from "./_components/VoiceDemo";
+import { WaitlistForm } from "./_components/WaitlistForm";
 
-export const metadata: Metadata = {
-  title: "Elio · Parle. Elio s'occupe du reste.",
-  description: "Dis-lui ta semaine en vrac : Elio remplit ton agenda, le recale quand tout bouge, t'envoie ta to-do chaque matin et se souvient de tes proches.",
-};
-
-const FAQ = [
-  {
-    q: "Il faut une carte pour l'essai ?",
-    a: `Non. Tu crées ton compte avec ton e-mail et tu as ${TRIAL_DAYS} jours pour tout essayer. Tu choisis une offre seulement si Elio te plaît.`,
-  },
-  {
-    q: "Ça marche avec mon agenda ?",
-    a: "Elio écrit directement dans ton Google Agenda. Tes rendez-vous restent là où tu les vois déjà : sur ton téléphone, ton ordi, ta montre.",
-  },
-  {
-    q: "Je suis en cours ou en apprentissage, il connaît mon horaire ?",
-    a: "Colle ton lien HyperPlanning une fois : tes cours apparaissent et Elio ne place jamais une révision ou une course pendant un cours.",
-  },
-  {
-    q: "Je peux arrêter quand je veux ?",
-    a: "Oui, sans engagement. Tu résilies en deux clics depuis ton compte et Elio reste actif jusqu'à la fin de la période payée.",
-  },
-  {
-    q: "Qu'est-ce que vous faites de mes données ?",
-    a: "Elles servent uniquement à faire tourner ton assistant. Elles ne sont ni vendues ni utilisées pour de la pub.",
-  },
-];
+export const metadata = pageMetadata("/", HOME_TITLE, HOME_DESCRIPTION);
 
 /** Semaine type : [genre, début en heures après 8 h, durée en heures]. */
 type Block = ["school" | "task" | "fixed", number, number];
@@ -41,10 +22,14 @@ const WEEK: { day: string; blocks: Block[] }[] = [
   { day: "Ve", blocks: [["school", 1, 3], ["fixed", 6, 2]] },
 ];
 
-export default function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // Les versions A et B se choisiront ici selon landing.variant. Pour l'instant, une seule page existe.
+  const landing = await readLanding(searchParams);
   return (
     <>
-      <section className="hero">
+      <LandingMarker landing={landing} />
+      <JsonLd data={homeJsonLd(FAQ)} />
+      <section className="hero" {...trackSection("hero")}>
         <div className="hero-glow" aria-hidden />
         <div className="hero-copy">
           <p className="eyebrow">Ton assistant de tous les jours</p>
@@ -58,10 +43,10 @@ export default function Home() {
             compte vraiment.
           </p>
           <div className="hero-actions">
-            <Link href="/prix" className="btn btn-primary">
+            <Link href="/prix" className="btn btn-primary" {...trackCta("hero")}>
               Essayer {TRIAL_DAYS} jours gratuits
             </Link>
-            <a href="#comment" className="btn btn-ghost">
+            <a href="#comment" className="btn btn-ghost" {...trackCta("hero_secondaire")}>
               Voir comment ça marche
             </a>
           </div>
@@ -70,7 +55,7 @@ export default function Home() {
         <VoiceDemo />
       </section>
 
-      <section className="section" id="comment">
+      <section className="section" id="comment" {...trackSection("comment")}>
         <p className="eyebrow">Comment ça marche</p>
         <h2 className="section-title">Tu parles. Il range. Tu vis ta journée.</h2>
         <ol className="steps">
@@ -92,7 +77,7 @@ export default function Home() {
         </ol>
       </section>
 
-      <section className="section">
+      <section className="section" {...trackSection("benefices")}>
         <p className="eyebrow">Ce qu&apos;il fait pour toi</p>
         <h2 className="section-title">Moins de charge mentale, plus de temps pour toi.</h2>
         <div className="benefits">
@@ -158,7 +143,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section" id="etudiants">
+      <section className="section" id="etudiants" {...trackSection("etudiants")}>
         <div className="students">
           <div className="students-copy">
             <p className="eyebrow">Étudiants et apprentis</p>
@@ -197,26 +182,27 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section section-narrow">
+      <section className="section section-narrow" {...trackSection("faq")}>
         <p className="eyebrow">Questions fréquentes</p>
         <h2 className="section-title">Tout ce que tu te demandes.</h2>
-        <div className="faq">
-          {FAQ.map((f) => (
-            <details key={f.q}>
-              <summary>{f.q}</summary>
-              <p>{f.a}</p>
-            </details>
-          ))}
-        </div>
+        <Faq items={FAQ} />
       </section>
 
-      <section className="section">
+      {waitlistOpen() && (
+        <section className="section section-narrow center" id="liste-attente" {...trackSection("liste_attente")}>
+          <p className="eyebrow">Liste d&apos;attente</p>
+          <h2 className="section-title">Sois prévenu à l&apos;ouverture.</h2>
+          <WaitlistForm placement="section" />
+        </section>
+      )}
+
+      <section className="section" {...trackSection("cta_final")}>
         <div className="cta">
           <h2>Ta semaine, rangée en une phrase.</h2>
           <p>
             Essaie Elio {TRIAL_DAYS} jours, gratuitement. Ensuite {PRICING.monthly.amount} CHF par mois, sans engagement.
           </p>
-          <Link href="/prix" className="btn btn-light">
+          <Link href="/prix" className="btn btn-light" {...trackCta("cta_final")}>
             Commencer maintenant
           </Link>
         </div>

@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: "Elio",
   description: "Parle en vrac, ton agenda se range tout seul.",
   appleWebApp: { capable: true, title: "Elio", statusBarStyle: "default" },

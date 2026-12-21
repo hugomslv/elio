@@ -52,17 +52,17 @@ export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-const ICONS = {
+export const ICONS = {
   check: '<path d="M7 12.5l3.2 3.2L17 9" />',
   alert: '<path d="M12 7.5v5.5" /><path d="M12 16.5h.01" />',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="3" /><path d="M4.5 7.5l7.5 5.5 7.5-5.5" />',
   calendar: '<rect x="4" y="5.5" width="16" height="14" rx="3" /><path d="M4 10h16" /><path d="M8.5 3.5v4" /><path d="M15.5 3.5v4" />',
 };
 
-type Shell = { title: string; tone: "ok" | "warn" | "neutral"; icon: keyof typeof ICONS; body: string; script?: string };
+export type Shell = { title: string; tone: "ok" | "warn" | "neutral"; icon: keyof typeof ICONS; body: string; script?: string };
 
 /** Gabarit commun : carte centrée, couleurs d'Elio, mode sombre, animations discrètes. */
-function shell({ title, tone, icon, body, script }: Shell): string {
+export function shell({ title, tone, icon, body, script }: Shell): string {
   const state = { ok: ["#3f7d5a", "rgba(63,125,90,.12)", "#6cc093", "rgba(108,192,147,.14)"], warn: ["#e8572f", "rgba(232,87,47,.12)", "#ff7a50", "rgba(255,122,80,.16)"], neutral: ["#5468c4", "rgba(84,104,196,.12)", "#8c9cf0", "rgba(140,156,240,.16)"] }[tone];
   return `<!DOCTYPE html>
 <html lang="fr">
@@ -137,7 +137,7 @@ ${body}
 }
 
 /** En-têtes communs : jamais en cache, jamais dans un cadre (pas de clic piégé sur le bouton). */
-const HEADERS = {
+export const HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "cache-control": "no-store",
   "x-frame-options": "DENY",

@@ -16,6 +16,7 @@ type IconName = ComponentProps<typeof Ionicons>["name"];
 const ICONS: Record<string, [IconName, IconName]> = {
   index: ["sunny-outline", "sunny"],
   people: ["people-outline", "people"],
+  notes: ["document-text-outline", "document-text"],
   settings: ["settings-outline", "settings"],
 };
 
@@ -60,7 +61,8 @@ export function Dock({ state, descriptors, emitter, navigateToTab, insets }: Bot
                 accessibilityLabel={label}
               >
                 <Ionicons name={focused ? filled : outline} size={18} color={focused ? p.ink : p.ink3} />
-                <Text style={[styles.label, { color: focused ? p.ink : p.ink3 }]}>{label}</Text>
+                {/* Quatre onglets : seul l'onglet actif montre son nom, pour garder une barre légère. */}
+                {focused ? <Text style={[styles.label, { color: p.ink }]}>{label}</Text> : null}
               </Pressable>
             );
           })}

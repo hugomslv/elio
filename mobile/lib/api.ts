@@ -3,7 +3,7 @@
 import { API_URL } from "./env";
 import { errorMessage } from "./errors";
 import { supabase } from "./supabase";
-import type { Person, Profile, ProfilePatch, TodayPlan } from "./types";
+import type { Graph, Note, NoteDetail, NotePatch, Person, PersonDetail, Profile, ProfilePatch, TodayPlan } from "./types";
 
 /** Erreur HTTP de l'API, avec le statut pour réagir (402 abonnement, 429 limite…). */
 export class ApiError extends Error {
@@ -50,6 +50,14 @@ export const api = {
   setTaskDone: (id: string, done: boolean) => request<{ ok: true }>("/api/tasks", { method: "POST", body: { id, done } }),
   send: (text: string) => request<{ reply: string }>("/api/message", { method: "POST", body: { text } }),
   people: () => request<Person[]>("/api/people"),
+  person: (id: string) => request<PersonDetail>(`/api/people/${encodeURIComponent(id)}`),
+  notes: () => request<Note[]>("/api/notes"),
+  note: (id: string) => request<NoteDetail>(`/api/notes/${encodeURIComponent(id)}`),
+  createNote: (body: NotePatch) => request<Note>("/api/notes", { method: "POST", body }),
+  updateNote: (id: string, patch: NotePatch) =>
+    request<Note>(`/api/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: patch }),
+  deleteNote: (id: string) => request<{ ok: true }>(`/api/notes/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  graph: () => request<Graph>("/api/graph"),
   /** Lien à usage unique pour connecter Google Agenda depuis le navigateur (ELIO-4). */
   googleLink: () => request<{ url: string }>("/api/google/link", { method: "POST" }),
   /** Jeton Expo de cet appareil, pour les notifications (ELIO-11). */

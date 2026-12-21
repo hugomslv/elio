@@ -10,7 +10,7 @@ t'envoie ta to-do chaque matin, et se souvient de tout sur les gens de ta vie.
 | `server/` | Le cerveau d'Elio : API Next.js (Vercel), planificateur, Claude, Google Agenda, HyperPlanning, notifications, routines du matin et du soir |
 | `server/supabase/migrations/ (dans l'ordre)` | La base de données, multi-utilisateur |
 | `server/tests/` | Tests du planificateur, des routines et du reste (`npm test`) |
-| `mobile/` | L'app iPhone (Expo, React Native) : connexion, Aujourd'hui, parler à Elio, Personnes |
+| `mobile/` | L'app iPhone (Expo, React Native) : connexion, introduction, Aujourd'hui, parler à Elio, Personnes, Notes et graphe |
 
 ## Comment Elio décide
 

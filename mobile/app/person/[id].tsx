@@ -1,13 +1,16 @@
-// Fiche d'une personne : anniversaire, goûts, idées cadeaux, faits et relations.
+// Fiche d'une personne : anniversaire, goûts, idées cadeaux, faits, relations et notes qui en parlent.
 
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
-import type { ComponentProps, ReactNode } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Avatar } from "../../components/Avatar";
+import { NoteCard } from "../../components/NoteCard";
 import { Badge, Card, Chip, EmptyState, SectionLabel } from "../../components/ui";
 import { birthdayBadge, frenchDayMonth, localIsoDate } from "../../lib/format";
+import { api } from "../../lib/api";
 import { usePeople } from "../../lib/people";
+import type { PersonDetail } from "../../lib/types";
 import { type, useTheme } from "../../theme";
 
 function Section({ label, children }: { label: string; children: ReactNode }) {
@@ -39,8 +42,26 @@ function Rows({ rows, icon }: { rows: { key: string; title: string; detail?: str
 export default function PersonScreen() {
   const p = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { people } = usePeople();
+  const { people, refresh } = usePeople();
   const person = people?.find((x) => x.id === id);
+  const [notes, setNotes] = useState<PersonDetail["notes"]>([]);
+
+  // Ouverte depuis une note, la fiche peut arriver avant la liste des personnes.
+  useEffect(() => {
+    if (!people) refresh();
+  }, [people, refresh]);
+
+  // Les notes qui parlent de cette personne ; en cas d'échec la section reste simplement absente.
+  useEffect(() => {
+    let alive = true;
+    api
+      .person(id)
+      .then((d) => alive && setNotes(d.notes))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [id]);
 
   if (!person) {
     return (
@@ -51,7 +72,9 @@ export default function PersonScreen() {
   }
 
   const badge = birthdayBadge(person.birthday, localIsoDate());
-  const empty = !person.interests.length && !person.gift_ideas.length && !person.facts.length && !person.relations.length;
+  const empty =
+    !person.interests.length && !person.gift_ideas.length && !person.facts.length && !person.relations.length && !notes.length;
+  const firstName = person.name.trim().split(/\s+/)[0];
 
   return (
     <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
@@ -108,6 +131,14 @@ export default function PersonScreen() {
             icon="people-outline"
             rows={person.relations.map((r, i) => ({ key: `${i}-${r.name}`, title: r.name, detail: r.type }))}
           />
+        </Section>
+      ) : null}
+
+      {notes.length ? (
+        <Section label={`Notes qui parlent de ${firstName}`}>
+          {notes.map((n) => (
+            <NoteCard key={n.id} note={n} onPress={() => router.push(`/note/${n.id}`)} />
+          ))}
         </Section>
       ) : null}
     </ScrollView>

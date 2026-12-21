@@ -61,3 +61,29 @@ export type ProfilePatch = {
   hyperplanning_url?: string | null;
   settings?: Partial<Pick<Settings, "dayStart" | "dayEnd" | "morningTime" | "moveMode">>;
 };
+
+/** Une note (GET /api/notes, voir server/lib/notes.ts). */
+export type Note = {
+  id: string;
+  title: string | null;
+  text: string;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
+};
+
+/** Une note ou une personne, juste de quoi l'afficher dans une liste de liens. */
+export type LinkedItem = { type: "note" | "person"; id: string; label: string };
+
+/** GET /api/notes/[id] : la note, ce qui pointe vers elle et ce vers quoi elle pointe. */
+export type NoteDetail = Note & { displayTitle: string; backlinks: LinkedItem[]; outgoing: LinkedItem[] };
+
+export type NotePatch = { title?: string | null; text?: string; tags?: string[] };
+
+/** GET /api/graph */
+export type GraphNode = { id: string; type: "note" | "person"; label: string; weight: number };
+export type GraphEdge = { from: string; to: string; kind: "link" | "relation" };
+export type Graph = { nodes: GraphNode[]; edges: GraphEdge[] };
+
+/** GET /api/people/[id] : la fiche, avec les notes qui en parlent. */
+export type PersonDetail = Person & { notes: (Note & { displayTitle: string })[] };

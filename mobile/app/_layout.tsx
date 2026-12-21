@@ -4,8 +4,10 @@ import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from "exp
 import { StatusBar } from "expo-status-bar";
 import { useEffect, type ReactNode } from "react";
 import { useColorScheme, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ChatProvider } from "../lib/chat";
+import { NotesProvider } from "../lib/notes";
 import { PeopleProvider } from "../lib/people";
 import { ProfileProvider, useProfile } from "../lib/profile";
 import { SessionProvider, useSession } from "../lib/session";
@@ -18,21 +20,21 @@ SplashScreen.preventAutoHideAsync();
 /** Pile de navigation : connexion, introduction ou app, selon la session et le profil. */
 function AppStack({ signedIn, onboarding }: { signedIn: boolean; onboarding: boolean }) {
   const p = useTheme();
+  /** En-tête discret des écrans de détail (fiche personne, note). */
+  const detailHeader = {
+    headerShown: true,
+    title: "",
+    headerShadowVisible: false,
+    headerTintColor: p.accent,
+    headerStyle: { backgroundColor: p.bg },
+  };
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
       <Stack.Protected guard={signedIn && !onboarding}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="person/[id]"
-          options={{
-            headerShown: true,
-            title: "",
-            headerBackTitle: "Personnes",
-            headerShadowVisible: false,
-            headerTintColor: p.accent,
-            headerStyle: { backgroundColor: p.bg },
-          }}
-        />
+        <Stack.Screen name="person/[id]" options={{ ...detailHeader, headerBackTitle: "Retour" }} />
+        <Stack.Screen name="note/[id]" options={{ ...detailHeader, headerBackTitle: "Notes" }} />
+        <Stack.Screen name="graph" options={{ animation: "fade_from_bottom" }} />
         <Stack.Screen name="notifications" options={{ presentation: "modal" }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && onboarding}>
@@ -65,7 +67,9 @@ function UserData({ userId, children }: { userId: string; children: ReactNode })
     <ProfileProvider key={userId}>
       <TodayProvider>
         <PeopleProvider>
-          <ChatProvider>{children}</ChatProvider>
+          <NotesProvider>
+            <ChatProvider>{children}</ChatProvider>
+          </NotesProvider>
         </PeopleProvider>
       </TodayProvider>
     </ProfileProvider>
@@ -104,10 +108,12 @@ function Root() {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <SessionProvider>
-        <Root />
-      </SessionProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <SessionProvider>
+          <Root />
+        </SessionProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

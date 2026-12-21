@@ -5,6 +5,8 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 const VERSION = "v1";
+const IV_BYTES = 12;
+const TAG_BYTES = 16;
 
 export class SecretKeyMissing extends Error {
   constructor() {
@@ -28,8 +30,8 @@ function envKey(): Buffer {
 
 /** Chiffre un secret : « v1.<iv>.<tag>.<texte chiffré> », en base64url. Un nouvel IV aléatoire à chaque fois. */
 export function seal(plain: string, key: Buffer = envKey()): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const iv = randomBytes(IV_BYTES);
+  const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: TAG_BYTES });
   const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   return [VERSION, iv, cipher.getAuthTag(), data].map((p) => (typeof p === "string" ? p : p.toString("base64url"))).join(".");
 }
@@ -38,9 +40,13 @@ export function seal(plain: string, key: Buffer = envKey()): string {
 export function open(sealed: string, key: Buffer = envKey()): string {
   const [version, iv, tag, data] = sealed.split(".");
   if (version !== VERSION || !iv || !tag || data === undefined) throw new Error("Secret d'agenda illisible");
+  const ivBuf = Buffer.from(iv, "base64url");
+  const tagBuf = Buffer.from(tag, "base64url");
+  // Tag tronqué refusé : sans ce contrôle, Node accepte un tag GCM de 4 octets, bien plus facile à forger.
+  if (ivBuf.length !== IV_BYTES || tagBuf.length !== TAG_BYTES) throw new Error("Secret d'agenda illisible");
   try {
-    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
-    decipher.setAuthTag(Buffer.from(tag, "base64url"));
+    const decipher = createDecipheriv("aes-256-gcm", key, ivBuf, { authTagLength: TAG_BYTES });
+    decipher.setAuthTag(tagBuf);
     return Buffer.concat([decipher.update(Buffer.from(data, "base64url")), decipher.final()]).toString("utf8");
   } catch {
     throw new Error("Secret d'agenda illisible (clé changée ou donnée modifiée)");

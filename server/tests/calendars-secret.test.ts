@@ -33,6 +33,14 @@ describe("chiffrement des secrets d'agenda", () => {
     }
   });
 
+  it("refuse un tag tronqué ou un IV d'une autre taille", () => {
+    const [v, iv, tag, data] = seal("jeton", key).split(".");
+    const shortTag = Buffer.from(tag, "base64url").subarray(0, 4).toString("base64url");
+    expect(() => open([v, iv, shortTag, data].join("."), key)).toThrow(/illisible/);
+    const longIv = randomBytes(16).toString("base64url");
+    expect(() => open([v, longIv, tag, data].join("."), key)).toThrow(/illisible/);
+  });
+
   it("lit la clé d'env en hexadécimal ou en base64, refuse une clé trop courte", () => {
     expect(parseKey(key.toString("hex"))?.equals(key)).toBe(true);
     expect(parseKey(key.toString("base64"))?.equals(key)).toBe(true);

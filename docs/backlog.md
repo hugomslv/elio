@@ -24,18 +24,26 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 | ELIO-10 | Introduction au premier lancement + réglages du rythme | #9 | Fait |
 | ELIO-11 | Notifications push natives dans l'app (Expo) | #7 | Fait |
 
-## Sprint 3 (proposé)
+## Sprint 3 (21.12.2026)
+
+| Ticket | Sujet | PR | État |
+| --- | --- | --- | --- |
+| ELIO-18 | Gmail : mails rangés dans l'agenda et les notes, colis repérés avec rappel, résumé du matin, réponses envoyées seulement après validation | #15 | Fait |
+| ELIO-19 | Bouton Partager d'iOS (messages WhatsApp/iMessage, captures, liens) + brouillon de réponse à copier | #13 | Fait |
+| ELIO-19b | Parler à Elio sur Telegram (texte, messages transférés, rappels) | #11 | Fait |
+| ELIO-13 | Build iPhone (eas.json, dev client), check-env, /api/health, all_migrations.sql, guide docs/mise-en-route.md | #14 | Fait |
+| ELIO-14/15/17 | Reçus Expo, jeton retiré sur 401, réglages atomiques, intro liée au compte, tick par lots | #12 | Fait |
+
+## Sprint 4 (proposé)
 
 | Ticket | Sujet |
 | --- | --- |
-| ELIO-18 | **Priorité joe** (PR en relecture) : Gmail dans Elio. Lecture des mails, rendez-vous et infos rangés dans l'agenda et les notes, colis à venir repérés (commandes, suivi) avec rappel le jour de livraison, résumé du jour, brouillons de réponse envoyés seulement après validation d'un tap |
-| ELIO-19 | **Priorité joe** : boîte « Messages » unique. Bouton Partager d'iOS (WhatsApp, iMessage, captures) + bot Telegram ; Elio range et propose des réponses à copier |
-| ELIO-12 | Bouton Partager d'iOS vers Elio (texte, captures de WhatsApp) |
-| ELIO-13 | Mise en ligne de test : Vercel + Supabase + build EAS sur l'iPhone de joe (dès que les comptes existent) |
-| ELIO-14 | Fiabilité notifications : reçus Expo, retrait du jeton à la déconnexion forcée (401) |
-| ELIO-15 | Réglages atomiques côté serveur (`jsonb ||`) et drapeau « introduction faite » lié au compte |
-| ELIO-16 | Notes : brouillon local, rechargement de la fiche personne, nettoyage des notes vides orphelines |
-| ELIO-17 | Tick par lots quand il y aura beaucoup d'utilisateurs ; comparaison du secret cron en temps constant |
+| ELIO-20 | Nouvelle direction artistique (noir, futuriste, néon) une fois les maquettes validées par joe |
+| ELIO-21 | Premier vrai test sur l'iPhone de joe : corriger tout ce qui coince (comptes créés, build EAS) |
+| ELIO-22 | Mails : validation demandée pour un rendez-vous venant d'un expéditeur inconnu ; Gmail en push (Pub/Sub) au lieu de 15 min |
+| ELIO-23 | Telegram : file de travail pour ne perdre aucun message, confirmation avant liaison, limite de débit |
+| ELIO-16 | Notes : brouillon local, nettoyage des notes vides orphelines |
+| ELIO-24 | Passage à Expo SDK 59 (Expo Go change début janvier 2027) |
 
 ## Plus tard
 

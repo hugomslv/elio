@@ -5,6 +5,8 @@ import { consentUrl } from "./gcal";
 import { issueToken } from "./googleLink";
 
 export const STATE_COOKIE = "elio_oauth_state";
+/** Posé quand la connexion demande aussi Gmail : le retour sait ce qui était demandé (ELIO-18). */
+export const SCOPE_COOKIE = "elio_oauth_scope";
 
 export const callbackUrl = (req: Request) => new URL("/api/google/callback", req.url).toString();
 
@@ -12,11 +14,18 @@ export const callbackUrl = (req: Request) => new URL("/api/google/callback", req
  * Le state OAuth est un jeton à usage unique qui désigne l'utilisateur : le retour de Google le retrouve sans cookie de session.
  * Il est aussi posé en cookie pour vérifier que le retour arrive dans le navigateur qui est parti (anti-CSRF).
  */
-export async function redirectToGoogle(req: Request, userId: string, origin: "web" | "app"): Promise<NextResponse> {
+export async function redirectToGoogle(
+  req: Request,
+  userId: string,
+  origin: "web" | "app",
+  opts: { gmail?: boolean } = {},
+): Promise<NextResponse> {
   const { token } = await issueToken(userId, origin);
   // 303 : après le POST de la page de confirmation, le navigateur part chez Google en GET.
-  const res = NextResponse.redirect(consentUrl(callbackUrl(req), token), 303);
-  res.cookies.set(STATE_COOKIE, token, { httpOnly: true, secure: true, sameSite: "lax", maxAge: 600, path: "/api/google" });
+  const res = NextResponse.redirect(consentUrl(callbackUrl(req), token, opts), 303);
+  const cookie = { httpOnly: true, secure: true, sameSite: "lax", maxAge: 600, path: "/api/google" } as const;
+  res.cookies.set(STATE_COOKIE, token, cookie);
+  res.cookies.set(SCOPE_COOKIE, opts.gmail ? "gmail" : "", { ...cookie, maxAge: opts.gmail ? 600 : 0 });
   return res;
 }
 

@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { db, unwrap } from "@/lib/db";
-import { exchangeCode } from "@/lib/gcal";
+import { exchangeCode, gmailUpdate, hasGmailScopes } from "@/lib/gcal";
 import { consumeToken, type TokenPurpose } from "@/lib/googleLink";
-import { callbackUrl, STATE_COOKIE } from "@/lib/googleOAuth";
+import { callbackUrl, SCOPE_COOKIE, STATE_COOKIE } from "@/lib/googleOAuth";
 import { googleResultPage } from "@/lib/googlePage";
 
 /**
@@ -13,7 +13,9 @@ import { googleResultPage } from "@/lib/googlePage";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const state = url.searchParams.get("state");
-  const expected = (await cookies()).get(STATE_COOKIE)?.value;
+  const jar = await cookies();
+  const expected = jar.get(STATE_COOKIE)?.value;
+  const gmailRequested = jar.get(SCOPE_COOKIE)?.value === "gmail";
   const flow = state && state === expected ? await consumeToken(state, ["web", "app"]) : null;
   if (!flow) return done(req, null, "expired");
 
@@ -27,8 +29,15 @@ export async function GET(req: Request) {
     console.error(err);
   }
   if (!account?.refreshToken) return done(req, flow.purpose, "error");
-  unwrap(await db().from("profiles").update({ google_refresh_token: account.refreshToken }).eq("user_id", flow.userId).select("user_id"));
-  return done(req, flow.purpose, "connected", account.email);
+  unwrap(
+    await db()
+      .from("profiles")
+      .update({ google_refresh_token: account.refreshToken, ...gmailUpdate(gmailRequested, hasGmailScopes(account.scopes)) })
+      .eq("user_id", flow.userId)
+      .select("user_id"),
+  );
+  if (gmailRequested && !hasGmailScopes(account.scopes)) return done(req, flow.purpose, "gmail_missing", account.email);
+  return done(req, flow.purpose, "connected", account.email, gmailRequested);
 }
 
 /**
@@ -38,13 +47,16 @@ export async function GET(req: Request) {
 function done(
   req: Request,
   origin: TokenPurpose | null,
-  outcome: "connected" | "cancelled" | "expired" | "error",
+  outcome: "connected" | "gmail_missing" | "cancelled" | "expired" | "error",
   googleEmail: string | null = null,
+  gmail = false,
 ) {
   const res =
     origin === "web"
       ? NextResponse.redirect(new URL(`/?google=${outcome === "connected" ? "ok" : "erreur"}`, req.url))
-      : googleResultPage(outcome, googleEmail);
-  res.headers.append("set-cookie", `${STATE_COOKIE}=; Path=/api/google; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+      : googleResultPage(outcome, googleEmail, { gmail });
+  for (const name of [STATE_COOKIE, SCOPE_COOKIE]) {
+    res.headers.append("set-cookie", `${name}=; Path=/api/google; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+  }
   return res;
 }

@@ -24,6 +24,8 @@ export type Profile = {
   google_calendar_id: string;
   hyperplanning_url: string | null;
   settings: Record<string, unknown>;
+  /** Gmail accordé et activé (migration 009). */
+  gmail_enabled?: boolean;
 } & Billing;
 
 /** État de l'abonnement, tenu à jour par le webhook Stripe (migration 002). */

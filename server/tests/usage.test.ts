@@ -60,6 +60,14 @@ describe("priceFor", () => {
     const max = Math.max(...Object.values(PRICES).map((p) => p.input));
     expect(priceFor("modele-inconnu").input).toBe(max);
   });
+
+  it("le prix inconnu n'est jamais sous le prix d'un modèle connu", () => {
+    const unknown = priceFor("modele-inconnu");
+    for (const p of Object.values(PRICES)) {
+      expect(unknown.input).toBeGreaterThanOrEqual(p.input);
+      expect(unknown.output).toBeGreaterThanOrEqual(p.output);
+    }
+  });
 });
 
 describe("checkLimits", () => {
@@ -108,6 +116,20 @@ describe("periodStarts", () => {
     const { day, month } = periodStarts(now);
     expect(day).toBe("2026-12-20T23:00:00.000Z");
     expect(month).toBe("2026-11-30T23:00:00.000Z");
+  });
+
+  it("en heure d'été, le 1er du mois commence la veille à 22 h UTC", () => {
+    // 1er août 00:30 à Zurich = 31 juillet 22:30 UTC : on est déjà en août.
+    const { day, month } = periodStarts(Date.parse("2026-07-31T22:30:00Z"));
+    expect(day).toBe("2026-07-31T22:00:00.000Z");
+    expect(month).toBe("2026-07-31T22:00:00.000Z");
+  });
+
+  it("le jour du passage à l'heure d'hiver commence encore en heure d'été", () => {
+    // 25 octobre 2026 : minuit est en CEST (UTC+2), le mois a commencé en CEST aussi.
+    const { day, month } = periodStarts(Date.parse("2026-10-25T20:00:00Z"));
+    expect(day).toBe("2026-10-24T22:00:00.000Z");
+    expect(month).toBe("2026-09-30T22:00:00.000Z");
   });
 });
 

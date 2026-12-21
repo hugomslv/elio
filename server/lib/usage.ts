@@ -11,8 +11,9 @@ export type Price = { input: number; output: number; cacheRead: number; cacheWri
  * Grille de prix Anthropic (API directe), à mettre à jour quand les prix changent.
  * cacheWrite = 1,25 × l'entrée (cache de 5 minutes, le seul qu'on utilise).
  * cacheRead : 10 % de l'entrée, sauf Opus 5.5 et Sonnet 5.5 où c'est 5 %.
- * Haiku 5.5 coûte le double au-delà de 100 000 jetons d'entrée : Elio n'envoie jamais autant, on l'ignore.
- * Les modèles plus anciens sont là pour les replis côté serveur (response.model peut en nommer un).
+ * Haiku 5.5 coûte 5 × plus cher (0,50 / 2,50) au-delà de 100 000 jetons d'entrée : Elio n'envoie jamais autant, on l'ignore.
+ * Les autres modèles sont là pour les replis côté serveur (response.model peut en nommer un)
+ * et pour que le prix « modèle inconnu » (le plus cher de la grille) reste un vrai plafond.
  */
 export const PRICES: Record<string, Price> = {
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
@@ -21,7 +22,13 @@ export const PRICES: Record<string, Price> = {
   "claude-sonnet-5": { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
   "claude-opus-5": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   "claude-opus-4-8": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  "claude-opus-4-7": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  "claude-opus-4-6": { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  "claude-sonnet-4-6": { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
   "claude-haiku-4-5": { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 },
+  "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 },
+  "claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
+  "claude-fable-5": { input: 10, output: 50, cacheRead: 1, cacheWrite: 12.5 },
 };
 
 /** Modèle inconnu : on compte au prix le plus cher de la grille, pour ne jamais sous-estimer. */

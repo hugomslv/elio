@@ -110,13 +110,15 @@ describe("brouillon de réponse", () => {
 
   it("répond à la personne, dans le fil", () => {
     expect(mailDraft(analysis({ reply }), headers({ references: "<m0@x.ch>" }), "joe@gmail.com")).toEqual({
-      to: "Léa <lea@x.ch>",
+      to: '"Léa" <lea@x.ch>',
       subject: "Re: Café ?",
       body: "Salut Léa, oui avec plaisir !",
       inReplyTo: "<m1@x.ch>",
       refs: "<m0@x.ch>",
     });
     expect(mailDraft(analysis({ reply }), headers({ replyTo: "lea.perso@y.ch" }), null)?.to).toBe("lea.perso@y.ch");
+    // Une virgule dans le nom affiché reste dans le nom : un seul destinataire.
+    expect(mailDraft(analysis({ reply }), headers({ replyTo: '"pirate@evil.ch, Léa" <lea@x.ch>' }), null)?.to).toBe('"pirate@evil.ch, Léa" <lea@x.ch>');
   });
 
   it("jamais à une adresse automatique, une newsletter ou soi-même", () => {

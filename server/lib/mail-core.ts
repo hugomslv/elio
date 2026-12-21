@@ -177,9 +177,10 @@ export type Address = { name: string | null; email: string };
 
 /** « Jean Dupont <jean@x.ch> » -> { name, email }. */
 export function parseAddress(raw: string): Address | null {
-  const angle = /^\s*"?([^"<]*?)"?\s*<([^<>\s]+@[^<>\s]+)>\s*$/.exec(raw);
+  // Une seule adresse : ni virgule, ni point-virgule, ni guillemet dans la partie e-mail (sinon « a@x,b@y » en ferait deux).
+  const angle = /^\s*"?([^"<]*?)"?\s*<([^<>\s,;"()]+@[^<>\s,;"()]+)>\s*$/.exec(raw);
   if (angle) return { name: angle[1].trim() || null, email: angle[2].toLowerCase() };
-  const bare = /([^\s<>,;"]+@[^\s<>,;"]+\.[a-z]{2,})/i.exec(raw);
+  const bare = /([^\s<>,;"()]+@[^\s<>,;"()]+\.[a-z]{2,})/i.exec(raw);
   return bare ? { name: null, email: bare[1].toLowerCase() } : null;
 }
 
@@ -252,11 +253,18 @@ export function buildMime(r: ReplyInput): string {
   return `${headers.join("\r\n")}\r\n\r\n${body}\r\n`;
 }
 
-/** Adresse avec nom affiché encodé si besoin : « =?UTF-8?B?...?= <a@b.ch> ». */
-function encodeAddress(raw: string): string {
+/**
+ * Une seule adresse, nom affiché encodé si besoin : « =?UTF-8?B?...?= <a@b.ch> ».
+ * Un nom ASCII avec virgule, @ ou autre caractère spécial est mis entre guillemets : sinon « Dupont, Jean <j@x.ch> »
+ * ou un nom piégé comme « pirate@x.ch, Maman » ajouterait un destinataire.
+ */
+export function encodeAddress(raw: string): string {
   const a = parseAddress(safeHeader(raw));
-  if (!a) return safeHeader(raw);
-  return a.name ? `${encodeHeader(a.name.replace(/"/g, ""))} <${a.email}>` : a.email;
+  if (!a) throw new Error("Adresse du destinataire invalide");
+  const name = a.name?.replace(/["\\]/g, "").trim();
+  if (!name) return a.email;
+  const display = /^[\x20-\x7e]*$/.test(name) ? (/[()<>[\]:;@\\,."]/.test(name) ? `"${name}"` : name) : encodeHeader(name);
+  return `${display} <${a.email}>`;
 }
 
 /** Champ `raw` attendu par Gmail (users.messages.send) : le message en base64url. */

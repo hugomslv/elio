@@ -200,6 +200,15 @@ describe("réponse MIME", () => {
     expect(mime).not.toContain("From:");
   });
 
+  it("un seul destinataire, même avec une virgule ou un piège dans le nom affiché", () => {
+    const to = (raw: string) => readMime(buildMime({ to: raw, subject: "x", body: "x" })).headers["To"];
+    expect(to('"Dupont, Jean" <jean@x.ch>')).toBe('"Dupont, Jean" <jean@x.ch>');
+    expect(to('"pirate@evil.ch, Maman" <maman@x.ch>')).toBe('"pirate@evil.ch, Maman" <maman@x.ch>');
+    expect(to("Léa <lea@x.ch,pirate@evil.ch>")).toBe("lea@x.ch");
+    expect(parseAddress("<a@x.ch,b@y.ch>")).toEqual({ name: null, email: "a@x.ch" });
+    expect(() => buildMime({ to: "personne", subject: "x", body: "x" })).toThrow();
+  });
+
   it("encode en base64url pour Gmail (sans +, / ni =)", () => {
     const raw = toBase64Url(buildMime({ to: "lea@x.ch", subject: "Été ?", body: "àéî~~~???>>>" }));
     expect(raw).toMatch(/^[A-Za-z0-9_-]+$/);

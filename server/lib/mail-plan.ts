@@ -118,7 +118,8 @@ export function mailDraft(a: MailAnalysis, h: MailHeaders, myEmail: string | nul
   const to = parseAddress(h.replyTo ?? h.from);
   if (!to || isNoReply(to.email) || (myEmail && to.email === myEmail.toLowerCase())) return null;
   return {
-    to: to.name ? `${to.name} <${to.email}>` : to.email,
+    // Nom entre guillemets : une virgule dans le nom affiché ne doit jamais ajouter de destinataire.
+    to: to.name ? `"${to.name.replace(/["\\]/g, "")}" <${to.email}>` : to.email,
     subject: replySubject(h.subject),
     body: a.reply.draft.trim(),
     inReplyTo: h.messageId,

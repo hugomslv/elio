@@ -20,6 +20,8 @@ const FULL = {
   NEXT_PUBLIC_VAPID_PUBLIC_KEY: "BPUBLIC",
   VAPID_PRIVATE_KEY: "TOPSECRETVAPID",
   VAPID_SUBJECT: "mailto:joe@example.ch",
+  TELEGRAM_BOT_TOKEN: "123456:TOPSECRETTELEGRAM",
+  TELEGRAM_WEBHOOK_SECRET: "t".repeat(64),
 };
 
 describe("checkEnv", () => {

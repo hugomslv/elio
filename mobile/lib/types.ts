@@ -57,6 +57,9 @@ export type Profile = {
   settings: Settings;
 };
 
+/** Chat Telegram relié au compte (GET /api/telegram, ELIO-19b). */
+export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean };
+
 /** Corps de PATCH /api/profile : tout est facultatif, on n'envoie que ce qui change. */
 export type ProfilePatch = {
   first_name?: string | null;

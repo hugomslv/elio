@@ -1,7 +1,7 @@
 -- Fichier généré par `npm run migrations:bundle` (server/scripts/bundle-migrations.ts) : ne pas modifier à la main.
 -- Toutes les migrations d'Elio dans l'ordre, pour un projet Supabase neuf :
 -- colle tout ce fichier dans Supabase > SQL Editor > New query, puis Run.
--- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql
+-- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 010_telegram.sql, 011_reliability.sql
 
 -- ===== 001_init.sql =====
 
@@ -351,3 +351,101 @@ create index if not exists expo_push_tokens_owner on expo_push_tokens (owner);
 
 -- Accès uniquement par le serveur (service role), comme le reste.
 alter table expo_push_tokens enable row level security;
+
+-- ===== 010_telegram.sql =====
+
+-- ELIO-19b : parler à Elio depuis Telegram.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+-- Chat Telegram relié à un compte Elio : un seul chat par compte, un seul compte par chat.
+create table if not exists telegram_links (
+  chat_id bigint primary key,
+  owner uuid not null unique references auth.users(id) on delete cascade,
+  -- Nom d'utilisateur Telegram (@...) au moment de la liaison, pour l'afficher dans les Réglages.
+  username text,
+  -- Envoyer aussi les notifications (to-do du matin, anniversaires, colis) sur Telegram.
+  notify boolean not null default false,
+  linked_at timestamptz not null default now()
+);
+
+-- Jetons de liaison à usage unique (10 min) : seul le hachage SHA-256 est stocké, comme google_link_tokens.
+create table if not exists telegram_link_tokens (
+  token_hash text primary key,
+  owner uuid not null references auth.users(id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists telegram_link_tokens_expires on telegram_link_tokens (expires_at);
+
+-- Mises à jour déjà reçues : Telegram réessaie tant qu'il n'a pas eu de 200, on ne traite qu'une fois.
+create table if not exists telegram_updates (
+  update_id bigint primary key,
+  received_at timestamptz not null default now()
+);
+create index if not exists telegram_updates_received on telegram_updates (received_at);
+
+-- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
+alter table telegram_links enable row level security;
+alter table telegram_link_tokens enable row level security;
+alter table telegram_updates enable row level security;
+revoke all on table telegram_links, telegram_link_tokens, telegram_updates from anon, authenticated;
+
+-- ===== 011_reliability.sql =====
+
+-- ELIO-14 / ELIO-15 : fiabilité des notifications et des réglages.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+-- ELIO-14 : tickets renvoyés par Expo à l'envoi d'une notification. Environ 15 min plus tard,
+-- le tick lit les reçus correspondants (getReceipts) : un appareil désinscrit (DeviceNotRegistered)
+-- voit son jeton supprimé. Une ligne est retirée dès que son reçu est lu, ou au bout de 24 h
+-- (Expo ne garde pas les reçus plus longtemps).
+create table if not exists expo_push_tickets (
+  id text primary key,                -- identifiant du reçu donné par Expo
+  token text not null,                -- jeton de l'appareil visé
+  owner uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index if not exists expo_push_tickets_created on expo_push_tickets (created_at);
+
+alter table expo_push_tickets enable row level security;
+-- Aucune policy : seul le serveur (service role) lit et écrit.
+revoke all on table expo_push_tickets from anon, authenticated;
+
+-- ELIO-15 : l'introduction a été terminée ou passée, sur n'importe quel appareil du compte.
+alter table profiles add column if not exists onboarded_at timestamptz;
+
+-- ELIO-15 : fusion atomique des réglages (settings || patch) en une seule requête.
+-- Deux appareils qui changent chacun un réglage différent ne s'écrasent plus : la ligne est
+-- verrouillée par l'UPDATE et la fusion part toujours de la version à jour.
+-- p_defaults (DEFAULT_SETTINGS du serveur) sert à vérifier le résultat : la journée doit commencer
+-- avant de finir. Sinon l'exception (23514) annule la mise à jour.
+create or replace function public.merge_profile_settings(p_owner uuid, p_patch jsonb, p_defaults jsonb)
+returns public.profiles
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  saved public.profiles;
+  merged jsonb;
+begin
+  if jsonb_typeof(p_patch) is distinct from 'object' or jsonb_typeof(p_defaults) is distinct from 'object' then
+    raise exception 'Réglages invalides' using errcode = '22023';
+  end if;
+
+  update public.profiles set settings = settings || p_patch where user_id = p_owner returning * into saved;
+  if not found then
+    raise exception 'Profil introuvable' using errcode = 'P0002';
+  end if;
+
+  merged := p_defaults || saved.settings;
+  -- Heures « HH:MM » : l'ordre des octets (collation C) est l'ordre chronologique.
+  if (merged ->> 'dayStart') collate "C" >= (merged ->> 'dayEnd') collate "C" then
+    raise exception 'La journée doit commencer avant de finir (dayStart < dayEnd)' using errcode = '23514';
+  end if;
+
+  return saved;
+end;
+$$;
+
+revoke all on function public.merge_profile_settings(uuid, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.merge_profile_settings(uuid, jsonb, jsonb) to service_role;

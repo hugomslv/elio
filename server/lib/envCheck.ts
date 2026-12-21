@@ -7,7 +7,7 @@ export type EnvSource = Record<string, string | undefined>;
 export type Level = "requis" | "fonction" | "facultatif";
 
 export type EnvGroup = {
-  id: "supabase" | "claude" | "site" | "cron" | "google" | "stripe" | "webPush" | "options";
+  id: "supabase" | "claude" | "site" | "cron" | "google" | "stripe" | "webPush" | "telegram" | "options";
   label: string;
   level: Level;
   /** Ce qui ne marche pas si le groupe manque (affiché pour « fonction »). */
@@ -131,6 +131,16 @@ export const ENV_GROUPS: EnvGroup[] = [
       { name: "NEXT_PUBLIC_VAPID_PUBLIC_KEY", where: "npx web-push generate-vapid-keys > Public Key" },
       { name: "VAPID_PRIVATE_KEY", where: "npx web-push generate-vapid-keys > Private Key" },
       { name: "VAPID_SUBJECT", where: "mailto:ton@adresse.ch", check: prefix("mailto:", "https://") },
+    ],
+  },
+  {
+    id: "telegram",
+    label: "Bot Telegram",
+    level: "fonction",
+    impact: "pas de discussion avec Elio sur Telegram",
+    vars: [
+      { name: "TELEGRAM_BOT_TOKEN", where: "Telegram > @BotFather > /newbot > le jeton donné" },
+      { name: "TELEGRAM_WEBHOOK_SECRET", where: "une longue chaîne au hasard (openssl rand -hex 32), la même dans la commande setWebhook" },
     ],
   },
   {

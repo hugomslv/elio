@@ -1,5 +1,5 @@
 // Notifications : web push pour le site (sur iPhone, quand il est ajouté à l'écran d'accueil, iOS 16.4+)
-// et notifications natives de l'app mobile via le service push d'Expo.
+// notifications natives de l'app mobile via le service push d'Expo, et Telegram si l'utilisateur l'a activé.
 
 import webpush from "web-push";
 import { db, unwrap } from "./db";
@@ -16,6 +16,7 @@ import {
   type SentTicket,
   type StoredTicket,
 } from "./expoPush-core";
+import { notifyTelegram } from "./telegram";
 
 let ready = false;
 function setup() {
@@ -31,10 +32,14 @@ export async function saveSubscription(userId: string, sub: webpush.PushSubscrip
   unwrap(await db().from("push_subscriptions").upsert({ endpoint: sub.endpoint, owner: userId, subscription: sub }).select());
 }
 
-/** Envoie une notification à tous les appareils d'un utilisateur (site et app). Les abonnements expirés sont retirés. */
+/** Envoie une notification à tous les appareils d'un utilisateur (site, app, Telegram). Les abonnements expirés sont retirés. */
 export async function notify(userId: string, title: string, body: string, url = "/"): Promise<number> {
-  // Un canal en échec (ex. clés VAPID absentes) n'empêche pas l'autre ; on ne lève que si les deux échouent.
-  const results = await Promise.allSettled([notifyWeb(userId, title, body, url), notifyExpo(userId, title, body, url)]);
+  // Un canal en échec (ex. clés VAPID absentes) n'empêche pas les autres ; on ne lève que si tous échouent.
+  const results = await Promise.allSettled([
+    notifyWeb(userId, title, body, url),
+    notifyExpo(userId, title, body, url),
+    notifyTelegram(userId, title, body),
+  ]);
   const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
   if (failed.length === results.length) throw failed[0].reason;
   for (const f of failed) console.error("notify failed", f.reason);

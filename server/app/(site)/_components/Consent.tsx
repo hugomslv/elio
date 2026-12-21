@@ -32,7 +32,7 @@ export function ConsentBanner() {
   if (browserRefuses()) {
     return (
       <section className="consent" aria-label="Mesure d'audience">
-        <p>Ton navigateur demande de ne pas être suivi. On le respecte : aucun cookie de mesure et aucun enregistrement de ta visite.</p>
+        <p>Ton navigateur demande de ne pas être suivi. On le respecte : on ne mesure rien de ta visite.</p>
         <div className="consent-actions">
           <button type="button" className="btn btn-soft" onClick={() => setAsked(false)}>
             Fermer
@@ -46,7 +46,8 @@ export function ConsentBanner() {
     <section className="consent" aria-label="Mesure d'audience">
       <p>
         On aimerait voir ce qui marche sur ce site. Si tu acceptes, PostHog (serveurs dans l&apos;UE) pose un cookie et enregistre ta
-        visite : clics, mouvements, défilement, jamais ce que tu écris. Si tu refuses, on garde un comptage anonyme sans cookie.{" "}
+        visite : clics, mouvements, défilement, jamais ce que tu écris. Tant que tu n&apos;as pas répondu, on compte les pages et les
+        sections vues, sans cookie. Si tu refuses, on arrête tout.{" "}
         <Link href="/mentions-legales#mesure">En savoir plus</Link>
         {choice && <> · Ton choix actuel : {choice === "accepte" ? "accepté" : "refusé"}.</>}
       </p>

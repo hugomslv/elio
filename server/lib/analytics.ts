@@ -1,8 +1,9 @@
 "use client";
 
 // Branchement à PostHog Cloud EU, dans le navigateur et sur le site public seulement.
-// Avant la réponse au bandeau, et après un refus : mode « cookieless » de PostHog, rien n'est écrit chez le visiteur
+// Avant la réponse au bandeau : mode « cookieless » de PostHog, rien n'est écrit chez le visiteur
 // (cookieless_mode "on_reject" + opt_out_capturing_by_default). Après « Accepter » : cookie, cartes de chaleur, enregistrements.
+// Après « Refuser », Do Not Track ou Global Privacy Control : plus rien ne part, et posthog-js n'est pas chargé.
 // Sans NEXT_PUBLIC_POSTHOG_KEY, posthog-js n'est même pas téléchargé.
 
 import type { PostHog, PostHogConfig } from "posthog-js";
@@ -13,6 +14,7 @@ import {
   parseChoice,
   prepareEvent,
   readAttribution,
+  safeLocation,
   serializeChoice,
   type Attribution,
   type Choice,
@@ -80,8 +82,15 @@ export function setChoice(choice: Choice) {
 
 function applyChoice() {
   syncVariantCookie();
-  if (!client) return;
   const accepted = getChoice() === "accepte";
+  if (!client) {
+    // Refusé d'abord, accepté ensuite : la mesure n'avait pas été chargée.
+    if (accepted && !loading && landing?.preview !== true && isTrackedPath(location.pathname)) {
+      start();
+      sendExposure();
+    }
+    return;
+  }
   if (accepted === client.has_opted_in_capturing()) return;
   if (accepted) {
     client.opt_in_capturing({ captureEventName: false });
@@ -119,7 +128,7 @@ const BARE_CAPTURE = { autocapture: false, capture_heatmaps: false, rageclick: f
 const RICH_CAPTURE = { autocapture: true, capture_heatmaps: true, rageclick: true } satisfies Partial<PostHogConfig>;
 
 function start() {
-  if (client || loading || !KEY) return;
+  if (client || loading || !KEY || getChoice() === "refuse") return;
   loading = true;
   void import("posthog-js")
     .then(({ default: posthog }) => {
@@ -188,6 +197,8 @@ export function enterPage(pathname: string, marker: Landing | null) {
     client?.set_config({ disable_session_recording: true });
     return;
   }
+  const safe = safeLocation(location.href);
+  if (safe !== `${location.pathname}${location.search}${location.hash}`) history.replaceState(history.state, "", safe);
   syncVariantCookie();
   if (client?.config.disable_session_recording) client.set_config({ disable_session_recording: false });
   start();
@@ -200,7 +211,7 @@ function sendExposure() {
 
 /** Envoie un événement typé. Sans effet si la mesure est éteinte ou si la page n'est pas suivie. */
 export function track<E extends EventName>(event: E, props: AnalyticsEvents[E], options?: { leaving?: boolean }) {
-  if (!KEY || landing?.preview || !isTrackedPath(location.pathname)) return;
+  if (!KEY || getChoice() === "refuse" || landing?.preview || !isTrackedPath(location.pathname)) return;
   if (!client) {
     if (queue.length < 50) queue.push(() => track(event, props));
     return;

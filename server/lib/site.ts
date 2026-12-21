@@ -1,16 +1,18 @@
 // Contenu et référencement du site public : adresse, pages, questions fréquentes, données structurées, llms.txt.
 // Règle : rien d'invérifiable (ni « le meilleur », ni nombre d'utilisateurs, ni avis),
-// et ne pas écrire qu'Elio est sur l'App Store tant que ce n'est pas vrai.
+// pas de prix ni d'essai tant que joe ne les a pas fixés, et ne pas écrire qu'Elio est sur l'App Store tant que ce n'est pas vrai.
 
 import type { Metadata } from "next";
-import { PRICING, TRIAL_DAYS } from "./billing-core";
 
 /** Adresse publique sans / final. Les adresses canoniques en dépendent : NEXT_PUBLIC_SITE_URL doit être le vrai domaine. */
 export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "");
 
-/** Pages à indexer. */
-export const PUBLIC_PAGES = ["/", "/prix", "/mentions-legales", "/cgv"] as const;
-export type PublicPage = (typeof PUBLIC_PAGES)[number];
+export type PublicPage = "/" | "/prix" | "/mentions-legales" | "/cgv";
+/**
+ * Pages à indexer (sitemap). Les autres sont en noindex : le prix n'est pas décidé et les pages légales ont encore des
+ * « À compléter ». Les ajouter ici quand elles sont prêtes.
+ */
+export const INDEXED_PAGES: readonly PublicPage[] = ["/"];
 
 export const HOME_TITLE = "Elio · Parle. Elio s'occupe du reste.";
 export const HOME_DESCRIPTION =
@@ -23,6 +25,7 @@ export function pageMetadata(path: PublicPage, title: string, description?: stri
     title,
     description,
     alternates: { canonical: path },
+    ...(INDEXED_PAGES.includes(path) ? {} : { robots: { index: false, follow: true } }),
     openGraph: { type: "website", siteName: "Elio", locale: "fr_CH", url: path, title, description, images: [image] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
@@ -35,29 +38,34 @@ export type FaqItem = { id: string; q: string; a: string };
 
 export const FAQ: readonly FaqItem[] = [
   {
-    id: "carte",
-    q: "Il faut une carte pour l'essai ?",
-    a: `Non. Tu crées ton compte avec ton e-mail et tu as ${TRIAL_DAYS} jours pour tout essayer. Tu choisis une offre seulement si Elio te plaît.`,
+    id: "elio",
+    q: "C'est quoi Elio ?",
+    a: "Elio est un assistant de vie sur iPhone. Tu lui parles ou tu lui écris en vrac, il remplit ton Google Agenda, prépare ta to-do du matin et retient les infos sur tes proches.",
   },
   {
-    id: "agenda",
-    q: "Ça marche avec mon agenda ?",
-    a: "Elio écrit directement dans ton Google Agenda. Tes rendez-vous restent là où tu les vois déjà : sur ton téléphone, ton ordi, ta montre.",
+    id: "quand",
+    q: "Quand est-ce que je peux l'avoir ?",
+    a: "Elio n'est pas encore ouvert au public. L'app iPhone est en préparation.",
   },
   {
     id: "horaire",
-    q: "Je suis en cours ou en apprentissage, il connaît mon horaire ?",
-    a: "Colle ton lien HyperPlanning une fois : tes cours apparaissent et Elio ne place jamais une révision ou une course pendant un cours.",
+    q: "Ça marche avec HyperPlanning ?",
+    a: "Oui, si ton école autorise l'export iCal. Tu colles ton lien une fois et Elio tient compte de tes cours.",
   },
   {
-    id: "arreter",
-    q: "Je peux arrêter quand je veux ?",
-    a: "Oui, sans engagement. Tu résilies en deux clics depuis ton compte et Elio reste actif jusqu'à la fin de la période payée.",
+    id: "deplacer",
+    q: "Elio peut déplacer mes rendez-vous ?",
+    a: "Non. Il déplace seulement les tâches flexibles, comme une révision ou des courses. Les cours et les rendez-vous ne bougent pas.",
+  },
+  {
+    id: "prix",
+    q: "Combien ça coûte ?",
+    a: "Le prix n'est pas encore fixé.",
   },
   {
     id: "donnees",
-    q: "Qu'est-ce que vous faites de mes données ?",
-    a: "Elles servent uniquement à faire tourner ton assistant. Elles ne sont ni vendues ni utilisées pour de la pub.",
+    q: "Que deviennent mes données ?",
+    a: "Elles servent à faire marcher ton assistant et ne sont ni vendues ni utilisées pour de la pub. Tes messages sont analysés par Claude, l'IA d'Anthropic.",
   },
 ];
 
@@ -86,13 +94,6 @@ export function homeJsonLd(faq: readonly FaqItem[]) {
         operatingSystem: "iOS",
         inLanguage: "fr",
         publisher: organization,
-        offers: Object.values(PRICING).map((p) => ({
-          "@type": "Offer",
-          name: p.label,
-          price: p.amount,
-          priceCurrency: "CHF",
-          url: `${url}/prix`,
-        })),
       },
       { ...faqJsonLd(faq), "@id": `${url}/#faq` },
     ],
@@ -108,7 +109,7 @@ export function llmsTxt(): string {
 > Assistant personnel en français, pensé en Suisse. On lui parle en vrac, à l'écrit ou à la voix : il range les rendez-vous et les tâches dans Google Agenda, les recale quand la journée change et retient les informations utiles sur les proches.
 
 - État : l'app iPhone est en préparation, elle n'est pas encore sur l'App Store.
-- Prix prévu : ${PRICING.monthly.amount} CHF par mois ou ${PRICING.yearly.amount} CHF par an, sans engagement, après un essai de ${TRIAL_DAYS} jours sans carte.
+- Prix : pas encore fixé.
 - Agenda : écrit dans Google Agenda. Les rendez-vous et les cours ne sont jamais déplacés, seules les tâches flexibles le sont.
 - Études : lit un horaire HyperPlanning à partir de son lien.
 - Chaque jour : to-do le matin, bilan le soir, rappel des anniversaires deux semaines avant et le jour même.
@@ -117,9 +118,6 @@ export function llmsTxt(): string {
 ## Pages
 
 - [Accueil](${url}/) : fonctionnement et questions fréquentes
-- [Prix](${url}/prix) : formules et essai
-- [Mentions légales](${url}/mentions-legales) : éditeur et protection des données
-- [Conditions générales](${url}/cgv)
 
 ## Questions fréquentes
 

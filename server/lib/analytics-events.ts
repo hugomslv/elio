@@ -26,8 +26,8 @@ export type AnalyticsEvents = {
   /** Le visiteur a vu une variante : événement d'exposition de l'expérience PostHog. */
   exposition_landing: { variante: Variant };
   section_vue: { section: SectionId };
-  /** Secondes passées depuis le dernier envoi : faire la somme par section. */
-  section_temps: { section: SectionId; secondes: number };
+  /** Secondes passées depuis le dernier envoi : faire la somme par section. `page` : l'événement peut partir après le changement de page. */
+  section_temps: { section: SectionId; secondes: number; page: string };
   defilement: { pourcentage: ScrollMark };
   clic_bouton: { emplacement: CtaId };
   formulaire_debut: { emplacement: FormPlacement };

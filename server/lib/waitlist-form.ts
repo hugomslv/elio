@@ -14,7 +14,7 @@ export const HONEYPOT = "site_web";
  * Le serveur enregistre le texte d'ici, pas celui qu'envoie le navigateur.
  */
 export const CONSENT_TEXTS = {
-  "2026-12": "En t'inscrivant, tu acceptes de recevoir par e-mail l'annonce de l'ouverture d'Elio. Rien d'autre, et tu peux te désinscrire quand tu veux.",
+  "2026-12": "En t'inscrivant, tu acceptes de recevoir par e-mail l'annonce de l'ouverture d'Elio. Rien d'autre. Pour te retirer de la liste, il suffit de répondre à cet e-mail ou de nous écrire.",
 } as const;
 export type ConsentVersion = keyof typeof CONSENT_TEXTS;
 export const CONSENT_VERSION: ConsentVersion = "2026-12";

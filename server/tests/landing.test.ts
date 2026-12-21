@@ -7,6 +7,7 @@ import {
   newScrollMarks,
   parseChoice,
   prepareEvent,
+  safeLocation,
   readAttribution,
   SectionTimer,
   serializeChoice,
@@ -132,6 +133,18 @@ describe("prepareEvent", () => {
       expect(prepareEvent(event(name), { ...state, choice: "accepte" })).not.toBeNull();
     }
     expect(prepareEvent(event("$web_vitals"), state)).not.toBeNull();
+  });
+
+  it("un refus coupe tout, même le comptage sans cookie", () => {
+    for (const name of ["$pageview", "section_vue", "exposition_landing", "$web_vitals"]) {
+      expect(prepareEvent(event(name), { ...state, choice: "refuse" })).toBeNull();
+    }
+  });
+
+  it("nettoie la barre d'adresse avant un enregistrement, sans perdre UTM, aperçu ni ancre", () => {
+    expect(safeLocation("https://elio.example/?email=lea@exemple.ch&nom=Durand&ttclid=CLIC&utm_source=tiktok#faq")).toBe("/?utm_source=tiktok#faq");
+    expect(safeLocation("https://elio.example/?v=b&x=1")).toBe("/?v=b");
+    expect(safeLocation("https://elio.example/#lea@exemple.ch")).toBe("/");
   });
 
   it("enlève e-mails, paramètres inconnus et identifiants publicitaires, partout", () => {

@@ -35,8 +35,10 @@ describe("robots, sitemap et métadonnées", () => {
     expect(map).toBe("https://elio.test/sitemap.xml");
   });
 
-  it("le sitemap ne liste que des pages publiques", () => {
-    expect(sitemap().map((p) => p.url)).toEqual(["/", "/prix", "/mentions-legales", "/cgv"].map((p) => `https://elio.test${p}`));
+  it("le sitemap ne liste que les pages prêtes, les autres sont en noindex", () => {
+    expect(sitemap().map((p) => p.url)).toEqual(["https://elio.test/"]);
+    expect(pageMetadata("/", "Elio").robots).toBeUndefined();
+    for (const path of ["/prix", "/mentions-legales", "/cgv"] as const) expect(pageMetadata(path, "x").robots).toMatchObject({ index: false });
   });
 
   it("une seule adresse canonique, avec une image de partage", () => {
@@ -58,7 +60,8 @@ describe("données structurées et llms.txt", () => {
   it("llms.txt dit que l'app n'est pas encore sur l'App Store et ne se vante pas", () => {
     const text = llmsTxt();
     expect(text).toContain("pas encore sur l'App Store");
-    expect(text).toContain("https://elio.test/prix");
+    // Prix et essai ne sont pas décidés : rien de chiffré dans ce que lisent les moteurs et les IA.
+    expect(text + JSON.stringify(homeJsonLd(FAQ))).not.toMatch(/CHF|essai|"Offer"/);
     expect(text).not.toMatch(/meilleur|numéro 1|n° ?1|utilisateurs satisfaits/i);
   });
 });

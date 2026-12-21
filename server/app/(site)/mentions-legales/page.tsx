@@ -45,10 +45,12 @@ export default function LegalNotice() {
 
       <h2 id="mesure">Mesure d&apos;audience</h2>
       <p>
-        Elle ne concerne que les pages publiques de ce site, jamais ton compte ni l&apos;app. Sans ton accord, ou si tu refuses, PostHog
-        compte les visites sans cookie ni autre stockage de suivi dans ton navigateur : pages et sections vues, boutons cliqués, site de
-        provenance. Pour cela, il calcule à partir de ton adresse IP et de ton navigateur une empreinte qui change chaque jour, et ne garde
-        pas l&apos;adresse IP avec ces mesures. Seul ton refus est retenu dans ton navigateur, pour ne pas te reposer la question.
+        Elle ne concerne que les pages publiques de ce site, jamais ton compte ni l&apos;app. Tant que tu
+        n&apos;as pas répondu au bandeau, PostHog mesure la visite sans cookie ni autre stockage dans ton navigateur : pages et sections
+        vues, temps passé, défilement, boutons cliqués, questions ouvertes, étapes du formulaire (jamais ton adresse), site de provenance,
+        vitesse de la page, type de navigateur, taille d&apos;écran et fuseau horaire. Pour cela, il calcule à partir de ton adresse IP et de ton navigateur une empreinte qui change chaque jour, et ne garde
+        pas l&apos;adresse IP avec ces mesures. Si tu refuses, plus rien n&apos;est envoyé à PostHog : seul ton refus est
+        retenu dans ton navigateur, pour ne pas te reposer la question.
       </p>
       <p>
         Si tu acceptes, PostHog enregistre un identifiant dans ton navigateur (cookie et stockage local), des cartes de chaleur et un
@@ -58,7 +60,7 @@ export default function LegalNotice() {
         « Global Privacy Control », cela vaut un refus.
       </p>
       <p>
-        Nous comparons parfois deux versions de la page d&apos;accueil. Avant ton accord, la version est tirée au sort à partir d&apos;une
+        Nous comparons parfois deux versions de la page d&apos;accueil. Sans ton accord, la version est tirée au sort à partir d&apos;une
         empreinte du jour (adresse IP et navigateur, avec une clé secrète) calculée à la volée et jamais conservée.
       </p>
 

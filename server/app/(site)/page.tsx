@@ -25,6 +25,7 @@ const WEEK: { day: string; blocks: Block[] }[] = [
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // Les versions A et B se choisiront ici selon landing.variant. Pour l'instant, une seule page existe.
   const landing = await readLanding(searchParams);
+  const waitlist = waitlistOpen(); // liste ouverte : on n'annonce ni prix ni essai
   return (
     <>
       <LandingMarker landing={landing} />
@@ -43,14 +44,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             compte vraiment.
           </p>
           <div className="hero-actions">
-            <Link href="/prix" className="btn btn-primary" {...trackCta("hero")}>
-              Essayer {TRIAL_DAYS} jours gratuits
-            </Link>
+            {waitlist ? (
+              <a href="#liste-attente" className="btn btn-primary" {...trackCta("hero")}>
+                Rejoindre la liste d&apos;attente
+              </a>
+            ) : (
+              <Link href="/prix" className="btn btn-primary" {...trackCta("hero")}>
+                Essayer {TRIAL_DAYS} jours gratuits
+              </Link>
+            )}
             <a href="#comment" className="btn btn-ghost" {...trackCta("hero_secondaire")}>
               Voir comment ça marche
             </a>
           </div>
-          <p className="hero-note">Sans carte pour l&apos;essai · puis {PRICING.monthly.amount} CHF par mois</p>
+          <p className="hero-note">
+            {waitlist ? "Bientôt sur iPhone." : <>Sans carte pour l&apos;essai · puis {PRICING.monthly.amount} CHF par mois</>}
+          </p>
         </div>
         <VoiceDemo />
       </section>
@@ -188,7 +197,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <Faq items={FAQ} />
       </section>
 
-      {waitlistOpen() && (
+      {waitlist && (
         <section className="section section-narrow center" id="liste-attente" {...trackSection("liste_attente")}>
           <p className="eyebrow">Liste d&apos;attente</p>
           <h2 className="section-title">Sois prévenu à l&apos;ouverture.</h2>
@@ -196,17 +205,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </section>
       )}
 
-      <section className="section" {...trackSection("cta_final")}>
-        <div className="cta">
-          <h2>Ta semaine, rangée en une phrase.</h2>
-          <p>
-            Essaie Elio {TRIAL_DAYS} jours, gratuitement. Ensuite {PRICING.monthly.amount} CHF par mois, sans engagement.
-          </p>
-          <Link href="/prix" className="btn btn-light" {...trackCta("cta_final")}>
-            Commencer maintenant
-          </Link>
-        </div>
-      </section>
+      {!waitlist && (
+        <section className="section" {...trackSection("cta_final")}>
+          <div className="cta">
+            <h2>Ta semaine, rangée en une phrase.</h2>
+            <p>
+              Essaie Elio {TRIAL_DAYS} jours, gratuitement. Ensuite {PRICING.monthly.amount} CHF par mois, sans engagement.
+            </p>
+            <Link href="/prix" className="btn btn-light" {...trackCta("cta_final")}>
+              Commencer maintenant
+            </Link>
+          </div>
+        </section>
+      )}
     </>
   );
 }

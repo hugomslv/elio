@@ -77,6 +77,18 @@ export function cleanUrl(raw: string): string {
   }
 }
 
+/**
+ * Adresse à garder dans la barre du navigateur avant de mesurer : les enregistrements copient les liens de la page
+ * en adresses complètes, tout ce qui reste ici partirait donc chez PostHog. On garde les UTM, ?v= et une ancre simple.
+ */
+export function safeLocation(raw: string): string {
+  const url = new URL(raw);
+  const clean = new URL(cleanUrl(raw));
+  const forced = url.searchParams.get("v");
+  if (forced === "a" || forced === "b") clean.searchParams.set("v", forced);
+  return `${clean.pathname}${clean.search}${/^#[\w-]+$/.test(url.hash) ? url.hash : ""}`;
+}
+
 const cleanText = (s: string) => (/^https?:\/\/\S+$/.test(s) ? cleanUrl(s) : s.replace(EMAIL, "[e-mail]"));
 
 /** Identifiants de clic publicitaire : ils désignent une personne chez la régie, on ne les garde pas. */
@@ -105,8 +117,9 @@ type Outgoing = { event: string; properties: Record<string, unknown>; $set?: unk
 /** Dernière barrière avant l'envoi : null = ne pas envoyer. */
 export function prepareEvent<T extends Outgoing>(e: T, s: EventState): T | null {
   if (!isTrackedPath(s.pathname) || s.landing?.preview) return null;
+  if (s.choice === "refuse") return null; // un refus coupe tout, y compris le comptage sans cookie
   if (CONSENT_ONLY.has(e.event) && s.choice !== "accepte") return null;
-  if (e.event === "$snapshot") return e; // enregistrement : masqué par rrweb, adresse nettoyée à part
+  if (e.event === "$snapshot") return e; // enregistrement : champs masqués, adresse nettoyée par safeLocation
   const own: Record<string, unknown> = { ...s.attribution, consentement: s.choice ?? "sans_reponse" };
   if (s.landing) own.variante = s.landing.variant;
   if (s.landing?.experiment) own[`$feature/${EXPERIMENT_KEY}`] = s.landing.variant;

@@ -49,7 +49,7 @@ export function Analytics() {
     observe();
 
     const sendTimes = (leaving: boolean) => {
-      for (const t of timer.flush(performance.now(), true)) track("section_temps", t, { leaving });
+      for (const t of timer.flush(performance.now(), true)) track("section_temps", { ...t, page: pathname }, { leaving });
     };
 
     const onScroll = () => {

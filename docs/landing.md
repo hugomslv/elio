@@ -21,8 +21,8 @@ puis **redéployer** : les variables `NEXT_PUBLIC_` sont lues au build).
    - Signer le DPA proposé par PostHog.
 2. **Google Search Console** et **Bing Webmaster Tools** : ajouter le domaine et envoyer `/sitemap.xml`. Bing alimente aussi des moteurs IA.
 
-À faire relire avant la mise en ligne : le texte du bandeau et les mentions légales (`[À compléter]`), surtout le comptage sans cookie,
-qui continue après un refus.
+À faire relire avant la mise en ligne : le texte du bandeau et les mentions légales (`[À compléter]`), surtout la mesure sans cookie
+qui tourne avant la réponse au bandeau. Mettre une vraie adresse de contact avant d'ouvrir la liste d'attente.
 
 ## Ce qui est mesuré, et quand
 
@@ -31,7 +31,7 @@ Pages suivies : `/`, `/prix`, `/mentions-legales`, `/cgv`. Jamais `/compte`, `/l
 | Situation | Stockage chez le visiteur | Ce qui part |
 | --- | --- | --- |
 | Pas de réponse au bandeau | Rien | Événements ci-dessous, sans cookie. PostHog reconnaît le visiteur avec une empreinte du jour |
-| « Refuser », Do Not Track ou Global Privacy Control | Le refus seulement (rien si c'est le navigateur qui refuse) | Pareil |
+| « Refuser », Do Not Track ou Global Privacy Control | Le refus seulement (rien si c'est le navigateur qui refuse) | Rien. PostHog n'est pas chargé |
 | « Accepter » | Cookie et stockage PostHog, `elio_variante` (90 jours) | En plus : clics automatiques, cartes de chaleur, enregistrements |
 
 Le choix est redemandé après six mois. Un identifiant sans cookie change chaque jour : le nombre de visiteurs uniques sur une semaine
@@ -45,7 +45,7 @@ Noms et types : `server/lib/analytics-events.ts`.
 | --- | --- | --- |
 | `exposition_landing` | `variante` | Page d'accueil affichée, expérience allumée |
 | `section_vue` | `section` | Première fois que la section occupe la moitié de l'écran (ou est visible à moitié) |
-| `section_temps` | `section`, `secondes` | En quittant la page ou l'onglet. Faire la **somme** |
+| `section_temps` | `section`, `secondes`, `page` | En quittant la page ou l'onglet. Faire la **somme** |
 | `defilement` | `pourcentage` : 25, 50, 75, 100 | Une fois par palier et par page |
 | `clic_bouton` | `emplacement` | Clic sur un bouton principal |
 | `formulaire_debut` | `emplacement` | Premier focus dans le formulaire |
@@ -56,7 +56,7 @@ Noms et types : `server/lib/analytics-events.ts`.
 
 Ajoutées à tous : `variante`, `source`, `utm_*`, `consentement` (`sans_reponse`, `refuse`, `accepte`) et, pendant l'expérience,
 `$feature/landing-ab`. Les e-mails, les paramètres d'adresse autres que les UTM et les identifiants publicitaires (`ttclid`...) sont
-retirés avant l'envoi (`prepareEvent`).
+retirés avant l'envoi (`prepareEvent`), et de la barre d'adresse avant tout enregistrement (`safeLocation`).
 
 Lien à mettre sur TikTok : `https://<domaine>/?utm_source=tiktok&utm_medium=bio` (changer `utm_campaign` par vidéo ou campagne).
 
@@ -93,10 +93,14 @@ Contrôle indépendant de PostHog, dans Supabase :
 select variant, count(*) from waitlist where variant is not null group by variant;
 ```
 
-### Deux biais à connaître
+### Biais à connaître
 
 - Un visiteur qui clique « Accepter » reçoit un nouvel identifiant PostHog. Il est compté deux fois dans les expositions, ce qui baisse un
-  peu le taux affiché. L'effet touche A et B pareil : comparer les versions entre elles, ne pas citer le taux absolu.
+  peu le taux affiché. L'effet touche A et B pareil seulement si le taux d'acceptation est le même : le comparer aussi
+  (`consentement` par `variante`). Ses sections déjà vues restent sur l'ancien identifiant.
+- Ceux qui refusent ne sont pas mesurés du tout. La requête SQL ci-dessus, elle, compte leurs inscriptions.
+- Le tirage suit l'IP et le navigateur : des iPhone identiques sur le Wi-Fi d'une école voient tous la même version ce jour-là. Prévoir
+  plus de jours et plus de visiteurs que le tableau, et ne pas conclure sur une seule école ou une seule vidéo.
 - Sans consentement, quelqu'un qui revient le lendemain peut voir l'autre version et compter comme un nouveau visiteur.
 
 ### Combien de visiteurs
@@ -128,6 +132,8 @@ version dans `server/lib/waitlist-form.ts`, ne pas modifier l'ancienne.
 
 - `/robots.txt` : tout est ouvert, sauf `/api`, `/compte` et `/login`. Les robots de recherche IA sont nommés un par un. Les robots
   d'entraînement (GPTBot, ClaudeBot...) suivent la règle générale, donc autorisés : à changer dans `server/app/robots.ts` si ce n'est pas voulu.
+- Indexée pour l'instant : `/` seulement. `/prix` et les pages légales sont en noindex jusqu'à ce que le prix soit décidé et les
+  `[À compléter]` remplis (`INDEXED_PAGES` dans `server/lib/site.ts`).
 - `/sitemap.xml`, `/llms.txt`, `/opengraph-image` (image provisoire, à refaire avec le nouveau design).
 - Contenu, questions fréquentes et données structurées : `server/lib/site.ts`. La FAQ affichée et le JSON-LD viennent de la même liste.
 - Quand l'app sortira sur l'App Store, mettre à jour `homeJsonLd()` et `llmsTxt()`, qui disent qu'elle est en préparation.

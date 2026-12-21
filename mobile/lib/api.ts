@@ -3,7 +3,7 @@
 import { API_URL } from "./env";
 import { errorMessage } from "./errors";
 import { supabase } from "./supabase";
-import type { Graph, Note, NoteDetail, NotePatch, Person, PersonDetail, Profile, ProfilePatch, TodayPlan } from "./types";
+import type { Graph, Note, NoteDetail, NotePatch, Person, PersonDetail, Profile, ProfilePatch, TelegramStatus, TodayPlan } from "./types";
 
 /** Erreur HTTP de l'API, avec le statut pour réagir (402 abonnement, 429 limite…). */
 export class ApiError extends Error {
@@ -68,4 +68,9 @@ export const api = {
   profile: () => request<Profile>("/api/profile"),
   /** Prénom, lien HyperPlanning ou réglages ; renvoie le profil à jour. */
   updateProfile: (patch: ProfilePatch) => request<Profile>("/api/profile", { method: "PATCH", body: patch }),
+  /** Telegram (ELIO-19b) : état, lien de liaison à usage unique, rappels, déliaison. */
+  telegram: () => request<TelegramStatus>("/api/telegram"),
+  telegramLink: () => request<{ url: string; expiresAt: string }>("/api/telegram/link", { method: "POST" }),
+  telegramNotify: (notify: boolean) => request<TelegramStatus>("/api/telegram", { method: "PATCH", body: { notify } }),
+  telegramUnlink: () => request<TelegramStatus>("/api/telegram", { method: "DELETE" }),
 };

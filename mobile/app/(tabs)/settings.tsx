@@ -1,4 +1,4 @@
-// Réglages : le compte, le rythme, l'agenda (Google, HyperPlanning), l'introduction et la déconnexion.
+// Réglages : le compte, le rythme, l'agenda (Google, HyperPlanning), Telegram, l'introduction et la déconnexion.
 
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ElioMark } from "../../components/ElioMark";
 import { IcalField } from "../../components/IcalField";
 import { MoveModePicker, RhythmFields } from "../../components/RhythmFields";
+import { TelegramSection } from "../../components/TelegramSection";
 import { Card, ErrorBanner, Header, SectionLabel } from "../../components/ui";
 import { ApiError } from "../../lib/api";
 import { useGoogleConnect } from "../../lib/google";
@@ -350,6 +351,9 @@ export default function SettingsScreen() {
         )}
       </Card>
       {profile ? <HyperPlanningSection /> : null}
+
+      <SectionLabel>Messages</SectionLabel>
+      <TelegramSection />
 
       <SectionLabel>Elio</SectionLabel>
       <Card style={styles.group}>

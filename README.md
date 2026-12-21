@@ -186,6 +186,54 @@ Rien n'est envoyé sans un tap de confirmation dans l'app (`POST /api/mail/draft
   brouillons. Google ne sait pas retirer une partie des scopes d'un jeton : l'agenda reste relié ; pour retirer aussi l'accord Gmail chez
   Google, passer par myaccount.google.com (Sécurité > Applications tierces) ou « Déconnecter Google ».
 
+## Brancher une IA sur Elio (mémoire en lecture seule)
+
+Elio range tout (to-do, rappels, agenda, personnes, notes, colis, résumés de mails) dans une **mémoire en markdown**
+façon Obsidian : `Aujourd'hui.md`, `Agenda/AAAA-MM-JJ.md`, `Personnes/<Nom>.md`, `Notes/<Titre>.md`, `Rappels.md`,
+`Colis.md`, `Courrier.md`. Le détail des fichiers et du schéma est dans **[docs/data-model.md](docs/data-model.md)**.
+Tout est en **lecture seule** : une IA branchée ne peut rien modifier, et le texte des mails n'y figure jamais (seulement les résumés).
+
+Pré-requis : coller `server/supabase/migrations/012_memory.sql` dans Supabase.
+
+- **Télécharger** : site > Mon compte > Connecter une IA > « Télécharger ma mémoire (.zip) » (`GET /api/memory?format=zip`).
+  Le zip s'ouvre comme coffre Obsidian, ou se donne tel quel à une IA. `GET /api/memory` renvoie les mêmes fichiers en JSON.
+- **Serveur MCP** : `https://<domaine>/api/mcp` (Streamable HTTP, spec MCP 2026-07-28 et clients 2025 sans session,
+  SDK officiel `@modelcontextprotocol/server`). Outils : `lire_memoire` (un fichier, ou l'index sans chemin),
+  `chercher` (plein texte dans les notes, fiches et tâches, sans accents ni casse) et `agenda` (une période, 62 jours au plus).
+  Chaque fichier est aussi une ressource `elio://memoire/<chemin>`.
+
+### Créer un jeton
+
+Site > **Mon compte** > Connecter une IA > nom (« Claude », « ChatGPT »…) > **Créer un jeton**. Le jeton (`elio_mcp_…`)
+n'est affiché qu'une fois ; seul son hachage est gardé. On peut en avoir 5, et chacun se révoque d'un clic (effet immédiat).
+Un jeton n'ouvre que `/api/mcp`, rien d'autre. Routes : `GET`/`POST /api/mcp/tokens`, `DELETE /api/mcp/tokens/<id>`.
+
+### Le brancher
+
+- **Claude (claude.ai, app de bureau ou mobile)** : Paramètres > Connecteurs > **Ajouter un connecteur personnalisé**.
+  Nom : `Elio`. URL : `https://<domaine>/api/mcp?token=elio_mcp_…` (le connecteur personnalisé ne sait pas envoyer
+  d'en-tête ; le jeton dans l'adresse reste secret tant qu'on ne partage pas l'URL, et se révoque si besoin).
+  Puis, dans une conversation, active Elio dans le menu des outils et demande par exemple « qu'est-ce que j'ai demain ? ».
+- **Claude Code** :
+
+  ```bash
+  claude mcp add --transport http elio https://<domaine>/api/mcp --header "Authorization: Bearer elio_mcp_..."
+  ```
+
+- **Autres IA ou outils compatibles MCP** (ChatGPT en mode développeur, Cursor, VS Code…) : serveur « HTTP » / « Streamable HTTP »
+  à l'adresse `https://<domaine>/api/mcp`, avec l'en-tête `Authorization: Bearer elio_mcp_…` (ou `?token=` si l'outil n'accepte que l'URL).
+- **IA sans MCP** : télécharger le zip et le joindre à la conversation.
+
+Le serveur ne garde rien entre deux appels, filtre tout sur le propriétaire du jeton et n'écrit aucune donnée dans les journaux
+(seulement le type d'une erreur).
+
+## Notes dictées
+
+`POST /api/notes/voice { text }` (app : `api.voiceNote(text)`) : le texte dicté au clavier de l'iPhone est remis au propre
+par Claude Haiku, qui trouve le titre, relie les personnes et notes **existantes** avec `[[...]]` et propose 1 à 3 tags ;
+la note est ensuite créée comme les autres (liens recalculés). Comme un message : abonnement requis, plafonds appliqués,
+coût compté (`usage.kind = 'note'`, migration 012). Si Claude ne rend rien d'utilisable, le texte dicté est gardé tel quel.
+
 ## Abonnements
 
 Elio se vend sur le site (pas via l'App Store pour l'instant) : essai gratuit de 7 jours sans carte, puis abonnement Stripe.

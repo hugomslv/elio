@@ -2,6 +2,7 @@
 // Principe : un mail est d'abord inscrit (pending), puis « réservé » par une mise à jour conditionnelle
 // avant tout traitement. Deux ticks qui se chevauchent ne traitent donc jamais le même mail.
 
+import { hasAccess } from "./billing-core";
 import { db, unwrap, type Profile, type TaskRow } from "./db";
 import { GmailError, getMessage, gmailProfile, historySince, searchIds, sendRaw } from "./gmail";
 import { buildMime, cleanMailText, initialQuery, mailHeaders, receivedAt, skipReason, toBase64Url, uniqueIds } from "./mail-core";
@@ -291,6 +292,8 @@ export async function mailTick(now = Date.now(), pause: (ms: number) => Promise<
   const report: MailTickReport = { users: 0, processed: 0, skipped: 0, failed: 0, notified: 0 };
   for (const p of await gmailProfiles()) {
     if (Date.now() - started > MAIL_LIMITS.budgetMs) break;
+    // Essai fini et pas d'abonnement : Elio ne lit plus les mails (pas d'appel à Claude à nos frais).
+    if (!hasAccess(p, now)) continue;
     report.users++;
     const ctx = await loadCtx(p.user_id, p);
     try {
@@ -414,25 +417,35 @@ export async function sendDraft(ctx: Ctx, id: string): Promise<DraftRow | null> 
     await db().from("mail_drafts").update({ status: "sending" }).eq("owner", ctx.userId).eq("id", id).eq("status", "pending").select("*"),
   )[0];
   if (!claimed) return null;
+  let gmailId: string;
   try {
     if (!ctx.google || !ctx.profile.gmail_enabled) throw new Error("Gmail n'est pas connecté");
     const from = unwrap<{ email: string | null }[]>(await db().from("mail_sync").select("email").eq("owner", ctx.userId))[0]?.email ?? null;
     const raw = toBase64Url(
       buildMime({ from, to: claimed.to_addr, subject: claimed.subject, body: claimed.body, inReplyTo: claimed.in_reply_to, references: claimed.refs }),
     );
-    const gmailId = await sendRaw(ctx.google, raw, claimed.thread_id);
-    const now = new Date().toISOString();
-    return unwrap<DraftRow[]>(
-      await db()
-        .from("mail_drafts")
-        .update({ status: "sent", gmail_sent_id: gmailId, sent_at: now, updated_at: now })
-        .eq("owner", ctx.userId)
-        .eq("id", id)
-        .select("*"),
-    )[0];
+    gmailId = await sendRaw(ctx.google, raw, claimed.thread_id);
   } catch (err) {
-    await db().from("mail_drafts").update({ status: "pending" }).eq("owner", ctx.userId).eq("id", id);
+    await db().from("mail_drafts").update({ status: "pending" }).eq("owner", ctx.userId).eq("id", id).eq("status", "sending");
     throw err;
+  }
+  // Le mail est parti : quoi qu'il arrive ensuite, le brouillon ne doit plus jamais redevenir envoyable.
+  const now = new Date().toISOString();
+  const sent = { ...claimed, status: "sent" as const };
+  try {
+    return (
+      unwrap<DraftRow[]>(
+        await db()
+          .from("mail_drafts")
+          .update({ status: "sent", gmail_sent_id: gmailId, sent_at: now, updated_at: now })
+          .eq("owner", ctx.userId)
+          .eq("id", id)
+          .select("*"),
+      )[0] ?? sent
+    );
+  } catch (err) {
+    console.error("draft sent but not marked", ctx.userId, id, (err as Error).message);
+    return sent;
   }
 }
 

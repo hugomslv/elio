@@ -66,7 +66,15 @@ vi.mock("@/lib/push", () => push);
 
 const { mailTick, MAIL_LIMITS, morningMail, mailCountsLine } = await import("@/lib/mail");
 
-const profile = { user_id: "u1", timezone: "Europe/Zurich", gmail_enabled: true, google_refresh_token: "r", first_name: "Joe", settings: {} };
+const profile = {
+  user_id: "u1",
+  timezone: "Europe/Zurich",
+  gmail_enabled: true,
+  google_refresh_token: "r",
+  first_name: "Joe",
+  settings: {},
+  subscription_status: "active",
+};
 // 8 h 30 à Zurich.
 const now = Date.parse("2026-12-21T07:30:00Z");
 const noPause = async () => {};
@@ -98,6 +106,13 @@ beforeEach(() => {
 });
 
 describe("tick des mails", () => {
+  it("sans essai ni abonnement : aucun mail lu, aucun appel à Claude", async () => {
+    state.db = fakeDb({ profiles: [{ ...profile, subscription_status: "canceled", trial_ends_at: "2026-12-01T00:00:00Z" }] });
+    expect(await mailTick(now, noPause)).toMatchObject({ users: 0, processed: 0 });
+    expect(gmail.searchIds).not.toHaveBeenCalled();
+    expect(ai.analyzeMail).not.toHaveBeenCalled();
+  });
+
   it("premier import : inscrit les mails des 14 derniers jours, les lit une fois et garde le curseur", async () => {
     expect(await mailTick(now, noPause)).toEqual({ users: 1, processed: 2, skipped: 0, failed: 0, notified: 0 });
     expect(gmail.searchIds.mock.calls[0][1]).toContain("newer_than:14d");
@@ -168,7 +183,7 @@ describe("tick des mails", () => {
     expect(orchestrator.runActions).toHaveBeenCalledTimes(1);
     expect(orchestrator.runActions.mock.calls[0][1]).toMatchObject([{ type: "add_event", title: "Café avec Léa" }]);
     expect(state.db.tables.parcels).toHaveLength(1);
-    expect(state.db.tables.mail_drafts[0]).toMatchObject({ to_addr: "Léa <lea@x.ch>", subject: "Re: Sujet m1", in_reply_to: "<m1@x.ch>", status: "pending" });
+    expect(state.db.tables.mail_drafts[0]).toMatchObject({ to_addr: '"Léa" <lea@x.ch>', subject: "Re: Sujet m1", in_reply_to: "<m1@x.ch>", status: "pending" });
 
     // Avis d'expédition de la même commande : le colis est complété, pas dupliqué.
     gmail.historySince.mockResolvedValue({ ids: ["m2"], historyId: "130" });

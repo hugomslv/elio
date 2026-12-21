@@ -81,6 +81,26 @@ describe("envoi d'un brouillon", () => {
     expect(state.db.tables.mail_drafts[0].status).toBe("pending");
   });
 
+  it("mail parti mais base indisponible : le brouillon ne redevient jamais envoyable", async () => {
+    const client = state.db.client as unknown as { from: (t: string) => { update: (p: Record<string, unknown>) => unknown } };
+    const from = client.from.bind(client);
+    client.from = (t: string) => {
+      const q = from(t);
+      const update = q.update.bind(q);
+      q.update = (patch: Record<string, unknown>) => {
+        if (patch.status === "sent") throw new Error("base indisponible");
+        if (patch.status === "pending") throw new Error("ne doit pas revenir à pending");
+        return update(patch);
+      };
+      return q;
+    };
+    const res = await sendRoute.POST(req(`/api/mail/drafts/${D1}/send`, "POST", { confirm: true }));
+    expect(res.status).toBe(200);
+    expect(state.db.tables.mail_drafts[0].status).toBe("sending");
+    expect((await sendRoute.POST(req(`/api/mail/drafts/${D1}/send`, "POST", { confirm: true }))).status).toBe(404);
+    expect(gmail.sendRaw).toHaveBeenCalledTimes(1);
+  });
+
   it("le brouillon d'un autre compte est introuvable", async () => {
     expect((await sendRoute.POST(req(`/api/mail/drafts/${D2}/send`, "POST", { confirm: true }))).status).toBe(404);
     expect(gmail.sendRaw).not.toHaveBeenCalled();

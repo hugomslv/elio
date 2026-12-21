@@ -4,9 +4,13 @@ import { NextResponse, type NextRequest } from "next/server";
 /** Connexion Google depuis l'app : le navigateur système n'a pas la session, ces routes vérifient leur propre jeton. */
 const PUBLIC_API = new Set(["/api/google/start", "/api/google/callback"]);
 
+/** Site vitrine et webhook Stripe : accessibles sans compte. */
+const PUBLIC_PATHS = new Set(["/", "/prix", "/merci", "/mentions-legales", "/cgv", "/api/stripe/webhook"]);
+
 /** Rafraîchit la session Supabase et renvoie vers /login si personne n'est connecté. */
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  if (PUBLIC_PATHS.has(pathname)) return NextResponse.next();
   if (pathname.startsWith("/api/cron/")) return NextResponse.next(); // vérifié dans la route (CRON_SECRET)
   if (PUBLIC_API.has(pathname)) return NextResponse.next();
   // L'app mobile envoie son jeton : la route le vérifie elle-même (lib/session.ts).
@@ -26,7 +30,7 @@ export async function proxy(req: NextRequest) {
   const { data } = await supabase.auth.getUser();
   if (data.user) return res;
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "non connecté" }, { status: 401 });
-  return NextResponse.redirect(new URL("/login", req.url));
+  return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(pathname)}`, req.url));
 }
 
 export const config = {

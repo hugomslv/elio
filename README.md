@@ -32,3 +32,28 @@ npm run dev
 1. Supabase : créer un projet, coller `server/supabase/migrations/ (dans l'ordre)` dans SQL Editor, activer la connexion par e-mail (code à 6 chiffres).
 2. Vercel : importer le repo, dossier racine `server`, ajouter les variables de `.env.example`.
 3. Google Cloud : créer un client OAuth « Web application » avec l'URI de redirection `https://<domaine>/api/google/callback`, activer Google Calendar API.
+
+## Abonnements
+
+Elio se vend sur le site (pas via l'App Store pour l'instant) : essai gratuit de 7 jours sans carte, puis abonnement Stripe.
+Sans essai ni abonnement, `POST /api/message` répond `402` avec un message et l'URL de `/prix` ; la lecture (tâches, personnes) reste ouverte.
+Les montants affichés sont dans `server/lib/billing-core.ts` (`PRICING`, à garder alignés avec les prix Stripe).
+
+1. **Produit et prix** : Stripe > Catalogue de produits > Créer un produit « Elio ». Ajoute un prix récurrent **mensuel en CHF** (8 CHF)
+   et, si tu veux l'offre annuelle, un prix **annuel en CHF** (80 CHF). Copie leurs ID (`price_...`) dans `STRIPE_PRICE_MONTHLY` et `STRIPE_PRICE_YEARLY`.
+   Ne mets pas d'essai sur le prix : l'essai est géré par Elio (s'abonner pendant l'essai repousse le premier paiement à sa fin).
+2. **Clés** : Développeurs > Clés API, copie la clé secrète dans `STRIPE_SECRET_KEY` (commence en mode test).
+3. **Webhook** : Développeurs > Webhooks > Ajouter une destination, URL `https://<domaine>/api/stripe/webhook`, événements à cocher :
+   - `checkout.session.completed`
+   - `customer.subscription.created`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+   - `invoice.payment_failed`
+
+   Copie la clé de signature (`whsec_...`) dans `STRIPE_WEBHOOK_SECRET`.
+4. **Portail client** : Paramètres > Billing > Portail client, active-le (résiliation, changement de carte, factures, passage mensuel/annuel).
+5. **TWINT** : Paramètres > Moyens de paiement, demande l'activation de TWINT (il faut un site public avec mentions légales et CGV complètes).
+   Checkout propose carte + TWINT dès qu'il est activé, la carte seule avant.
+6. **Supabase** : exécute `server/supabase/migrations/002_billing.sql`.
+
+En local : `stripe listen --forward-to localhost:3000/api/stripe/webhook` donne un `whsec_...` de test, et la carte `4242 4242 4242 4242` simule un paiement.

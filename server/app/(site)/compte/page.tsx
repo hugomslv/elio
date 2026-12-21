@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { describeAccess } from "@/lib/billing-core";
+import { getProfile } from "@/lib/db";
+import { authClient } from "@/lib/session";
+import { PortalButton, SignOutButton } from "../_components/AccountActions";
+
+export const metadata: Metadata = { title: "Mon compte · Elio", robots: { index: false } };
+
+export default async function Account() {
+  const { data } = await (await authClient()).auth.getUser();
+  if (!data.user) redirect("/login?next=/compte");
+  const profile = await getProfile(data.user.id);
+  const status = describeAccess(profile, Date.now());
+  const subscribed = profile.subscription_status !== "none" && profile.subscription_status !== "canceled";
+
+  return (
+    <section className="section section-narrow">
+      <p className="eyebrow">Mon compte</p>
+      <h1 className="section-title">Salut{profile.first_name ? ` ${profile.first_name}` : ""} !</h1>
+      <p className="section-lead">Connecté avec {data.user.email}</p>
+
+      <div className={`status-card status-${status.tone}`}>
+        <span className="status-dot" />
+        <div>
+          <strong>{status.title}</strong>
+          {status.detail && <p>{status.detail}</p>}
+        </div>
+      </div>
+
+      <div className="account-actions">
+        {!subscribed && (
+          <Link href="/prix" className="btn btn-primary btn-block">
+            Choisir une offre
+          </Link>
+        )}
+        {profile.stripe_customer_id && <PortalButton primary={subscribed} />}
+        <SignOutButton />
+      </div>
+    </section>
+  );
+}

@@ -66,6 +66,13 @@ describe("GET /api/profile", () => {
     google_calendar_id: "primary",
     hyperplanning_url: null,
     settings: { bufferMin: 5 },
+    stripe_customer_id: null,
+    stripe_subscription_id: null,
+    subscription_status: "none",
+    subscription_plan: null,
+    current_period_end: null,
+    past_due_since: null,
+    trial_ends_at: null,
   };
 
   it("fusionne les réglages avec les défauts et ne renvoie jamais le refresh token", () => {

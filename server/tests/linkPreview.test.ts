@@ -56,6 +56,22 @@ describe("fetchPreview (fetch simulé)", () => {
     expect(await fetchPreview("https://www.instagram.com/p/x/", down)).toEqual(empty);
   });
 
+  it("un seul délai pour tout l'aperçu, même si le fetch n'écoute pas le signal (DNS lent)", async () => {
+    const hang = vi.fn<Fetcher>(() => new Promise<Response>(() => {}));
+    const started = Date.now();
+    expect(await fetchPreview("https://youtu.be/abc", hang, 50)).toEqual({ kind: "youtube", title: null, image: null, siteName: "YouTube" });
+    expect(Date.now() - started).toBeLessThan(1000);
+    // Le même signal sert à l'oEmbed et à la page : le délai ne se cumule pas.
+    const slow = vi.fn<Fetcher>(async (_url, init) => {
+      await new Promise((r) => setTimeout(r, 40));
+      init?.signal?.throwIfAborted();
+      return new Response("non", { status: 404 });
+    });
+    await fetchPreview("https://youtu.be/abc", slow, 60);
+    const signals = slow.mock.calls.map(([, init]) => init?.signal);
+    expect(new Set(signals).size).toBe(1);
+  });
+
   it("par défaut, safeFetch refuse une adresse interne sans rien lire", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
     expect(await fetchPreview("https://127.0.0.1/admin")).toEqual({ kind: "other", title: null, image: null, siteName: "127.0.0.1" });

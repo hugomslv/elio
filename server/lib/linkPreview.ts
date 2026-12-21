@@ -47,25 +47,35 @@ export async function readBounded(res: Response, max = PREVIEW_MAX_BYTES): Promi
   return new TextDecoder("utf-8", { fatal: false }).decode(all);
 }
 
-async function get(fetcher: Fetcher, url: string, accept: string): Promise<Response | null> {
+async function get(fetcher: Fetcher, url: string, accept: string, signal: AbortSignal): Promise<Response | null> {
   const res = await fetcher(url, {
     headers: { Accept: accept, "User-Agent": "Mozilla/5.0 (compatible; ElioPreview/1.0)" },
-    signal: AbortSignal.timeout(PREVIEW_TIMEOUT_MS),
+    signal,
   });
   return res.ok ? res : null;
 }
 
-async function fromOembed(fetcher: Fetcher, url: string, kind: LinkKind): Promise<Preview | null> {
+/** Rejette dès que `signal` expire, même si la promesse n'écoute pas le signal (ex. résolution DNS de safeFetch). */
+function before<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
+async function fromOembed(fetcher: Fetcher, url: string, kind: LinkKind, signal: AbortSignal): Promise<Preview | null> {
   const endpoint = oembedUrl(url, kind);
   if (!endpoint) return null;
-  const res = await get(fetcher, endpoint, "application/json");
+  const res = await get(fetcher, endpoint, "application/json", signal);
   if (!res) return null;
   const preview = parseOembed(JSON.parse(await readBounded(res, 64 * 1024)), url);
   return preview.title || preview.image ? preview : null;
 }
 
-async function fromPage(fetcher: Fetcher, url: string): Promise<Preview> {
-  const res = await get(fetcher, url, "text/html,application/xhtml+xml");
+async function fromPage(fetcher: Fetcher, url: string, signal: AbortSignal): Promise<Preview> {
+  const res = await get(fetcher, url, "text/html,application/xhtml+xml", signal);
   if (!res || !/html/i.test(res.headers.get("content-type") ?? "")) return EMPTY_PREVIEW;
   return parseOpenGraph(await readBounded(res), url);
 }
@@ -73,13 +83,21 @@ async function fromPage(fetcher: Fetcher, url: string): Promise<Preview> {
 /**
  * Aperçu d'un lien déjà nettoyé (cleanUrl). TikTok et YouTube passent par leur oEmbed public,
  * plus fiable que leurs pages ; les autres par les balises Open Graph. Un lien en http est lu en https.
+ * Un seul délai (PREVIEW_TIMEOUT_MS) pour tout : DNS, oEmbed, page et redirections compris.
  */
-export async function fetchPreview(url: string, fetcher: Fetcher = safeFetch): Promise<Preview & { kind: LinkKind }> {
+export async function fetchPreview(
+  url: string,
+  fetcher: Fetcher = safeFetch,
+  timeoutMs = PREVIEW_TIMEOUT_MS,
+): Promise<Preview & { kind: LinkKind }> {
   const kind = linkKind(url);
   const https = url.replace(/^http:/i, "https:");
+  const signal = AbortSignal.timeout(timeoutMs);
   let preview: Preview = EMPTY_PREVIEW;
   try {
-    preview = (await fromOembed(fetcher, https, kind).catch(() => null)) ?? (await fromPage(fetcher, https));
+    const read = async () =>
+      (await fromOembed(fetcher, https, kind, signal).catch(() => null)) ?? (await fromPage(fetcher, https, signal));
+    preview = await before(read(), signal);
   } catch {
     preview = EMPTY_PREVIEW;
   }

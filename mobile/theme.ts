@@ -64,15 +64,6 @@ export const palette: Palette = {
   dangerSoft: "rgba(255, 107, 107, 0.10)",
 };
 
-/** Dégradé de l'orbe d'Elio, du reflet au cœur (lib.py, orb()). */
-export const orbStops = [
-  { offset: 0, color: "#F2FEFF" },
-  { offset: 0.16, color: "#7FF3FF" },
-  { offset: 0.34, color: "#3BE8FF" },
-  { offset: 0.72, color: "#6A5CFF" },
-  { offset: 1, color: "#22125A" },
-] as const;
-
 /** Polices chargées au lancement (app/_layout.tsx). Avec une police personnalisée, la graisse passe par la famille. */
 export const font = {
   display: "Unbounded_600SemiBold",

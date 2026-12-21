@@ -1,5 +1,5 @@
 // Échanges récents avec Elio (écran Parler) : tes messages à droite en verre teinté cyan,
-// les réponses d'Elio à gauche avec l'orbe, et l'indicateur « Elio réfléchit » (trois points).
+// les réponses d'Elio à gauche avec la mascotte, et l'indicateur « Elio réfléchit » (trois points).
 
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -12,10 +12,10 @@ import { Rise } from "./Rise";
 import { Button } from "./ui";
 
 /** Ligne d'Elio : son logo à gauche, la bulle à droite. */
-function FromElio({ children }: { children: ReactNode }) {
+function FromElio({ children, thinking = false }: { children: ReactNode; thinking?: boolean }) {
   return (
     <View style={styles.elioRow}>
-      <ElioMark size={24} />
+      <ElioMark size={24} mood={thinking ? "reflechit" : "repos"} />
       {children}
     </View>
   );
@@ -85,7 +85,7 @@ function Dot({ index }: { index: number }) {
 function Thinking() {
   const p = useTheme();
   return (
-    <FromElio>
+    <FromElio thinking>
       <View
         style={[styles.bubble, styles.elio, styles.typing, glass(p)]}
         accessibilityLabel="Elio réfléchit"

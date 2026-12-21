@@ -2,7 +2,7 @@ import { Tabs } from "expo-router";
 import { Dock } from "../../components/Dock";
 import { useTheme } from "../../theme";
 
-/** Quatre onglets ; l'orbe au centre de la barre ouvre l'écran Parler. */
+/** Quatre onglets ; Elio, au centre de la barre, ouvre l'écran Parler. */
 export default function TabsLayout() {
   const p = useTheme();
   return (

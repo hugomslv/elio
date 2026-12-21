@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ElioMark } from "../components/ElioMark";
-import { Orb } from "../components/Orb";
+import { ElioMascot } from "../components/ElioMascot";
 import { Rise } from "../components/Rise";
 import { Button, Title } from "../components/ui";
 import { supabase } from "../lib/supabase";
@@ -87,7 +87,7 @@ export default function LoginScreen() {
         <ElioMark size={30} wordmark />
       </Rise>
       <View style={styles.orb}>
-        <Orb size={104} breathe />
+        <ElioMascot size={104} mood={busy ? "reflechit" : "repos"} />
       </View>
       <View style={styles.hero}>
         <Rise index={1}>

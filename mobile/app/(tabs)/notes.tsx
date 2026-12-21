@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDockSpace } from "../../components/Dock";
 import { Icon } from "../../components/Icon";
 import { NoteCard } from "../../components/NoteCard";
-import { Orb } from "../../components/Orb";
+import { ElioMascot } from "../../components/ElioMascot";
 import { Rise } from "../../components/Rise";
 import { Skeleton } from "../../components/Skeleton";
 import { EmptyState, ErrorBanner, FilterChips, Header, IconButton } from "../../components/ui";
@@ -89,9 +89,7 @@ export default function NotesScreen() {
         accessibilityHint="Crée une note et ouvre le clavier : touche son micro pour dicter"
       >
         <Text style={[type.callout, { color: p.ink2, flex: 1 }]}>Dicte une note, Elio la range…</Text>
-        <Orb size={42} glow={false}>
-          <Icon name="mic" size={18} color={p.onAccent} strokeWidth={2.2} />
-        </Orb>
+        <ElioMascot size={42} mood="ecoute" ring={false} />
       </Pressable>
 
       {count > 3 ? (

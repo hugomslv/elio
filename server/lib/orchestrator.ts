@@ -61,13 +61,20 @@ export async function loadBusy(ctx: Ctx, now: number): Promise<Busy[]> {
 }
 
 export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): Promise<string> {
+  return (await handleMessageDetailed(ctx, text, now)).reply;
+}
+
+/** Réponse d'Elio et actions menées à bien (pour lister ce qui a été rangé, ex. partage ELIO-19). */
+export type Handled = { reply: string; done: Action[] };
+
+export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.now()): Promise<Handled> {
   await db().from("messages").insert({ owner: ctx.userId, role: "user", text });
 
   // « oui » / « non » à une proposition de déplacement (réglage moveMode « ask ») : pas besoin de Claude.
   const answered = await answerPendingMoves(ctx, text, now);
   if (answered) {
     await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: answered });
-    return answered;
+    return { reply: answered, done: [] };
   }
 
   const [tasks, people, busy] = await Promise.all([
@@ -79,9 +86,11 @@ export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): P
   const result = await interpret(ctx.userId, text, buildContext(ctx, now, tasks, people, busy));
   const lines: string[] = [result.reply];
   const state = { busy, tasks };
+  const done: Action[] = [];
   for (const action of result.actions) {
     try {
       const extra = await execute(ctx, action, state, now);
+      done.push(action);
       if (extra) lines.push(extra);
     } catch (err) {
       console.error("action failed", action, err);
@@ -92,7 +101,7 @@ export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): P
 
   const reply = [...new Set(lines.filter(Boolean))].join("\n");
   await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: reply });
-  return reply;
+  return { reply, done };
 }
 
 export type State = { busy: Busy[]; tasks: TaskRow[] };

@@ -6,7 +6,7 @@ import { OnboardingFrame } from "../../components/Onboarding";
 import { Rise } from "../../components/Rise";
 import { useChat } from "../../lib/chat";
 import { useProfile } from "../../lib/profile";
-import { shadow, type, useTheme } from "../../theme";
+import { font, glass, type, useTheme } from "../../theme";
 
 const EXAMPLES = [
   "Exam de maths lundi à 8 h, je dois réviser 3 h avant",
@@ -22,7 +22,7 @@ export default function FirstMessageStep() {
 
   const submit = () => {
     if (!text.trim()) return;
-    // La réponse arrive dans la conversation de l'écran Aujourd'hui, où l'on bascule tout de suite.
+    // La réponse d'Elio s'affiche en haut de l'écran Aujourd'hui, où l'on bascule tout de suite.
     // En cas d'échec, le texte revient dans la zone de saisie pour réessayer sans tout retaper.
     send(text).then((ok) => ok || setDraft((current) => current || text));
     finishOnboarding();
@@ -45,7 +45,7 @@ export default function FirstMessageStep() {
         multiline
         maxLength={2000}
         selectionColor={p.accent}
-        style={[styles.input, { backgroundColor: p.surface, borderColor: p.line, color: p.ink }, shadow(p)]}
+        style={[styles.input, glass(p), { color: p.ink }]}
         accessibilityLabel="Message pour Elio"
       />
       <Text style={[type.footnote, styles.label, { color: p.ink3 }]}>Pas d'idée ? Touche un exemple :</Text>
@@ -56,7 +56,8 @@ export default function FirstMessageStep() {
               onPress={() => setText(example)}
               style={({ pressed }) => [
                 styles.example,
-                { backgroundColor: text === example ? p.accentSoft : p.surface2 },
+                glass(p),
+                text === example && { backgroundColor: p.accentSoft, borderColor: p.accentEdge },
                 pressed && { opacity: 0.7 },
               ]}
               accessibilityRole="button"
@@ -73,18 +74,18 @@ export default function FirstMessageStep() {
 
 const styles = StyleSheet.create({
   input: {
-    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 18,
     paddingHorizontal: 18,
     paddingTop: 16,
     paddingBottom: 16,
+    fontFamily: font.regular,
     fontSize: 17,
     lineHeight: 23,
     minHeight: 120,
     maxHeight: 200,
     textAlignVertical: "top",
   },
-  label: { marginTop: 22, marginBottom: 10, fontWeight: "600" },
+  label: { marginTop: 22, marginBottom: 10, fontFamily: font.semibold },
   examples: { gap: 8 },
   example: { borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14 },
 });

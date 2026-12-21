@@ -5,8 +5,11 @@ import { API_URL } from "./env";
 import { errorMessage } from "./errors";
 import { forgetDevice, once } from "./forgetDevice";
 import { supabase } from "./supabase";
+import type { Agenda } from "./agenda";
 import type { ShareBody, ShareResult } from "./shareLogic";
 import type {
+  CalendarProvider,
+  CalendarsStatus,
   Graph,
   MailDraft,
   MailOverview,
@@ -20,6 +23,7 @@ import type {
   ProfilePatch,
   TelegramStatus,
   TodayPlan,
+  VoiceNoteBody,
 } from "./types";
 
 /** Erreur HTTP de l'API, avec le statut pour réagir (402 abonnement, 429 limite…). */
@@ -76,7 +80,7 @@ const signOutAfter401 = once(() =>
   }),
 );
 
-async function request<T>(path: string, init: Init = {}): Promise<T> {
+export async function request<T>(path: string, init: Init = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new ApiError(401, "Tu n'es pas connecté.");
@@ -97,6 +101,9 @@ async function request<T>(path: string, init: Init = {}): Promise<T> {
 
 export const api = {
   today: () => request<TodayPlan>("/api/tasks"),
+  /** Plusieurs jours d'agenda (écran Agenda, ELIO-20) : rendez-vous, cours et tâches. */
+  agenda: (start: string, days: number) =>
+    request<Agenda>(`/api/agenda?start=${encodeURIComponent(start)}&days=${days}`),
   setTaskDone: (id: string, done: boolean) => request<{ ok: true }>("/api/tasks", { method: "POST", body: { id, done } }),
   send: (text: string) => request<{ reply: string }>("/api/message", { method: "POST", body: { text } }),
   /** Message, capture ou lien partagé depuis iOS (ELIO-19). */
@@ -109,6 +116,8 @@ export const api = {
   updateNote: (id: string, patch: NotePatch) =>
     request<Note>(`/api/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: patch }),
   deleteNote: (id: string) => request<{ ok: true }>(`/api/notes/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  /** Note dictée (ELIO-28) : Elio la remet au propre, trouve le titre, les liens et les tags. */
+  voiceNote: (text: string) => request<NoteDetail>("/api/notes/voice", { method: "POST", body: { text } satisfies VoiceNoteBody }),
   graph: () => request<Graph>("/api/graph"),
   /** Lien à usage unique pour connecter Google Agenda depuis le navigateur (ELIO-4). */
   googleLink: (opts: { gmail?: boolean } = {}) =>
@@ -137,4 +146,12 @@ export const api = {
   telegramLink: () => request<{ url: string; expiresAt: string }>("/api/telegram/link", { method: "POST" }),
   telegramNotify: (notify: boolean) => request<TelegramStatus>("/api/telegram", { method: "PATCH", body: { notify } }),
   telegramUnlink: () => request<TelegramStatus>("/api/telegram", { method: "DELETE" }),
+  /** Autres agendas (ELIO-26) : état, agenda principal, iCloud (mot de passe pour app), Outlook (lien à usage unique). */
+  calendars: () => request<CalendarsStatus>("/api/calendars"),
+  setPrimaryCalendar: (primary: CalendarProvider) => request<CalendarsStatus>("/api/calendars", { method: "PATCH", body: { primary } }),
+  linkIcloud: (appleId: string, appPassword: string) =>
+    request<CalendarsStatus>("/api/calendars/icloud", { method: "POST", body: { appleId, appPassword } }),
+  unlinkIcloud: () => request<CalendarsStatus>("/api/calendars/icloud", { method: "DELETE" }),
+  outlookLink: () => request<{ url: string; expiresAt: string }>("/api/microsoft/link", { method: "POST" }),
+  unlinkOutlook: () => request<CalendarsStatus>("/api/microsoft", { method: "DELETE" }),
 };

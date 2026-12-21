@@ -206,6 +206,14 @@ export function buildShareMessage(input: ShareInput, reading: ShareReading | nul
   return parts.join("\n\n");
 }
 
+/**
+ * Ce que l'utilisateur a choisi lui-même dans un partage : son mot et le lien partagé.
+ * Seuls ces liens peuvent être rangés sur une fiche ; ceux d'une conversation ou d'une capture, écrits par d'autres, jamais.
+ */
+export function shareLinkSource(input: Pick<ShareInput, "note" | "url">): string {
+  return [input.note, input.url].filter(Boolean).join("\n");
+}
+
 // ---------- Ce qui a été rangé ----------
 
 export type SavedItem = { kind: "event" | "task" | "person" | "note"; label: string };
@@ -235,6 +243,8 @@ export function summarizeSaved(actions: Action[], max = 6): SavedItem[] {
         add({ kind: "task", label: a.deadline ? `${a.title} (avant le ${shortDate(a.deadline)})` : a.title });
         break;
       case "person_info":
+      case "person_memory":
+      case "person_link":
         add({ kind: "person", label: a.name });
         break;
       case "note": {

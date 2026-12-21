@@ -1,37 +1,22 @@
-// Logo d'Elio : trois créneaux qui se rangent, sur fond corail (comme server/app/icon.tsx).
+// Logo d'Elio : l'unique emplacement du logo dans l'app. C'est la mascotte (logo C « En orbite »,
+// choisi par joe), avec le mot « elio » à côté quand on demande `wordmark`.
 
-import { LinearGradient } from "expo-linear-gradient";
-import { StyleSheet, View } from "react-native";
-import { brandGradient } from "../theme";
+import { StyleSheet, Text, View } from "react-native";
+import { font, useTheme } from "../theme";
+import { ElioMascot, type Mood } from "./ElioMascot";
 
-/** `flat` retire l'ombre portée (petites tailles, à côté d'une bulle). */
-export function ElioMark({ size = 88, flat = false }: { size?: number; flat?: boolean }) {
-  const bar = (w: number, opacity: number) => (
-    <View style={{ width: w * size, height: 0.1 * size, borderRadius: 0.05 * size, backgroundColor: "white", opacity }} />
-  );
+export function ElioMark({ size = 30, wordmark = false, mood }: { size?: number; wordmark?: boolean; mood?: Mood }) {
+  const p = useTheme();
+  if (!wordmark) return <ElioMascot size={size} mood={mood} />;
   return (
-    <LinearGradient
-      colors={brandGradient}
-      start={{ x: 0.15, y: 0 }}
-      end={{ x: 0.85, y: 1 }}
-      style={[styles.box, !flat && styles.glow, { width: size, height: size, borderRadius: size * 0.27, gap: 0.07 * size, paddingLeft: 0.24 * size }]}
-    >
-      {bar(0.34, 0.55)}
-      {bar(0.52, 1)}
-      {bar(0.26, 0.55)}
-    </LinearGradient>
+    <View style={styles.row} accessible accessibilityRole="image" accessibilityLabel="Elio">
+      <ElioMascot size={size} mood={mood} />
+      <Text style={[styles.word, { color: p.ink, fontSize: size * 0.74 }]}>elio</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    justifyContent: "center",
-    alignItems: "flex-start",
-  },
-  glow: {
-    shadowColor: "#d9462a",
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-  },
+  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  word: { fontFamily: font.display, letterSpacing: -0.7 },
 });

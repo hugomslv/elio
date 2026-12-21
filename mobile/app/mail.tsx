@@ -1,24 +1,25 @@
-// Courrier (ELIO-18) : colis à venir, mails importants résumés par Elio, réponses à valider d'un tap.
+// Courrier (ELIO-18, maquette v2) : réponses à valider, colis à venir, mails importants résumés par Elio.
+// Ouvert depuis Aujourd'hui ; colis et réponses apparaissent aussi dans la to-do.
 // Rien ne part sans confirmation : « Envoyer » ouvre toujours une alerte de validation.
 
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useFocusEffect } from "expo-router";
-import { useCallback, useState, type ComponentProps } from "react";
-import { ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Avatar } from "../../components/Avatar";
-import { Rise } from "../../components/Rise";
-import { Skeleton } from "../../components/Skeleton";
-import { Card, ErrorBanner, Header, SectionLabel } from "../../components/ui";
-import { api, ApiError } from "../../lib/api";
-import { localIsoDate } from "../../lib/format";
-import { useGoogleConnect } from "../../lib/google";
-import { deliveryLabel, draftPreview, formatTracking, isDueToday, parcelDetail, parcelStep, sendConfirm } from "../../lib/mailFormat";
-import { useProfile } from "../../lib/profile";
-import { relativeDate } from "../../lib/relativeTime";
-import type { MailDraft, MailItem, MailOverview, Parcel } from "../../lib/types";
-import { radius, type, useTheme } from "../../theme";
+import { Avatar } from "../components/Avatar";
+import { Rise } from "../components/Rise";
+import { Skeleton } from "../components/Skeleton";
+import { Icon, type IconName } from "../components/Icon";
+import { Button, Card, Chip, ErrorBanner, Header, IconButton, SectionLabel } from "../components/ui";
+import { api, ApiError } from "../lib/api";
+import { localIsoDate } from "../lib/format";
+import { useGoogleConnect } from "../lib/google";
+import { deliveryLabel, draftPreview, formatTracking, isDueToday, parcelDetail, parcelStep, sendConfirm } from "../lib/mailFormat";
+import { useProfile } from "../lib/profile";
+import { relativeDate } from "../lib/relativeTime";
+import type { MailDraft, MailItem, MailOverview, Parcel } from "../lib/types";
+import { font, type, useTheme } from "../theme";
 
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
 
@@ -26,15 +27,15 @@ const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ?
 function ConnectGmail({ onDone }: { onDone: () => void }) {
   const p = useTheme();
   const { connect, busy } = useGoogleConnect(onDone, { gmail: true });
-  const points: [ComponentProps<typeof Ionicons>["name"], string][] = [
-    ["cube-outline", "Tes colis repérés, avec un rappel le jour de la livraison"],
-    ["calendar-outline", "Rendez-vous et infos utiles rangés dans ton agenda et tes notes"],
-    ["create-outline", "Des réponses préparées, envoyées seulement quand tu valides"],
+  const points: [IconName, string][] = [
+    ["box", "Tes colis repérés, avec un rappel le jour de la livraison"],
+    ["cal", "Rendez-vous et infos utiles rangés dans ton agenda et tes notes"],
+    ["send", "Des réponses préparées, envoyées seulement quand tu valides"],
   ];
   return (
     <Card style={styles.connect}>
-      <View style={[styles.connectIcon, { backgroundColor: p.accentSoft }]}>
-        <Ionicons name="mail-unread" size={28} color={p.accent} />
+      <View style={[styles.connectIcon, { borderColor: p.edge }]}>
+        <Icon name="mail" size={26} color={p.accent} />
       </View>
       <Text style={[type.title, { color: p.ink, textAlign: "center" }]}>Elio s'occupe de tes mails</Text>
       <Text style={[type.callout, { color: p.ink2, textAlign: "center", marginTop: 6 }]}>
@@ -43,19 +44,12 @@ function ConnectGmail({ onDone }: { onDone: () => void }) {
       <View style={styles.points}>
         {points.map(([icon, text]) => (
           <View key={text} style={styles.point}>
-            <Ionicons name={icon} size={18} color={p.accent} />
+            <Icon name={icon} size={18} color={p.accent} />
             <Text style={[type.footnote, { color: p.ink, flex: 1 }]}>{text}</Text>
           </View>
         ))}
       </View>
-      <Pressable
-        onPress={connect}
-        disabled={busy}
-        style={({ pressed }) => [styles.primary, { backgroundColor: p.accent }, (pressed || busy) && { opacity: 0.85 }]}
-        accessibilityRole="button"
-      >
-        {busy ? <ActivityIndicator color="white" /> : <Text style={styles.primaryText}>Connecter Gmail</Text>}
-      </Pressable>
+      <Button label="Connecter Gmail" onPress={connect} busy={busy} />
       <Text style={[type.footnote, { color: p.ink3, textAlign: "center", marginTop: 12 }]}>
         Elio ne modifie rien dans ta boîte et n'envoie jamais un mail sans ton accord.
       </Text>
@@ -68,13 +62,11 @@ function ParcelCard({ parcel, today, onReceived }: { parcel: Parcel; today: stri
   const p = useTheme();
   const due = isDueToday(parcel, today);
   const step = parcelStep(parcel.status);
-  const tint = due ? p.accent : parcel.status === "delivered" ? p.task : p.school;
+  const tint = due || parcel.status === "delivered" ? p.accent : p.neutral;
   return (
-    <Card style={[styles.parcel, due && { borderColor: p.accent, borderWidth: 1.5 }]}>
+    <Card style={[styles.parcel, due && { borderColor: p.accentEdge }]}>
       <View style={styles.parcelTop}>
-        <View style={[styles.parcelIcon, { backgroundColor: due ? p.accentSoft : parcel.status === "delivered" ? p.taskSoft : p.schoolSoft }]}>
-          <Ionicons name={parcel.status === "delivered" ? "checkmark-done" : "cube"} size={20} color={tint} />
-        </View>
+        <Icon name={parcel.status === "delivered" ? "check" : "box"} size={20} color={tint} />
         <View style={{ flex: 1 }}>
           <Text style={[type.headline, { color: p.ink }]} numberOfLines={1}>
             {parcel.merchant ?? parcel.label}
@@ -83,9 +75,7 @@ function ParcelCard({ parcel, today, onReceived }: { parcel: Parcel; today: stri
             {parcelDetail(parcel)}
           </Text>
         </View>
-        <View style={[styles.when, { backgroundColor: due ? p.accent : p.surface2 }]}>
-          <Text style={[type.caption, { color: due ? "white" : p.ink }]}>{deliveryLabel(parcel, today)}</Text>
-        </View>
+        <Chip label={deliveryLabel(parcel, today)} filled={due} color={due ? p.accent : undefined} />
       </View>
 
       <View style={styles.steps} accessibilityLabel={`Étape ${step} sur 4`}>
@@ -103,10 +93,10 @@ function ParcelCard({ parcel, today, onReceived }: { parcel: Parcel; today: stri
             style={styles.tracking}
             accessibilityRole={parcel.trackingUrl ? "link" : undefined}
           >
-            <Text style={[type.footnote, { color: p.ink3, fontVariant: ["tabular-nums"] }]} numberOfLines={1}>
+            <Text style={[type.mono, { color: p.ink3, fontSize: 12 }]} numberOfLines={1}>
               {formatTracking(parcel.trackingNumber)}
             </Text>
-            {parcel.trackingUrl ? <Text style={[type.footnote, { color: p.accent, fontWeight: "600" }]}>Suivre</Text> : null}
+            {parcel.trackingUrl ? <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold }]}>Suivre</Text> : null}
           </Pressable>
         ) : (
           <View style={{ flex: 1 }} />
@@ -114,12 +104,12 @@ function ParcelCard({ parcel, today, onReceived }: { parcel: Parcel; today: stri
         <Pressable
           onPress={() => onReceived(parcel.id)}
           hitSlop={8}
-          style={({ pressed }) => [styles.received, { backgroundColor: p.taskSoft }, pressed && { opacity: 0.7 }]}
+          style={({ pressed }) => [styles.received, { backgroundColor: p.accentSoft, borderColor: p.accentEdge }, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
           accessibilityLabel={`Marquer ${parcel.label} comme reçu`}
         >
-          <Ionicons name="checkmark" size={14} color={p.task} />
-          <Text style={[type.footnote, { color: p.task, fontWeight: "600" }]}>Reçu</Text>
+          <Icon name="check" size={14} color={p.accent} strokeWidth={2.4} />
+          <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold }]}>Reçu</Text>
         </Pressable>
       </View>
     </Card>
@@ -137,7 +127,7 @@ function MailRow({ mail, last }: { mail: MailItem; last: boolean }) {
           <Text style={[type.subhead, { color: p.ink, flex: 1 }]} numberOfLines={1}>
             {mail.from}
           </Text>
-          {mail.receivedAt ? <Text style={[type.footnote, { color: p.ink3 }]}>{relativeDate(mail.receivedAt)}</Text> : null}
+          {mail.receivedAt ? <Text style={[type.mono, { color: p.ink3, fontSize: 11.5 }]}>{relativeDate(mail.receivedAt)}</Text> : null}
         </View>
         <Text style={[type.callout, { color: p.ink, marginTop: 2 }]} numberOfLines={2}>
           {mail.summary ?? mail.subject}
@@ -226,8 +216,8 @@ function DraftCard({ draft, onChanged, onGone }: { draft: MailDraft; onChanged: 
         </View>
       </View>
       {draft.original?.summary ? (
-        <View style={[styles.context, { backgroundColor: p.surface2 }]}>
-          <Ionicons name="return-down-forward" size={14} color={p.ink3} />
+        <View style={styles.context}>
+          <Icon name="shift" size={14} color={p.ink3} />
           <Text style={[type.footnote, { color: p.ink2, flex: 1 }]} numberOfLines={2}>
             {draft.original.summary}
           </Text>
@@ -242,54 +232,42 @@ function DraftCard({ draft, onChanged, onGone }: { draft: MailDraft; onChanged: 
           autoFocus
           scrollEnabled={false}
           selectionColor={p.accent}
-          style={[type.body, styles.editor, { color: p.ink, backgroundColor: p.surface2 }]}
+          keyboardAppearance="dark"
+          style={[type.body, styles.editor, { color: p.ink, backgroundColor: p.accentSoft, borderColor: p.accentEdge }]}
           accessibilityLabel="Texte de la réponse"
         />
       ) : (
-        <Pressable onPress={() => setEditing(true)} accessibilityRole="button" accessibilityHint="Modifier la réponse">
-          <Text style={[type.callout, { color: p.ink, marginTop: 12 }]}>{draftPreview(draft.body, 280)}</Text>
+        <Pressable
+          onPress={() => setEditing(true)}
+          style={[styles.prepared, { backgroundColor: p.accentSoft, borderColor: p.accentEdge }]}
+          accessibilityRole="button"
+          accessibilityHint="Modifier la réponse"
+        >
+          <Text style={[type.eyebrow, { color: p.accent, fontSize: 10.5, marginBottom: 8 }]}>Réponse préparée</Text>
+          <Text style={[type.callout, { color: p.ink }]}>{draftPreview(draft.body, 280)}</Text>
         </Pressable>
       )}
 
       <View style={styles.draftActions}>
         {editing ? (
           <>
-            <Pressable onPress={() => (setText(draft.body), setEditing(false))} hitSlop={8} style={styles.quiet} accessibilityRole="button">
-              <Text style={[type.callout, { color: p.ink2 }]}>Annuler</Text>
-            </Pressable>
-            <Pressable
-              onPress={save}
-              disabled={!!busy}
-              style={({ pressed }) => [styles.secondary, { backgroundColor: p.surface2 }, pressed && { opacity: 0.7 }]}
-              accessibilityRole="button"
-            >
-              {busy === "save" ? <ActivityIndicator size="small" color={p.ink} /> : <Text style={[type.subhead, { color: p.ink }]}>Enregistrer</Text>}
-            </Pressable>
+            <Button label="Enregistrer" onPress={save} busy={busy === "save"} disabled={!!busy && busy !== "save"} small />
+            <Button label="Annuler" kind="ghost" small onPress={() => (setText(draft.body), setEditing(false))} />
           </>
         ) : (
           <>
-            <Pressable onPress={discard} disabled={!!busy} hitSlop={8} style={styles.quiet} accessibilityRole="button">
-              <Text style={[type.callout, { color: p.ink2 }]}>Jeter</Text>
-            </Pressable>
-            <Pressable onPress={() => setEditing(true)} disabled={!!busy} hitSlop={8} style={styles.quiet} accessibilityRole="button">
-              <Text style={[type.callout, { color: p.ink2 }]}>Modifier</Text>
-            </Pressable>
-            <Pressable
+            <Button
+              label="Envoyer"
+              icon="send"
               onPress={send}
-              disabled={!!busy}
-              style={({ pressed }) => [styles.send, { backgroundColor: p.accent }, (pressed || busy === "send") && { opacity: 0.85 }]}
-              accessibilityRole="button"
+              busy={busy === "send"}
+              disabled={!!busy && busy !== "send"}
+              small
               accessibilityLabel={`Envoyer la réponse à ${draft.toName}`}
-            >
-              {busy === "send" ? (
-                <ActivityIndicator size="small" color="white" />
-              ) : (
-                <>
-                  <Ionicons name="paper-plane" size={15} color="white" />
-                  <Text style={styles.sendText}>Envoyer</Text>
-                </>
-              )}
-            </Pressable>
+            />
+            <Button label="Modifier" kind="glass" small onPress={() => setEditing(true)} disabled={!!busy} />
+            <View style={{ flex: 1 }} />
+            <Button label="Jeter" kind="ghost" small onPress={discard} disabled={!!busy} />
           </>
         )}
       </View>
@@ -301,6 +279,7 @@ export default function MailScreen() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
   const { profile, refresh: refreshProfile } = useProfile();
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const [data, setData] = useState<MailOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -349,12 +328,18 @@ export default function MailScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: p.bg }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={p.ink3} />}
     >
-      <Header eyebrow={data?.email ?? undefined} title="Courrier" subtitle={data?.connected ? (data.summary ?? undefined) : undefined} />
+      <Header
+        left={<IconButton icon="back" label="Retour" onPress={back} />}
+        eyebrow={data?.email ?? undefined}
+        title="Courrier"
+        size={26}
+        subtitle={data?.connected ? (data.summary ?? undefined) : undefined}
+      />
 
       {error ? <ErrorBanner message={error} onRetry={() => load(true)} /> : null}
 
@@ -362,9 +347,20 @@ export default function MailScreen() {
 
       {data && !connected ? <ConnectGmail onDone={onConnected} /> : null}
 
+      {data?.drafts.length ? (
+        <>
+          <SectionLabel>À valider</SectionLabel>
+          {data.drafts.map((draft, i) => (
+            <Rise key={draft.id} index={i}>
+              <DraftCard draft={draft} onChanged={draftChanged} onGone={draftGone} />
+            </Rise>
+          ))}
+        </>
+      ) : null}
+
       {data?.parcels.length ? (
         <>
-          <SectionLabel>Colis à venir</SectionLabel>
+          <SectionLabel>Colis</SectionLabel>
           {data.parcels.map((parcel, i) => (
             <Rise key={parcel.id} index={i}>
               <ParcelCard parcel={parcel} today={today} onReceived={received} />
@@ -384,20 +380,9 @@ export default function MailScreen() {
         </>
       ) : null}
 
-      {data?.drafts.length ? (
-        <>
-          <SectionLabel>Réponses à valider</SectionLabel>
-          {data.drafts.map((draft, i) => (
-            <Rise key={draft.id} index={i}>
-              <DraftCard draft={draft} onChanged={draftChanged} onGone={draftGone} />
-            </Rise>
-          ))}
-        </>
-      ) : null}
-
       {nothing ? (
         <Card style={styles.calm}>
-          <Ionicons name="leaf-outline" size={26} color={p.task} />
+          <Icon name="check" size={26} color={p.accent} />
           <Text style={[type.headline, { color: p.ink, marginTop: 10 }]}>Tout est calme</Text>
           <Text style={[type.callout, { color: p.ink2, textAlign: "center", marginTop: 4 }]}>
             {data?.lastSyncAt
@@ -413,31 +398,24 @@ export default function MailScreen() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 32 },
   connect: { alignItems: "stretch", paddingVertical: 28, paddingHorizontal: 22 },
-  connectIcon: { width: 60, height: 60, borderRadius: 30, alignItems: "center", justifyContent: "center", alignSelf: "center", marginBottom: 14 },
+  connectIcon: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, alignItems: "center", justifyContent: "center", alignSelf: "center", marginBottom: 14 },
   points: { gap: 12, marginTop: 20, marginBottom: 22 },
   point: { flexDirection: "row", alignItems: "center", gap: 10 },
-  primary: { borderRadius: 16, minHeight: 50, alignItems: "center", justifyContent: "center" },
-  primaryText: { color: "white", fontWeight: "600", fontSize: 17 },
   parcel: { marginBottom: 12 },
   parcelTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  parcelIcon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" },
-  when: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 99 },
   steps: { flexDirection: "row", gap: 4, marginTop: 14 },
   step: { flex: 1, height: 4, borderRadius: 2 },
   parcelActions: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 },
   tracking: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
-  received: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99 },
+  received: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, minHeight: 32, borderRadius: 16, borderWidth: 1 },
   mails: { paddingVertical: 4, marginBottom: 24 },
   mailRow: { flexDirection: "row", gap: 12, paddingVertical: 12 },
   mailHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   draft: { marginBottom: 12 },
   draftHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  context: { flexDirection: "row", gap: 6, alignItems: "flex-start", borderRadius: 12, padding: 10, marginTop: 12 },
-  editor: { marginTop: 12, borderRadius: 14, padding: 12, minHeight: 120, textAlignVertical: "top" },
-  draftActions: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6, marginTop: 14 },
-  quiet: { paddingHorizontal: 10, paddingVertical: 8 },
-  secondary: { borderRadius: 14, paddingHorizontal: 16, minHeight: 40, alignItems: "center", justifyContent: "center" },
-  send: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 14, paddingHorizontal: 18, minHeight: 40, justifyContent: "center" },
-  sendText: { color: "white", fontWeight: "600", fontSize: 15 },
-  calm: { alignItems: "center", paddingVertical: 30, paddingHorizontal: 24, borderRadius: radius },
+  context: { flexDirection: "row", gap: 6, alignItems: "flex-start", marginTop: 12 },
+  prepared: { borderRadius: 14, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 14, marginTop: 12 },
+  editor: { marginTop: 12, borderRadius: 14, borderWidth: 1, padding: 12, minHeight: 120, textAlignVertical: "top" },
+  draftActions: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14 },
+  calm: { alignItems: "center", paddingVertical: 30, paddingHorizontal: 24 },
 });

@@ -2,15 +2,22 @@
 
 import { answerFromNotes, interpret, type Action } from "./interpret";
 import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from "./db";
-import { createEvent as gCreate, listBusy, moveEvent as gMove, type GoogleAccount } from "./gcal";
+import { buildCalendars, linkedAccounts, listAllBusy, type CalendarAccountRow, type Calendars } from "./calendars";
+import type { EventInput, ProviderId } from "./calendars/types";
+import type { GoogleAccount } from "./gcal";
 import { listSchool } from "./hyperplanning";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
 import { createNote, escapeLike, notesLinkedTo, relinkPerson } from "./notes";
+import { addLink, addMemory } from "./peopleMedia";
+import { urlMentioned } from "./peopleMedia-core";
 import { DEFAULT_SETTINGS, findSlot, overlaps, resolveConflicts, type Busy, type FlexTask, type Move, type Settings } from "./planner";
 import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
 
-/** Tout ce qu'il faut savoir sur l'utilisateur pour agir en son nom. */
-export type Ctx = { userId: string; profile: Profile; google: GoogleAccount | null; settings: Settings };
+/**
+ * Tout ce qu'il faut savoir sur l'utilisateur pour agir en son nom.
+ * `calendars` : comptes iCloud / Outlook reliés (ELIO-26), lus une seule fois par requête, à la première utilisation.
+ */
+export type Ctx = { userId: string; profile: Profile; google: GoogleAccount | null; settings: Settings; calendars?: CalendarAccountRow[] };
 
 export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
   const p = profile ?? (await getProfile(userId));
@@ -22,15 +29,26 @@ export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
   };
 }
 
-const NO_GOOGLE = "Connecte d'abord ton Google Agenda (onglet Réglages) pour que je puisse remplir ton agenda.";
+const NO_CALENDAR = "Connecte d'abord un agenda (Google, iCloud ou Outlook, onglet Réglages) pour que je puisse remplir ton agenda.";
 
-function google(ctx: Ctx): GoogleAccount {
-  if (!ctx.google) throw new Error(NO_GOOGLE);
-  return ctx.google;
+/** Les agendas de l'utilisateur : Google + comptes reliés. */
+export async function calendarsOf(ctx: Ctx): Promise<Calendars> {
+  ctx.calendars ??= await linkedAccounts(ctx.userId);
+  return buildCalendars(ctx.google, ctx.calendars);
 }
 
-const createEvent = (ctx: Ctx, input: Parameters<typeof gCreate>[1]) => gCreate(google(ctx), input);
-const moveEvent = (ctx: Ctx, id: string, start: number, end: number) => gMove(google(ctx), id, start, end);
+/** L'agenda qui reçoit ce qu'Elio crée. */
+async function primary(ctx: Ctx) {
+  const cal = (await calendarsOf(ctx)).primary;
+  if (!cal) throw new Error(NO_CALENDAR);
+  return cal;
+}
+
+/** Crée l'événement dans l'agenda principal ; renvoie son id et l'agenda qui le porte. */
+async function createEvent(ctx: Ctx, input: EventInput): Promise<{ id: string; provider: ProviderId }> {
+  const cal = await primary(ctx);
+  return { id: await cal.createEvent(input), provider: cal.id };
+}
 
 export function toFlex(t: TaskRow): FlexTask {
   return {
@@ -49,12 +67,12 @@ export async function openTasks(ctx: Ctx): Promise<TaskRow[]> {
   return unwrap(await db().from("tasks").select("*").eq("owner", ctx.userId).eq("status", "todo").order("scheduled_start"));
 }
 
-/** Tout ce qui est occupé sur l'horizon de planification : Google Agenda + cours. */
+/** Tout ce qui est occupé sur l'horizon de planification : tous les agendas reliés + cours. */
 export async function loadBusy(ctx: Ctx, now: number): Promise<Busy[]> {
   const from = now - 86_400_000;
   const to = now + (ctx.settings.horizonDays + 7) * 86_400_000;
   const [cal, school] = await Promise.all([
-    ctx.google ? listBusy(ctx.google, from, to) : Promise.resolve([]),
+    calendarsOf(ctx).then((cals) => listAllBusy(cals, from, to)),
     listSchool(ctx.profile.hyperplanning_url, from, to),
   ]);
   return [...cal, ...school];
@@ -67,7 +85,11 @@ export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): P
 /** Réponse d'Elio et actions menées à bien (pour lister ce qui a été rangé, ex. partage ELIO-19). */
 export type Handled = { reply: string; done: Action[] };
 
-export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.now()): Promise<Handled> {
+/**
+ * `linkSource` : le texte écrit par l'utilisateur lui-même, seul endroit d'où un lien peut être rangé (person_link).
+ * Par défaut le message entier ; un partage ne donne que le mot de l'utilisateur et le lien qu'il a partagé.
+ */
+export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.now(), linkSource = text): Promise<Handled> {
   await db().from("messages").insert({ owner: ctx.userId, role: "user", text });
 
   // « oui » / « non » à une proposition de déplacement (réglage moveMode « ask ») : pas besoin de Claude.
@@ -85,14 +107,19 @@ export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.n
 
   const result = await interpret(ctx.userId, text, buildContext(ctx, now, tasks, people, busy));
   const done: Action[] = [];
-  const lines: string[] = [result.reply, ...(await runActions(ctx, result.actions, { busy, tasks }, now, done))];
+  const lines: string[] = [result.reply, ...(await runActions(ctx, result.actions, { busy, tasks, source: linkSource }, now, done))];
 
   const reply = [...new Set(lines.filter(Boolean))].join("\n");
   await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: reply });
   return { reply, done };
 }
 
-export type State = { busy: Busy[]; tasks: TaskRow[] };
+export type State = {
+  busy: Busy[];
+  tasks: TaskRow[];
+  /** Texte écrit par l'utilisateur : un lien n'est rangé que s'il y figure vraiment (ELIO-27). Absent (mails) : aucun lien. */
+  source?: string;
+};
 
 /**
  * Exécute des actions (rendez-vous, tâches placées par le planificateur, fiches, notes) et renvoie les phrases à montrer.
@@ -115,7 +142,7 @@ export async function runActions(
     } catch (err) {
       console.error("action failed", action.type, err);
       const msg = (err as Error).message;
-      lines.push(msg === NO_GOOGLE ? NO_GOOGLE : `(Je n'ai pas pu faire « ${describe(action)} » : ${msg})`);
+      lines.push(msg === NO_CALENDAR ? NO_CALENDAR : `(Je n'ai pas pu faire « ${describe(action)} » : ${msg})`);
     }
   }
   return lines;
@@ -130,7 +157,7 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       const out: string[] = [];
       const clash = state.busy.filter((b) => b.kind !== "flexible" && overlaps(b, { start, end }));
       if (clash.length) out.push(`Attention, ça tombe en même temps que : ${clash.map((c) => c.title).join(", ")}.`);
-      const id = await createEvent(ctx, { title: a.title, start, end });
+      const { id } = await createEvent(ctx, { title: a.title, start, end });
       const taskMap = new Map(state.tasks.map((t) => [t.id, toFlex(t)]));
       const moves = resolveConflicts({ start, end }, state.busy, taskMap, ctx.settings, now, today);
       state.busy.push({ id, title: a.title, kind: "fixed", start, end });
@@ -158,7 +185,7 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
           .single(),
       );
       state.tasks.push(row);
-      google(ctx);
+      await primary(ctx);
       const slot = findSlot(toFlex(row), state.busy, ctx.settings, now, today);
       if (!slot) return `Je n'ai pas trouvé de créneau pour « ${a.title} »${a.deadline ? " avant la date limite" : ""}. Tu veux libérer du temps ou repousser ?`;
       await schedule(ctx, row, slot, state);
@@ -183,6 +210,19 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       });
       return null;
     }
+    case "person_memory": {
+      const person = await upsertPerson(ctx, { name: a.name });
+      if (!person) throw new Error("fiche introuvable");
+      await addMemory(ctx, person.id, { text: a.text.trim(), date: validDate(a.date) });
+      return null;
+    }
+    case "person_link": {
+      if (!state.source || !urlMentioned(a.url, state.source)) throw new Error("ce lien n'est pas dans ton message");
+      const person = await upsertPerson(ctx, { name: a.name });
+      if (!person) throw new Error("fiche introuvable");
+      await addLink(ctx, person.id, { url: a.url, note: a.note });
+      return null;
+    }
     case "note": {
       await createNote(ctx, a.text, a.tags);
       return null;
@@ -194,20 +234,52 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
 }
 
 async function schedule(ctx: Ctx, row: TaskRow, slot: { start: number; end: number }, state: State) {
-  const eventId = await createEvent(ctx, { title: row.title, start: slot.start, end: slot.end, taskId: row.id });
+  const event = await createEvent(ctx, { title: row.title, start: slot.start, end: slot.end, taskId: row.id });
   await db()
     .from("tasks")
     .update({
       scheduled_start: new Date(slot.start).toISOString(),
       scheduled_end: new Date(slot.end).toISOString(),
-      gcal_event_id: eventId,
+      gcal_event_id: event.id,
+      ...providerColumn(event.provider),
     })
     .eq("id", row.id)
     .eq("owner", ctx.userId);
   state.busy.push({ id: row.id, title: row.title, kind: "flexible", ...slot });
 }
 
-/** Applique les déplacements dans Google Agenda et la base, et renvoie les phrases « ce qui a bougé ». */
+/**
+ * Colonne tasks.calendar_provider (migration 013) : laissée vide pour Google, comme avant, pour qu'une base
+ * sans la migration continue de marcher pour les utilisateurs Google seuls.
+ */
+const providerColumn = (provider: ProviderId) => (provider === "google" ? {} : { calendar_provider: provider });
+
+/**
+ * Place l'événement d'une tâche au nouveau créneau. S'il est dans l'agenda principal, on le déplace ;
+ * s'il est dans un autre agenda (principal changé depuis), on le recrée dans le principal et on retire l'ancien.
+ * Renvoie vrai si l'événement a changé d'agenda (à enregistrer dans tasks.calendar_provider).
+ */
+async function placeEvent(ctx: Ctx, task: TaskRow, to: { start: number; end: number }): Promise<boolean> {
+  const cals = await calendarsOf(ctx);
+  const cal = cals.primary;
+  if (!cal) throw new Error(NO_CALENDAR);
+  const input = { title: task.title, start: to.start, end: to.end, taskId: task.id };
+  const where = task.calendar_provider ?? "google";
+  if (task.gcal_event_id && where === cal.id) {
+    await cal.updateEvent(task.gcal_event_id, input);
+    return false;
+  }
+  if (task.gcal_event_id) {
+    const old = cals.all.find((p) => p.id === where);
+    await old?.deleteEvent(task.gcal_event_id).catch((err: Error) => console.error("old event not removed", where, err.message));
+  }
+  task.gcal_event_id = await cal.createEvent(input);
+  const changed = where !== cal.id;
+  task.calendar_provider = cal.id === "google" ? null : cal.id;
+  return changed;
+}
+
+/** Applique les déplacements dans l'agenda principal et la base, et renvoie les phrases « ce qui a bougé ». */
 export async function applyMoves(ctx: Ctx, moves: Move[], state: State, bumpPostpone = false): Promise<string[]> {
   const out: string[] = [];
   for (const m of moves) {
@@ -221,14 +293,14 @@ export async function applyMoves(ctx: Ctx, moves: Move[], state: State, bumpPost
       );
       continue;
     }
-    if (task.gcal_event_id) await moveEvent(ctx, task.gcal_event_id, m.to.start, m.to.end);
-    else task.gcal_event_id = await createEvent(ctx, { title: task.title, start: m.to.start, end: m.to.end, taskId: task.id });
+    const moved = await placeEvent(ctx, task, m.to);
     await db()
       .from("tasks")
       .update({
         scheduled_start: new Date(m.to.start).toISOString(),
         scheduled_end: new Date(m.to.end).toISOString(),
         gcal_event_id: task.gcal_event_id,
+        ...(moved ? { calendar_provider: task.calendar_provider } : {}),
         ...(bumpPostpone ? { postpone_count: task.postpone_count + 1, priority: task.priority + 1 } : {}),
       })
       .eq("id", task.id)
@@ -242,8 +314,8 @@ export async function applyMoves(ctx: Ctx, moves: Move[], state: State, bumpPost
 
 type PersonPatch = Partial<Omit<Person, "id" | "name">> & { name: string };
 
-/** Crée ou enrichit une fiche, et écrit chaque lien des deux côtés. */
-export async function upsertPerson(ctx: Ctx, p: PersonPatch, mirror = true): Promise<void> {
+/** Crée ou enrichit une fiche, et écrit chaque lien des deux côtés ; renvoie la fiche enregistrée. */
+export async function upsertPerson(ctx: Ctx, p: PersonPatch, mirror = true): Promise<Person | undefined> {
   const existing = unwrap<Person[]>(await db().from("people").select("*").eq("owner", ctx.userId).ilike("name", escapeLike(p.name))).at(0);
   const merge = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
   const relations = [...(existing?.relations ?? [])];
@@ -269,6 +341,7 @@ export async function upsertPerson(ctx: Ctx, p: PersonPatch, mirror = true): Pro
       await upsertPerson(ctx, { name: r.name, relations: [{ name: row.name, type: inverse(r.type) }] }, false);
     }
   }
+  return saved;
 }
 
 function inverse(type: string): string {
@@ -328,6 +401,13 @@ function buildContext(ctx: Ctx, now: number, tasks: TaskRow[], people: { name: s
 
 function describe(a: Action): string {
   return "title" in a ? a.title : "name" in a ? a.name : a.type;
+}
+
+/** Une date AAAA-MM-JJ qui existe vraiment, sinon null (Claude peut se tromper de format). */
+export function validDate(date: string | null): string | null {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const d = new Date(`${date}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date ? date : null;
 }
 
 function frDate(date: string): string {

@@ -20,7 +20,7 @@ Page d'accueil (mesure d'audience, test A/B, liste d'attente, référencement) :
 | `server/` | Le cerveau d'Elio : API Next.js (Vercel), planificateur, Claude, Google Agenda, HyperPlanning, notifications, routines du matin et du soir |
 | `server/supabase/migrations/` | La base de données, multi-utilisateur (dans l'ordre ; `all_migrations.sql` les réunit pour un projet neuf) |
 | `server/tests/` | Tests du planificateur, des routines et du reste (`npm test`) |
-| `mobile/` | L'app iPhone (Expo, React Native) : connexion, introduction, Aujourd'hui, Courrier, parler à Elio, Personnes, Notes et graphe |
+| `mobile/` | L'app iPhone (Expo, React Native), design « Verre de nuit » : connexion, introduction, Aujourd'hui (to-do avec colis et mails), Agenda, Parler (la mascotte Elio, qui suit ton doigt et danse quand tu parles), Personnes, Notes et graphe, Courrier, Réglages |
 
 ## Comment Elio décide
 
@@ -64,6 +64,14 @@ vise le build de développement (`expo-dev-client`, profil `development` de `mob
 Commandes utiles dans `mobile/` : `npm test` (tests de la logique pure), `npm run typecheck`,
 `npm run icons` (régénère l'icône et le splash dans `assets/`).
 
+### La mascotte Elio
+
+Le logo est un petit personnage (`mobile/components/ElioMascot.tsx`) : il cligne, flotte, suit des yeux ton doigt
+et l'inclinaison du téléphone. Sur l'écran Parler, il écoute (il tremble et sautille à chaque mot dicté), réfléchit pendant la réponse,
+est content quand c'est fait et dort la nuit. L'app n'utilise pas le micro elle-même : la dictée reste
+celle du clavier iPhone, sans autorisation à donner.
+Avec « Réduire les animations » (Réglages iOS > Accessibilité), il reste immobile.
+
 ### Notifications sur l'iPhone
 
 La to-do du matin, le bilan du soir et les anniversaires arrivent comme de vraies notifications.
@@ -91,6 +99,37 @@ un brouillon à copier. Elio n'envoie jamais de message à ta place.
   **Elle ne marche pas dans Expo Go** (l'app y fonctionne normalement, sans le partage) : il faut un build
   de développement (`npx eas-cli@latest build --profile development --platform ios`, licence Apple requise)
   ou `npx expo run:ios` sur un Mac avec Xcode.
+
+## Fiches personnes : photos, souvenirs, liens
+
+Chaque fiche a une photo de profil, une galerie, des souvenirs (un moment, sa date, ses photos), des liens / inspi
+(TikTok, Instagram, YouTube, n'importe quel site, avec titre et image d'aperçu) et une simple liste d'« Idées ».
+Les relations et les `[[Nom]]` d'une fiche ouvrent la fiche liée. On peut aussi le dire à Elio en vrac
+(« super soirée raclette chez Léa hier », « garde https://… pour Tom ») : il range le souvenir ou le lien
+(un lien n'est rangé que s'il figure vraiment dans le message).
+
+1. Coller `server/supabase/migrations/014_people_media.sql` dans Supabase. Elle crée aussi le bucket Storage
+   **privé** `people` (JPEG, 5 Mo max). Si la création du bucket échoue, le créer à la main :
+   Storage > New bucket > `people`, non public, « Allowed MIME types » `image/jpeg`, limite 5 MB. Aucune policy à ajouter.
+2. Les photos sont rangées sous `<compte>/<personne>/<uuid>.jpg`. L'app les réduit (~300 Ko), le serveur vérifie
+   la fiche puis donne une URL d'envoi signée ; la lecture passe par des URL signées d'une heure.
+3. L'aperçu d'un lien est lu par le serveur (https public uniquement, 5 s, 256 Ko au plus) ; seuls le titre et
+   l'adresse de l'image sont gardés.
+
+### Widget « To-do du jour » (iPhone)
+
+Sur l'écran d'accueil (petit, moyen, grand) et l'écran verrouillé : les tâches à faire (cyan), les cours (violet) et
+les rendez-vous de la journée, les colis attendus, « Tout est fait » quand il ne reste rien. Toucher le widget ouvre Aujourd'hui ;
+toucher une case coche la tâche (iOS 17+).
+
+- Construit avec `expo-widgets` (module officiel d'Expo) : la mise en page est en JSX dans `mobile/widgets/TodayWidget.tsx`
+  (composants `@expo/ui/swift-ui`), déclarée dans le plugin `expo-widgets` d'`app.json`.
+- L'app écrit la journée dans l'App Group `group.ch.elio.app` à chaque chargement et à chaque case cochée (`mobile/lib/widget.ts`,
+  logique pure et testée dans `mobile/lib/widgetData.ts`). À minuit, le widget se vide (« Ouvre Elio ») pour ne pas montrer la veille.
+- Une case cochée dans le widget change tout de suite à l'écran et part dans une file ; l'app l'envoie au serveur
+  (`POST /api/tasks`) à sa prochaine ouverture, avant de recharger la journée. Aucun jeton n'est donné au widget.
+- **Il ne marche pas dans Expo Go** (l'app y fonctionne normalement, sans widget) : il faut un build EAS
+  (voir [docs/mise-en-route.md](docs/mise-en-route.md), 9.6). EAS crée l'identifiant `ch.elio.app.widgets` chez Apple.
 
 ## Migrations de la base
 
@@ -187,6 +226,76 @@ Rien n'est envoyé sans un tap de confirmation dans l'app (`POST /api/mail/draft
 - **Couper Gmail** : Réglages > Courrier > Couper Gmail (`DELETE /api/google/gmail`) arrête la lecture et efface résumés, colis et
   brouillons. Google ne sait pas retirer une partie des scopes d'un jeton : l'agenda reste relié ; pour retirer aussi l'accord Gmail chez
   Google, passer par myaccount.google.com (Sécurité > Applications tierces) ou « Déconnecter Google ».
+
+## Brancher une IA sur Elio (mémoire en lecture seule)
+
+Elio range tout (to-do, rappels, agenda, personnes, notes, colis, résumés de mails) dans une **mémoire en markdown**
+façon Obsidian : `Aujourd'hui.md`, `Agenda/AAAA-MM-JJ.md`, `Personnes/<Nom>.md`, `Notes/<Titre>.md`, `Rappels.md`,
+`Colis.md`, `Courrier.md`. Le détail des fichiers et du schéma est dans **[docs/data-model.md](docs/data-model.md)**.
+Tout est en **lecture seule** : une IA branchée ne peut rien modifier, et le texte des mails n'y figure jamais (seulement les résumés).
+
+Pré-requis : coller `server/supabase/migrations/012_memory.sql` dans Supabase.
+
+- **Télécharger** : site > Mon compte > Connecter une IA > « Télécharger ma mémoire (.zip) » (`GET /api/memory?format=zip`).
+  Le zip s'ouvre comme coffre Obsidian, ou se donne tel quel à une IA. `GET /api/memory` renvoie les mêmes fichiers en JSON.
+- **Serveur MCP** : `https://<domaine>/api/mcp` (Streamable HTTP, spec MCP 2026-07-28 et clients 2025 sans session,
+  SDK officiel `@modelcontextprotocol/server`). Outils : `lire_memoire` (un fichier, ou l'index sans chemin),
+  `chercher` (plein texte dans les notes, fiches et tâches, sans accents ni casse) et `agenda` (une période, 62 jours au plus).
+  Chaque fichier est aussi une ressource `elio://memoire/<chemin>`.
+
+### Créer un jeton
+
+Site > **Mon compte** > Connecter une IA > nom (« Claude », « ChatGPT »…) > **Créer un jeton**. Le jeton (`elio_mcp_…`)
+n'est affiché qu'une fois ; seul son hachage est gardé. On peut en avoir 5 ; chacun expire après 90 jours et se révoque d'un clic (effet immédiat).
+Un jeton n'ouvre que `/api/mcp`, rien d'autre. Routes : `GET`/`POST /api/mcp/tokens`, `DELETE /api/mcp/tokens/<id>`.
+
+### Le brancher
+
+- **Claude (claude.ai, app de bureau ou mobile)** : Paramètres > Connecteurs > **Ajouter un connecteur personnalisé**.
+  Nom : `Elio`. URL : `https://<domaine>/api/mcp?token=elio_mcp_…` (le connecteur personnalisé ne sait pas envoyer
+  d'en-tête ; le jeton dans l'adresse reste secret tant qu'on ne partage pas l'URL, et se révoque si besoin).
+  Puis, dans une conversation, active Elio dans le menu des outils et demande par exemple « qu'est-ce que j'ai demain ? ».
+- **Claude Code** :
+
+  ```bash
+  claude mcp add --transport http elio https://<domaine>/api/mcp --header "Authorization: Bearer elio_mcp_..."
+  ```
+
+- **Autres IA ou outils compatibles MCP** (ChatGPT en mode développeur, Cursor, VS Code…) : serveur « HTTP » / « Streamable HTTP »
+  à l'adresse `https://<domaine>/api/mcp`, avec l'en-tête `Authorization: Bearer elio_mcp_…` (ou `?token=` si l'outil n'accepte que l'URL).
+- **IA sans MCP** : télécharger le zip et le joindre à la conversation.
+
+Le serveur ne garde rien entre deux appels, filtre tout sur le propriétaire du jeton et n'écrit aucune donnée dans les journaux
+(seulement le type d'une erreur).
+
+## Notes dictées
+
+`POST /api/notes/voice { text }` (app : `api.voiceNote(text)`) : le texte dicté au clavier de l'iPhone est remis au propre
+par Claude Haiku, qui trouve le titre, relie les personnes et notes **existantes** avec `[[...]]` et propose 1 à 3 tags ;
+la note est ensuite créée comme les autres (liens recalculés). Comme un message : abonnement requis, plafonds appliqués,
+coût compté (`usage.kind = 'note'`, migration 012). Si Claude ne rend rien d'utilisable, le texte dicté est gardé tel quel.
+
+## Autres agendas : iCloud et Outlook (ELIO-26)
+
+Elio lit tous les agendas reliés (Google, iCloud, Outlook, plus HyperPlanning) pour trouver les créneaux libres et prévenir des conflits,
+et crée ses rendez-vous et tâches dans un seul : l'**agenda principal** (Réglages > Agenda ; sans choix, Google s'il est relié).
+
+- **Code** : `server/lib/calendars/` : une interface commune (`listBusy`, `createEvent`, `updateEvent`, `deleteEvent`) et un fichier par
+  fournisseur (`google.ts` = l'ancien code de `gcal.ts`, `caldav.ts` pour iCloud, `outlook.ts` pour Microsoft Graph), `ics.ts`
+  (lecture et écriture iCalendar, heures en UTC), `secret.ts` (chiffrement), `index.ts` (agenda principal, union des créneaux).
+  Un agenda secondaire en panne est ignoré ; si l'agenda principal ne répond pas, Elio le dit, comme avant avec Google.
+- **iCloud** : CalDAV sur `https://caldav.icloud.com` avec l'identifiant Apple et un **mot de passe pour app** (account.apple.com >
+  Connexion et sécurité > Mots de passe pour app). `POST /api/calendars/icloud` vérifie auprès d'iCloud avant d'enregistrer,
+  `DELETE` délie. Les identifiants ne partent que vers `*.icloud.com` en https, redirections comprises.
+- **Outlook / Microsoft 365** : OAuth Microsoft (point d'accès `common` : comptes d'école, d'entreprise et personnels), scopes
+  `Calendars.ReadWrite offline_access openid email`. Même schéma que Google : `POST /api/microsoft/link` (lien à usage unique),
+  `/api/microsoft/start` (page de confirmation), `/api/microsoft/callback` (state à usage unique + cookie), `DELETE /api/microsoft`.
+- **Agenda principal** : `GET /api/calendars` (état, jamais de secret), `PATCH /api/calendars` `{ "primary": "icloud" }`.
+  Une tâche dont l'événement est dans l'ancien agenda principal y est retirée et recréée dans le nouveau au prochain déplacement.
+- **Secrets** : mot de passe pour app et refresh token Microsoft chiffrés en AES-256-GCM avec `CALENDAR_SECRET_KEY`
+  (`openssl rand -hex 32`, à ne plus changer), jamais renvoyés aux apps ni écrits dans les logs.
+- **Base** : `server/supabase/migrations/013_calendars.sql` (table `calendar_accounts`, colonne `tasks.calendar_provider`).
+- **Mise en place** : [docs/mise-en-route.md](docs/mise-en-route.md), étape 11 (clé, App Registration Microsoft, mot de passe pour app Apple).
 
 ## Abonnements
 

@@ -1,26 +1,27 @@
 // Réglages : le compte, le rythme, l'agenda (Google, HyperPlanning), Telegram, l'introduction et la déconnexion.
 
-import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ElioMark } from "../../components/ElioMark";
-import { IcalField } from "../../components/IcalField";
-import { MoveModePicker, RhythmFields } from "../../components/RhythmFields";
-import { TelegramSection } from "../../components/TelegramSection";
-import { Card, ErrorBanner, Header, SectionLabel } from "../../components/ui";
-import { ApiError } from "../../lib/api";
-import { useGoogleConnect } from "../../lib/google";
-import { signOutAndForgetDevice } from "../../lib/pushDevice";
-import { cleanFirstName, nearestSlot, rhythmIssue, timeSlots, type ProfileChanges } from "../../lib/onboarding";
-import { useProfile } from "../../lib/profile";
-import { useSession } from "../../lib/session";
-import { useToday } from "../../lib/today";
-import type { MoveMode, Rhythm, Settings } from "../../lib/types";
-import { type, useTheme } from "../../theme";
+import { CalendarsSection } from "../components/CalendarsSection";
+import { ElioMark } from "../components/ElioMark";
+import { IcalField } from "../components/IcalField";
+import { MoveModePicker, RhythmFields } from "../components/RhythmFields";
+import { TelegramSection } from "../components/TelegramSection";
+import { Icon, type IconName } from "../components/Icon";
+import { Button, Card, ErrorBanner, Header, IconButton, SectionLabel } from "../components/ui";
+import { ApiError } from "../lib/api";
+import { useGoogleConnect } from "../lib/google";
+import { signOutAndForgetDevice } from "../lib/pushDevice";
+import { cleanFirstName, nearestSlot, rhythmIssue, timeSlots, type ProfileChanges } from "../lib/onboarding";
+import { useProfile } from "../lib/profile";
+import { useSession } from "../lib/session";
+import { useToday } from "../lib/today";
+import type { MoveMode, Rhythm, Settings } from "../lib/types";
+import { font, type, useTheme } from "../theme";
 
 const SLOTS = timeSlots();
 
@@ -33,7 +34,7 @@ function Row({
   destructive,
   busy,
 }: {
-  icon: ComponentProps<typeof Ionicons>["name"];
+  icon: IconName;
   label: string;
   value?: string;
   tint: string;
@@ -49,17 +50,15 @@ function Row({
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
       accessibilityRole={onPress ? "button" : undefined}
     >
-      <View style={[styles.rowIcon, { backgroundColor: tint }]}>
-        <Ionicons name={icon} size={16} color="white" />
-      </View>
-      <Text style={[type.body, { color: destructive ? p.accent : p.ink, flex: 1 }]}>{label}</Text>
+      <Icon name={icon} size={19} color={destructive ? p.danger : tint} />
+      <Text style={[type.body, { color: destructive ? p.danger : p.ink, flex: 1 }]}>{label}</Text>
       {busy ? <ActivityIndicator size="small" color={p.ink3} /> : null}
       {value ? (
         <Text style={[type.callout, { color: p.ink2, flexShrink: 1 }]} numberOfLines={1}>
           {value}
         </Text>
       ) : null}
-      {onPress && !destructive ? <Ionicons name="chevron-forward" size={16} color={p.ink3} /> : null}
+      {onPress && !destructive ? <Icon name="chev" size={18} color={p.ink3} /> : null}
     </Pressable>
   );
 }
@@ -94,9 +93,7 @@ function NameRow() {
 
   return (
     <View style={styles.row}>
-      <View style={[styles.rowIcon, { backgroundColor: p.accent }]}>
-        <Ionicons name="person" size={16} color="white" />
-      </View>
+      <Icon name="user" size={19} color={p.ink2} />
       <Text style={[type.body, { color: p.ink }]}>Prénom</Text>
       <TextInput
         value={name}
@@ -109,6 +106,7 @@ function NameRow() {
         returnKeyType="done"
         maxLength={50}
         selectionColor={p.accent}
+        keyboardAppearance="dark"
         editable={!!profile && !busy}
         style={[type.body, styles.nameInput, { color: p.ink2 }]}
         accessibilityLabel="Prénom"
@@ -177,7 +175,7 @@ function RhythmSection({ settings }: { settings: Settings }) {
       <Card style={[styles.group, issue ? styles.groupTight : null]}>
         <RhythmFields value={rhythm} onChange={changeRhythm} />
       </Card>
-      {issue ? <Text style={[type.footnote, styles.issue, { color: p.accent }]}>{issue}</Text> : null}
+      {issue ? <Text style={[type.footnote, styles.issue, { color: p.danger }]}>{issue}</Text> : null}
 
       <SectionLabel>Quand un imprévu décale une tâche</SectionLabel>
       <View style={styles.moveMode}>
@@ -229,11 +227,9 @@ function HyperPlanningSection() {
   return (
     <Card style={[styles.group, styles.hp]}>
       <View style={styles.hpHead}>
-        <View style={[styles.rowIcon, { backgroundColor: p.school }]}>
-          <Ionicons name="school" size={16} color="white" />
-        </View>
+        <Icon name="school" size={19} color={p.school} />
         <Text style={[type.body, { color: p.ink, flex: 1 }]}>Cours (HyperPlanning)</Text>
-        <Text style={[type.callout, { color: connected ? p.task : p.ink3 }]}>{connected ? "Connecté" : "Aucun lien"}</Text>
+        <Text style={[type.callout, { color: connected ? p.accent : p.ink3 }]}>{connected ? "Connecté" : "Aucun lien"}</Text>
       </View>
       <IcalField
         value={url}
@@ -244,20 +240,11 @@ function HyperPlanningSection() {
         onSubmit={submit}
         placeholder={connected ? "Coller un nouveau lien" : "Lien iCal de ton école"}
       />
-      {error ? <Text style={[type.footnote, styles.hpError, { color: p.accent }]}>{error}</Text> : null}
-      {url.trim() ? (
-        <Pressable
-          onPress={submit}
-          disabled={busy}
-          style={({ pressed }) => [styles.hpSave, { backgroundColor: p.school }, (pressed || busy) && { opacity: 0.8 }]}
-          accessibilityRole="button"
-        >
-          {busy ? <ActivityIndicator color="white" size="small" /> : <Text style={styles.hpSaveText}>Enregistrer le lien</Text>}
-        </Pressable>
-      ) : null}
+      {error ? <Text style={[type.footnote, styles.hpError, { color: p.danger }]}>{error}</Text> : null}
+      {url.trim() ? <Button label="Enregistrer le lien" onPress={submit} busy={busy} small style={styles.hpSave} /> : null}
       {connected && !url.trim() ? (
         <Pressable onPress={remove} hitSlop={8} style={styles.hpRemove} accessibilityRole="button">
-          <Text style={[type.callout, { color: p.accent }]}>Retirer le lien</Text>
+          <Text style={[type.callout, { color: p.danger }]}>Retirer le lien</Text>
         </Pressable>
       ) : null}
     </Card>
@@ -301,16 +288,16 @@ function GmailSection() {
       <Card style={[styles.group, styles.groupTight]}>
         {connected ? (
           <>
-            <Row icon="mail" label="Gmail" value="Connecté" tint={p.accent} />
+            <Row icon="mail" label="Gmail" value="Connecté" tint={p.ink2} />
             <View style={[styles.separator, { backgroundColor: p.line }]} />
-            <Row icon="close-circle-outline" label="Couper Gmail" tint={p.ink3} onPress={cut} destructive busy={cutting} />
+            <Row icon="x" label="Couper Gmail" tint={p.ink3} onPress={cut} destructive busy={cutting} />
           </>
         ) : (
           <Row
             icon="mail"
             label="Gmail"
             value={profile ? "Connecter" : undefined}
-            tint={p.accent}
+            tint={p.ink2}
             onPress={profile ? gmail.connect : undefined}
             busy={gmail.busy}
           />
@@ -380,11 +367,15 @@ export default function SettingsScreen() {
   return (
     <ScrollView
       style={{ backgroundColor: p.bg }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
     >
-      <Header title="Réglages" />
+      <Header
+        left={<IconButton icon="back" label="Retour" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />}
+        title="Réglages"
+        size={26}
+      />
 
       {error && !profile ? <ErrorBanner message={error} onRetry={refresh} /> : null}
 
@@ -402,21 +393,22 @@ export default function SettingsScreen() {
       <Card style={styles.group}>
         {profile?.googleConnected ? (
           <>
-            <Row icon="calendar" label="Google Agenda" value="Connecté" tint={p.school} />
+            <Row icon="cal" label="Google Agenda" value="Connecté" tint={p.ink2} />
             <View style={[styles.separator, { backgroundColor: p.line }]} />
-            <Row icon="unlink" label="Déconnecter Google" tint={p.ink3} onPress={unlinkGoogle} destructive busy={disconnecting} />
+            <Row icon="x" label="Déconnecter Google" tint={p.ink3} onPress={unlinkGoogle} destructive busy={disconnecting} />
           </>
         ) : (
           <Row
-            icon="calendar"
+            icon="cal"
             label="Google Agenda"
             value={profile ? "Connecter" : undefined}
-            tint={p.school}
+            tint={p.ink2}
             onPress={profile ? google.connect : undefined}
             busy={google.busy}
           />
         )}
       </Card>
+      <CalendarsSection />
       {profile ? <HyperPlanningSection /> : null}
 
       {profile ? <GmailSection /> : null}
@@ -426,16 +418,14 @@ export default function SettingsScreen() {
 
       <SectionLabel>Elio</SectionLabel>
       <Card style={styles.group}>
-        <Row icon="sparkles" label="Revoir l'introduction" tint={p.accent} onPress={replayOnboarding} />
+        <Row icon="spark" label="Revoir l'introduction" tint={p.accent} onPress={replayOnboarding} />
       </Card>
 
-      <Card style={[styles.group, styles.signOut]}>
-        <Row icon="log-out-outline" label="Se déconnecter" tint={p.accent} onPress={signOut} destructive />
-      </Card>
+      <Button label="Se déconnecter" kind="danger" icon="logout" onPress={signOut} style={styles.signOut} />
 
       <View style={styles.footer}>
-        <ElioMark size={34} flat />
-        <Text style={[type.footnote, { color: p.ink2, marginTop: 10, fontWeight: "600" }]}>
+        <ElioMark size={34} />
+        <Text style={[type.footnote, { color: p.ink2, marginTop: 10, fontFamily: font.semibold }]}>
           Elio {Constants.expoConfig?.version ?? ""}
         </Text>
         <Text style={[type.footnote, { color: p.ink3 }]}>Ton assistant de la vie de tous les jours</Text>
@@ -446,21 +436,19 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 32 },
-  group: { paddingVertical: 4, paddingHorizontal: 14, marginBottom: 24 },
+  group: { paddingVertical: 4, paddingHorizontal: 16, marginBottom: 24 },
   groupTight: { marginBottom: 8 },
   issue: { marginLeft: 4, marginBottom: 24 },
   note: { marginHorizontal: 4, marginBottom: 24 },
   moveMode: { marginBottom: 24 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 42 },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: 31 },
   nameInput: { flex: 1, textAlign: "right", paddingVertical: 8 },
   hp: { paddingVertical: 14, marginTop: -12 },
   hpHead: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 12 },
   hpError: { marginTop: 10 },
-  hpSave: { marginTop: 12, borderRadius: 14, minHeight: 46, alignItems: "center", justifyContent: "center" },
-  hpSaveText: { color: "white", fontWeight: "600", fontSize: 16 },
+  hpSave: { marginTop: 12 },
   hpRemove: { marginTop: 12, alignSelf: "flex-start" },
-  signOut: { marginTop: 4 },
+  signOut: { marginTop: 4, marginBottom: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, minHeight: 48 },
-  rowIcon: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   footer: { alignItems: "center", marginTop: 16 },
 });

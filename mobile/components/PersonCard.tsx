@@ -1,51 +1,66 @@
-import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { birthdayBadge, frenchDayMonth } from "../lib/format";
+import { birthdayCountdown } from "../lib/peopleView";
 import type { Person } from "../lib/types";
 import { type, useTheme } from "../theme";
 import { Avatar } from "./Avatar";
-import { Badge, Card, Chip } from "./ui";
+import { Icon } from "./Icon";
+import { Badge, Card } from "./ui";
 
-/** Une personne dans la liste : avatar, anniversaire proche, goûts et idées cadeaux. */
-export function PersonCard({ person, today, onPress }: { person: Person; today: string; onPress: () => void }) {
+/** Petite ligne sous le nom : groupe et date d'anniversaire. */
+function personMeta(person: Person): string {
+  return [person.grp, person.birthday ? `anniv. le ${frenchDayMonth(person.birthday)}` : null].filter(Boolean).join(" · ");
+}
+
+/** Une personne dans la liste (ligne d'une carte) : avatar, nom, groupe, et le badge si l'anniversaire approche. */
+export function PersonRow({ person, today, onPress, last }: { person: Person; today: string; onPress: () => void; last?: boolean }) {
   const p = useTheme();
-  const badge = birthdayBadge(person.birthday, today);
-  const meta = [person.grp, person.birthday ? `anniv. le ${frenchDayMonth(person.birthday)}` : null].filter(Boolean);
-  const chips = person.interests.slice(0, 4);
-  const gifts = person.gift_ideas.slice(0, 2);
-
+  const badge = birthdayCountdown(person.birthday, today);
+  const meta = personMeta(person);
   return (
-    <Card onPress={onPress} style={styles.card}>
-      <View style={styles.head}>
-        <Avatar name={person.name} />
-        <View style={{ flex: 1 }}>
-          <Text style={[type.headline, { color: p.ink }]} numberOfLines={1}>
-            {person.name}
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, !last && { borderBottomColor: p.line, borderBottomWidth: StyleSheet.hairlineWidth }, pressed && { opacity: 0.6 }]}
+      accessibilityRole="button"
+      accessibilityLabel={[person.name, meta, birthdayBadge(person.birthday, today)].filter(Boolean).join(", ")}
+    >
+      <Avatar name={person.name} size={40} />
+      <View style={{ flex: 1 }}>
+        <Text style={[type.headline, { color: p.ink, fontSize: 15 }]} numberOfLines={1}>
+          {person.name}
+        </Text>
+        {meta ? (
+          <Text style={[type.footnote, { color: p.ink3 }]} numberOfLines={1}>
+            {meta}
           </Text>
-          {meta.length ? (
-            <Text style={[type.footnote, { color: p.ink2 }]} numberOfLines={1}>
-              {meta.join(" · ")}
-            </Text>
-          ) : null}
-        </View>
-        {badge ? <Badge label={badge} /> : <Ionicons name="chevron-forward" size={18} color={p.ink3} />}
+        ) : null}
       </View>
-      {chips.length || gifts.length ? (
-        <View style={styles.chips}>
-          {chips.map((c) => (
-            <Chip key={`i-${c}`} label={c} />
-          ))}
-          {gifts.map((g) => (
-            <Chip key={`g-${g}`} label={g} tone="gift" icon="gift-outline" />
-          ))}
-        </View>
-      ) : null}
+      {badge ? <Badge label={badge} /> : <Icon name="chev" size={18} color={p.ink3} />}
+    </Pressable>
+  );
+}
+
+/** L'anniversaire qui approche, mis en avant en haut de la liste (« Bientôt »). */
+export function SoonCard({ person, today, onPress }: { person: Person; today: string; onPress: () => void }) {
+  const p = useTheme();
+  const badge = birthdayCountdown(person.birthday, today);
+  return (
+    <Card onPress={onPress} style={styles.soon} accessibilityLabel={`${person.name}, anniversaire le ${person.birthday ? frenchDayMonth(person.birthday) : ""}`}>
+      <Avatar name={person.name} size={52} highlight />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={[type.headline, { color: p.ink }]} numberOfLines={1}>
+          {person.name}
+        </Text>
+        {person.birthday ? (
+          <Text style={[type.footnote, { color: p.ink2 }]}>Anniversaire le {frenchDayMonth(person.birthday)}</Text>
+        ) : null}
+      </View>
+      {badge ? <Badge label={badge} /> : null}
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { marginBottom: 12 },
-  head: { flexDirection: "row", alignItems: "center", gap: 12 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 8 },
+  soon: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 20 },
 });

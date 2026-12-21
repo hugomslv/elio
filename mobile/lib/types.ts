@@ -10,6 +10,8 @@ export type PlanTask = { id: string; title: string; time: string; durationMin: n
 export type TodayPlan = {
   date: string; // "AAAA-MM-JJ"
   googleConnected: boolean;
+  /** Au moins un agenda relié : Google, iCloud ou Outlook (ELIO-26 ; absent d'un ancien serveur). */
+  calendarConnected?: boolean;
   tasks: PlanTask[];
   events: PlanEvent[];
 };
@@ -62,6 +64,19 @@ export type Profile = {
 /** Chat Telegram relié au compte (GET /api/telegram, ELIO-19b). */
 export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean };
 
+/** Agendas qu'Elio sait lire et remplir (ELIO-26). */
+export type CalendarProvider = "google" | "icloud" | "outlook";
+
+/** GET /api/calendars : agendas reliés et agenda principal (celui qui reçoit ce qu'Elio crée). Jamais de secret. */
+export type CalendarsStatus = {
+  primary: CalendarProvider | null;
+  google: { connected: boolean };
+  accounts: { provider: Exclude<CalendarProvider, "google">; account: string | null; primary: boolean }[];
+  hyperplanningConnected: boolean;
+  /** Ce que le serveur sait relier (clés présentes). */
+  available: { icloud: boolean; outlook: boolean };
+};
+
 /** Corps de PATCH /api/profile : tout est facultatif, on n'envoie que ce qui change. */
 export type ProfilePatch = {
   first_name?: string | null;
@@ -88,13 +103,20 @@ export type NoteDetail = Note & { displayTitle: string; backlinks: LinkedItem[];
 
 export type NotePatch = { title?: string | null; text?: string; tags?: string[] };
 
+/** POST /api/notes/voice : le texte dicté, 10 000 caractères au plus. La réponse est la note créée (NoteDetail). */
+export type VoiceNoteBody = { text: string };
+
 /** GET /api/graph */
 export type GraphNode = { id: string; type: "note" | "person"; label: string; weight: number };
 export type GraphEdge = { from: string; to: string; kind: "link" | "relation" };
 export type Graph = { nodes: GraphNode[]; edges: GraphEdge[] };
 
 /** GET /api/people/[id] : la fiche, avec les notes qui en parlent. */
-export type PersonDetail = Person & { notes: (Note & { displayTitle: string })[] };
+export type PersonDetail = Person & {
+  notes: (Note & { displayTitle: string })[];
+  /** Relations qui ont une fiche, pour ouvrir la fiche liée (ELIO-27). */
+  related?: { id: string; name: string; type: string }[];
+};
 
 /** Un colis repéré dans les mails (server/lib/mail-views.ts, parcelView). */
 export type ParcelStatus = "ordered" | "shipped" | "out_for_delivery" | "delivered";

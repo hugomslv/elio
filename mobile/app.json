@@ -6,8 +6,8 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
-    "backgroundColor": "#f5f2ec",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#050608",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "ch.elio.app",
@@ -21,7 +21,7 @@
     "android": {
       "package": "ch.elio.app",
       "adaptiveIcon": {
-        "backgroundColor": "#e4502c",
+        "backgroundColor": "#050608",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -36,18 +36,49 @@
       "expo-status-bar",
       "expo-web-browser",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Elio ouvre ta photothèque pour ajouter des photos et des souvenirs à tes fiches.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#e4502c"
+          "backgroundColor": "#050608"
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#e8572f"
+          "color": "#3BE8FF"
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "ch.elio.app.widgets",
+          "groupIdentifier": "group.ch.elio.app",
+          "widgets": [
+            {
+              "name": "TodayWidget",
+              "displayName": "To-do du jour",
+              "description": "Ta to-do du jour, à cocher sans ouvrir Elio.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge",
+                  "accessoryRectangular"
+                ],
+                "initialLayout": "./widgets/TodayWidget.tsx"
+              }
+            }
+          ]
         }
       ],
       [
@@ -68,7 +99,8 @@
             "image/*"
           ]
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

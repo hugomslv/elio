@@ -283,6 +283,10 @@ et l'envoie sur TestFlight pour les testeurs internes. Réponds aux questions :
 - création du certificat et du profil : oui ;
 - **notifications push** : oui (EAS crée la clé APNs et la confie à Expo).
 
+L'app contient deux extensions en plus de l'app : le partage « Ranger avec Elio » (`ch.elio.app.share-extension`) et le widget
+« To-do du jour » (`ch.elio.app.widgets`). EAS crée seul leurs identifiants chez Apple, avec l'App Group `group.ch.elio.app`
+qu'elles partagent avec l'app : accepte quand il propose de les créer ou de synchroniser les capacités. Voir 9.6.
+
 Variante équivalente : `npx eas-cli@latest build --platform ios --profile production --auto-submit`.
 
 Le build gratuit attend dans une file lente (souvent 10 à 30 minutes), puis Apple traite l'envoi (5 à 10 minutes en général,
@@ -316,6 +320,22 @@ notifications et modules natifs.
 Le profil `preview` produit la même app que TestFlight, installable par lien (appareils enregistrés comme au point 1,
 100 iPhone par an au maximum) : `npx eas-cli@latest build --platform ios --profile preview`.
 
+### 9.6 Le widget « To-do du jour » (écran d'accueil et écran verrouillé)
+
+Le widget a besoin de la vraie app (voie B) : **il n'existe pas dans Expo Go**, où l'app marche normalement sans lui.
+Il arrive avec le premier build qui le contient (`npx testflight`, ou un build de développement 9.5).
+
+1. Si un build a déjà été fait avant le widget : au prochain `npx testflight`, EAS voit la nouvelle cible
+   `ExpoWidgetsTarget` (identifiant `ch.elio.app.widgets`) et propose de créer son identifiant et son profil chez Apple : oui.
+   Si Apple refuse l'App Group : developer.apple.com > **Certificates, Identifiers & Profiles** > **Identifiers** >
+   `ch.elio.app.widgets` > coche **App Groups** > **Configure** > `group.ch.elio.app` > **Save**, puis relance le build.
+2. Sur l'iPhone, ouvre Elio une fois et connecte-toi (c'est l'app qui remplit le widget).
+3. Appui long sur l'écran d'accueil > **Modifier** > **Ajouter un widget** > **Elio** > « To-do du jour » : petit (3 lignes),
+   moyen (4 lignes) ou grand (6 lignes, avec les colis du jour). Pour l'écran verrouillé : appui long dessus > **Personnaliser** >
+   **Écran verrouillé** > zone des widgets > **Elio**.
+4. Toucher une case coche la tâche tout de suite (iOS 17 ou plus) ; Elio l'envoie au serveur à la prochaine ouverture de
+   l'app (ou tout de suite si elle tourne). Toucher le reste du widget ouvre Aujourd'hui.
+
 ## 10. Stripe : les abonnements (30 min, frais par paiement seulement)
 
 Pas urgent pour toi : chaque compte a 7 jours d'essai sans carte. Indispensable avant d'ouvrir Elio à d'autres.
@@ -339,6 +359,56 @@ Commence en **mode test** (interrupteur en haut du Dashboard), refais les mêmes
    l'entreprise et sa forme juridique), l'adresse complète (rue, numéro, NPA, ville) et un e-mail ou téléphone de contact.
    Tant que TWINT n'est pas approuvé, le paiement propose la carte seule ; ensuite carte + TWINT, sans changer le code.
 
+## 11. Autres agendas : iCloud et Outlook (facultatif, 20 min, gratuit)
+
+Elio lit **tous** les agendas reliés pour éviter les conflits (Google, iCloud, Outlook, plus HyperPlanning) et écrit dans un seul,
+l'**agenda principal**, choisi dans l'app (Réglages > Agenda). Sans choix, c'est Google s'il est relié : rien ne change pour
+qui n'utilise que Google.
+
+### 11.1 La clé de chiffrement (obligatoire pour iCloud et Outlook)
+
+Le mot de passe iCloud et le jeton Outlook sont chiffrés en base (AES-256-GCM).
+
+1. Dans le Terminal : `openssl rand -hex 32`. Copie la valeur dans Vercel : `CALENDAR_SECRET_KEY`.
+2. **Ne la change plus ensuite** : sinon chacun doit relier iCloud et Outlook à nouveau.
+3. Supabase > SQL Editor : colle `server/supabase/migrations/013_calendars.sql` > **Run** (projet neuf : `all_migrations.sql` suffit).
+4. **Redeploy**. `/api/health` doit montrer `"calendars": true`. La ligne iCloud apparaît dans les réglages de l'app.
+
+### 11.2 iCloud : rien à configurer côté serveur
+
+Apple n'a pas de connexion « OAuth » pour l'agenda : chaque utilisateur crée un **mot de passe pour app** et le colle dans Elio
+(Réglages > Agenda > iCloud > Relier). Elio le vérifie tout de suite auprès d'iCloud (CalDAV, `caldav.icloud.com`).
+
+1. Le compte Apple doit avoir la **double authentification** (c'est le cas de presque tous).
+2. account.apple.com > **Connexion et sécurité** (Sign-In and Security) > **Mots de passe pour app** (App-Specific Passwords) >
+   **Générer** > nom `Elio`. Apple montre un code `xxxx-xxxx-xxxx-xxxx` une seule fois : c'est lui qu'on colle dans Elio.
+3. Pour couper l'accès : délier iCloud dans Elio **et** révoquer le mot de passe sur account.apple.com (jusqu'à 25 actifs).
+   Changer le mot de passe principal Apple révoque aussi tous les mots de passe pour app : il faut alors relier iCloud à nouveau.
+
+Elio écrit dans le premier agenda iCloud modifiable (souvent « Domicile » / « Home ») et lit tous les agendas d'événements du compte.
+
+### 11.3 Outlook / Microsoft 365 : enregistrer l'app chez Microsoft
+
+Il faut un compte Microsoft avec un annuaire Entra ID (un compte Azure gratuit en crée un).
+
+1. entra.microsoft.com (ou portal.azure.com) > **Entra ID** > **App registrations** > **New registration** :
+   - Name : `Elio` ;
+   - Supported account types : **Any Entra ID Tenant + Personal Microsoft accounts** (comptes d'école ou d'entreprise **et**
+     comptes personnels outlook.com / hotmail) ;
+   - Redirect URI : plateforme **Web**, `https://<ton-adresse-vercel>/api/microsoft/callback` > **Register**.
+2. Page **Overview** : copie **Application (client) ID** dans Vercel : `MICROSOFT_CLIENT_ID`.
+3. **Certificates & secrets** > **Client secrets** > **New client secret** (durée : 24 mois au plus) > copie la colonne **Value**
+   (pas le Secret ID, et elle n'est montrée qu'une fois) : `MICROSOFT_CLIENT_SECRET`. Note la date d'expiration : il faudra
+   en créer un nouveau avant, sinon Outlook s'arrête pour tout le monde.
+4. **API permissions** > **Add a permission** > **Microsoft Graph** > **Delegated permissions** : `Calendars.ReadWrite`,
+   `offline_access`, `openid`, `email` > **Add permissions**. Pas besoin de consentement administrateur pour les comptes personnels.
+5. **Redeploy**. La ligne Outlook apparaît dans les réglages de l'app.
+
+Bon à savoir : certaines écoles ou entreprises interdisent aux élèves d'autoriser une app externe ; Microsoft affiche alors
+« Approbation de l'administrateur requise ». Seul le service informatique peut l'accorder (ou il faut vérifier l'éditeur,
+« Publisher verification », dans **Branding & properties**). Les comptes personnels ne sont pas concernés.
+Pour retirer l'accès : délier Outlook dans Elio, puis account.microsoft.com > **Confidentialité** > **Applications et services**.
+
 ## Checklist
 
 - [ ] Node.js LTS installé, repo cloné
@@ -357,6 +427,8 @@ Commence en **mode test** (interrupteur en haut du Dashboard), refais les mêmes
 - [ ] Voie B : Apple Developer Program validé
 - [ ] Voie B : `eas init` fait et `app.json` commité, variables poussées sur EAS
 - [ ] Voie B : `npx testflight` terminé, Elio installé depuis TestFlight, notifications acceptées
+- [ ] Voie B : widget « To-do du jour » ajouté sur l'écran d'accueil, une case cochée depuis le widget visible dans l'app
 - [ ] Stripe (mode test) : produit 8 CHF/mois et 80 CHF/an, clé, webhook (5 événements), portail client, variables sur Vercel
 - [ ] Stripe : demande TWINT envoyée
+- [ ] Autres agendas (facultatif) : `CALENDAR_SECRET_KEY`, migration 013, app Microsoft (client ID, Value du secret, URI `/api/microsoft/callback`)
 - [ ] Avant de vendre : Vercel Pro, Stripe en mode réel, domaine vérifié dans Resend, app Google publiée

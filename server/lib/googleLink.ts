@@ -1,6 +1,7 @@
 // Jetons à usage unique et courte durée pour connecter Google sans cookie de session (app mobile) :
 //  - « link » : l'app demande un lien, l'ouvre dans le navigateur système ;
-//  - « web » / « app » : le state OAuth, qui permet au retour de Google de retrouver l'utilisateur.
+//  - « web » / « app » : le state OAuth, qui permet au retour de Google de retrouver l'utilisateur ;
+//  - « ms_link » / « ms_app » : lien et state de la connexion Microsoft (Outlook, ELIO-26).
 // Seul le hachage SHA-256 est stocké : une fuite de la table ne permet pas de rejouer un jeton.
 
 import { createHash, randomBytes } from "node:crypto";
@@ -8,7 +9,8 @@ import { db, unwrap } from "./db";
 
 export const TOKEN_TTL_MS = 10 * 60_000;
 
-export type TokenPurpose = "link" | "web" | "app";
+/** Google : link / web / app ; Microsoft (ELIO-26) : ms_link / ms_app (jamais interchangeables avec ceux de Google). */
+export type TokenPurpose = "link" | "web" | "app" | "ms_link" | "ms_app";
 
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");

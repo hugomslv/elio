@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { buildTodo, parcelInTodo, parcelTitle, todoCount } from "../lib/todo";
+import type { MailDraft, Parcel, PlanTask } from "../lib/types";
+
+const today = "2027-01-12";
+const task = (id: string, time: string, done = false): PlanTask => ({ id, title: id, time, durationMin: 30, done });
+const parcel = (id: string, expectedDate: string | null, status: Parcel["status"] = "shipped", merchant: string | null = "Zalando"): Parcel => ({
+  id,
+  label: `Colis ${id}`,
+  merchant,
+  carrier: null,
+  trackingNumber: null,
+  trackingUrl: null,
+  description: null,
+  expectedDate,
+  status,
+});
+const draft = (id: string, toName: string): MailDraft => ({
+  id,
+  to: "a@b.ch",
+  toName,
+  subject: "Re",
+  body: "Oui",
+  status: "pending",
+  createdAt: "2027-01-12T08:00:00Z",
+  original: null,
+});
+
+describe("parcelInTodo", () => {
+  it("garde ce qui arrive aujourd'hui, demain, en retard, en livraison ou livré", () => {
+    expect(parcelInTodo(parcel("a", today), today)).toBe(true);
+    expect(parcelInTodo(parcel("b", "2027-01-13"), today)).toBe(true);
+    expect(parcelInTodo(parcel("c", "2027-01-10"), today)).toBe(true);
+    expect(parcelInTodo(parcel("d", null, "out_for_delivery"), today)).toBe(true);
+    expect(parcelInTodo(parcel("e", null, "delivered"), today)).toBe(true);
+  });
+  it("laisse au Courrier ce qui arrive plus tard ou sans date", () => {
+    expect(parcelInTodo(parcel("f", "2027-01-15"), today)).toBe(false);
+    expect(parcelInTodo(parcel("g", null, "ordered"), today)).toBe(false);
+  });
+});
+
+describe("buildTodo", () => {
+  it("met les tâches à faire d'abord, puis colis, réponses, et ce qui est coché à la fin", () => {
+    const items = buildTodo(
+      [task("réviser", "20:30"), task("rapport", "08:00", true), task("mamie", "10:00")],
+      [parcel("z", today), parcel("loin", "2027-02-01")],
+      [draft("d1", "Prof. Keller")],
+      today,
+    );
+    expect(items.map((i) => i.key)).toEqual(["t:mamie", "t:réviser", "p:z", "d:d1", "t:rapport"]);
+    expect(items[2]).toMatchObject({ kind: "parcel", title: "Colis Zalando", right: "Aujourd'hui" });
+    expect(items[3]).toMatchObject({ kind: "draft", title: "Répondre à Prof. Keller" });
+  });
+
+  it("compte ce qui est coché sur le total", () => {
+    const items = buildTodo([task("a", "08:00", true), task("b", "09:00")], [parcel("z", today)], [], today);
+    expect(todoCount(items)).toEqual({ done: 1, total: 3, ratio: 1 / 3 });
+    expect(todoCount([])).toEqual({ done: 0, total: 0, ratio: 0 });
+  });
+
+  it("nomme un colis par sa boutique, sinon par son libellé", () => {
+    expect(parcelTitle({ merchant: "Galaxus", label: "x" })).toBe("Colis Galaxus");
+    expect(parcelTitle({ merchant: null, label: "Baskets" })).toBe("Baskets");
+  });
+});

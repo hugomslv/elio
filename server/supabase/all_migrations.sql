@@ -1,7 +1,7 @@
 -- Fichier généré par `npm run migrations:bundle` (server/scripts/bundle-migrations.ts) : ne pas modifier à la main.
 -- Toutes les migrations d'Elio dans l'ordre, pour un projet Supabase neuf :
 -- colle tout ce fichier dans Supabase > SQL Editor > New query, puis Run.
--- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 015_waitlist.sql
+-- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql
 
 -- ===== 001_init.sql =====
 
@@ -543,6 +543,162 @@ $$;
 
 revoke all on function public.merge_profile_settings(uuid, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.merge_profile_settings(uuid, jsonb, jsonb) to service_role;
+
+-- ===== 012_memory.sql =====
+
+-- ELIO-29 : mémoire lisible par une IA (fichiers markdown, serveur MCP en lecture seule) et notes dictées (ELIO-28).
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes. Sans effet si on le relance.
+
+-- Rappel à heure fixe sur une tâche (« rappelle-moi jeudi à 18 h ») : null = pas de rappel.
+-- Lu par la mémoire (Rappels.md, Aujourd'hui.md, agenda) ; l'envoi de la notification viendra avec le tick.
+alter table tasks add column if not exists remind_at timestamptz;
+create index if not exists tasks_owner_remind on tasks (owner, remind_at) where remind_at is not null and status = 'todo';
+
+-- Échéances des tâches ouvertes (Rappels.md, agenda) sans parcourir toutes les tâches terminées.
+create index if not exists tasks_owner_deadline on tasks (owner, deadline) where deadline is not null and status = 'todo';
+-- Tâches terminées récemment (to-do du jour, mémoire des 7 derniers jours).
+create index if not exists tasks_owner_done on tasks (owner, done_at desc) where status = 'done';
+
+-- Courrier.md : les résumés les plus récents d'un compte.
+create index if not exists mail_messages_owner_received on mail_messages (owner, received_at desc) where summary is not null;
+
+-- Liens sortants d'un élément (recalcul des liens, mémoire) : l'index de la contrainte unique commence par
+-- (owner, from_type, from_id) et le couvre déjà. Les fiches : (owner, name) est couvert par unique (owner, name).
+
+-- Recherche plein texte (outil « chercher » du serveur MCP) : titres de notes et de tâches, insensible à la casse.
+create index if not exists notes_title_trgm on notes using gin (title gin_trgm_ops);
+create index if not exists tasks_title_trgm on tasks using gin (title gin_trgm_ops);
+
+-- Jetons personnels pour brancher une IA (Claude, ChatGPT…) sur le serveur MCP en lecture seule.
+-- Seul le hachage SHA-256 est stocké, comme google_link_tokens : la valeur n'est montrée qu'une fois.
+create table if not exists mcp_tokens (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  token_hash text not null unique,
+  name text not null,                 -- « Claude », « ChatGPT »… choisi par l'utilisateur
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz,
+  -- Durée de vie limitée : un jeton copié dans une URL (?token=) peut finir dans des journaux ; il expire de lui-même.
+  expires_at timestamptz not null default now() + interval '90 days'
+);
+-- Pour une base où une première version de cette migration (sans expiration) aurait déjà été passée.
+alter table mcp_tokens add column if not exists expires_at timestamptz not null default now() + interval '90 days';
+create index if not exists mcp_tokens_owner on mcp_tokens (owner, created_at);
+
+alter table mcp_tokens enable row level security;
+-- Aucune policy : seul le serveur (service role) lit et écrit.
+revoke all on table mcp_tokens from anon, authenticated;
+
+-- Les notes dictées (titre, liens et tags trouvés par Claude) comptent dans le coût de l'utilisateur.
+alter table usage drop constraint if exists usage_kind_check;
+alter table usage add constraint usage_kind_check check (kind in ('interpret', 'answer', 'mail', 'note'));
+
+-- ===== 013_calendars.sql =====
+
+-- ELIO-26 : d'autres agendas en plus de Google (iCloud par CalDAV, Outlook par Microsoft Graph).
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+-- Un compte d'agenda relié par fournisseur et par utilisateur. Google reste dans profiles (google_refresh_token).
+create table if not exists calendar_accounts (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  provider text not null check (provider in ('icloud', 'outlook')),
+  -- Identifiant montré dans l'app : identifiant Apple (iCloud) ou compte Microsoft. Jamais un secret.
+  account_label text,
+  -- Secret chiffré par le serveur (AES-256-GCM, clé CALENDAR_SECRET_KEY) : mot de passe pour app iCloud
+  -- ou refresh token Microsoft. Jamais renvoyé aux apps ni écrit dans les logs.
+  secret_enc text not null,
+  -- Agenda où Elio écrit : URL de la collection CalDAV (iCloud) ; null = agenda par défaut (Outlook).
+  calendar_id text,
+  -- Agendas lus pour détecter les conflits (iCloud) ; Outlook lit tous les agendas du compte.
+  read_calendars text[] not null default '{}',
+  -- Agenda principal : reçoit les rendez-vous et les tâches créés par Elio. Aucun marqué = Google s'il est relié.
+  is_primary boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner, provider)
+);
+-- Au plus un agenda principal par utilisateur.
+create unique index if not exists calendar_accounts_one_primary on calendar_accounts (owner) where is_primary;
+
+-- Agenda qui porte l'événement d'une tâche (null = Google, comme avant) : sert à la déplacer au bon endroit.
+alter table tasks add column if not exists calendar_provider text check (calendar_provider in ('google', 'icloud', 'outlook'));
+
+-- Jetons à usage unique de la connexion Microsoft, dans la même table que ceux de Google, avec leurs propres usages.
+alter table google_link_tokens drop constraint if exists google_link_tokens_purpose_check;
+alter table google_link_tokens add constraint google_link_tokens_purpose_check
+  check (purpose in ('link', 'web', 'app', 'ms_link', 'ms_app'));
+
+-- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
+alter table calendar_accounts enable row level security;
+revoke all on table calendar_accounts from anon, authenticated;
+
+-- ===== 014_people_media.sql =====
+
+-- ELIO-27 : fiches personnes plus vivantes (photos, souvenirs, liens / inspi).
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+-- Les idées cadeaux restent dans people.gift_ideas : l'app les montre simplement comme « Idées ».
+
+-- Souvenirs : un moment avec la personne, daté si on connaît la date.
+create table if not exists person_memories (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  person_id uuid not null references people(id) on delete cascade,
+  happened_on date,
+  text text not null check (char_length(text) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+create index if not exists person_memories_person on person_memories (owner, person_id, happened_on desc);
+
+-- Photos rangées dans le bucket privé « people », chemin <owner>/<person>/<uuid>.jpg.
+-- « avatar » = photo de profil (une seule prête à la fois), « gallery » = souvenir, rattaché ou non à une entrée.
+-- Une photo naît « pending » (URL d'envoi signée donnée à l'app) et passe « ready » quand l'app confirme l'envoi.
+create table if not exists person_photos (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  person_id uuid not null references people(id) on delete cascade,
+  memory_id uuid references person_memories(id) on delete set null,
+  kind text not null check (kind in ('avatar', 'gallery')),
+  path text not null unique,
+  status text not null default 'pending' check (status in ('pending', 'ready')),
+  created_at timestamptz not null default now()
+);
+create index if not exists person_photos_person on person_photos (owner, person_id, created_at desc);
+
+-- Liens / inspi : seul l'aperçu léger est gardé (titre, adresse de l'image OG), jamais le contenu.
+create table if not exists person_links (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  person_id uuid not null references people(id) on delete cascade,
+  url text not null check (char_length(url) <= 2048),
+  kind text not null default 'other' check (kind in ('tiktok', 'instagram', 'youtube', 'other')),
+  title text,
+  image_url text,
+  site_name text,
+  note text,
+  created_at timestamptz not null default now(),
+  unique (owner, person_id, url)
+);
+create index if not exists person_links_person on person_links (owner, person_id, created_at desc);
+
+-- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
+alter table person_memories enable row level security;
+alter table person_photos enable row level security;
+alter table person_links enable row level security;
+revoke all on table person_memories, person_photos, person_links from anon, authenticated;
+
+-- Bucket privé des photos : JPEG de 5 Mo au plus (l'app réduit les images avant l'envoi, ~300 Ko).
+-- Aucune policy sur storage.objects : seuls le serveur (service role) et les URL signées qu'il crée y accèdent.
+-- Ignoré hors Supabase (pas de schéma storage) : créer alors le bucket « people » à la main, privé.
+do $$
+begin
+  if exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'buckets') then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('people', 'people', false, 5242880, array['image/jpeg'])
+    on conflict (id) do update
+      set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+  end if;
+end $$;
 
 -- ===== 015_waitlist.sql =====
 

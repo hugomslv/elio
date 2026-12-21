@@ -7,7 +7,7 @@ export type EnvSource = Record<string, string | undefined>;
 export type Level = "requis" | "fonction" | "facultatif";
 
 export type EnvGroup = {
-  id: "supabase" | "claude" | "site" | "cron" | "google" | "stripe" | "webPush" | "telegram" | "landing" | "options";
+  id: "supabase" | "claude" | "site" | "cron" | "google" | "stripe" | "webPush" | "telegram" | "calendars" | "landing" | "options";
   label: string;
   level: Level;
   /** Ce qui ne marche pas si le groupe manque (affiché pour « fonction »). */
@@ -39,6 +39,9 @@ const httpsUrl = (value: string) => {
 
 const prefix = (...prefixes: string[]) => (value: string) =>
   prefixes.some((p) => value.startsWith(p)) ? null : `doit commencer par ${prefixes.join(" ou ")}`;
+
+const guid = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? null : "doit être un identifiant de la forme 1234abcd-...";
 
 const positiveNumber = (value: string) => (Number(value) > 0 ? null : "doit être un nombre positif");
 
@@ -159,6 +162,30 @@ export const ENV_GROUPS: EnvGroup[] = [
         where: "à générer : openssl rand -hex 32 (sans elle, le test A/B reste éteint)",
         optional: true,
         check: (v) => (v.length >= 32 ? null : "trop court : au moins 32 caractères"),
+      },
+    ],
+  },
+  {
+    id: "calendars",
+    label: "Autres agendas (iCloud, Outlook)",
+    level: "facultatif",
+    impact: "seul Google Agenda peut être relié",
+    vars: [
+      {
+        name: "CALENDAR_SECRET_KEY",
+        where: "à générer : openssl rand -hex 32 (chiffre les mots de passe iCloud et les jetons Outlook ; ne plus la changer ensuite)",
+        // Même règle que parseKey (calendars/secret.ts), recopiée : ce fichier se lance seul avec node (npm run check-env).
+        check: (v) =>
+          /^[0-9a-f]{64}$/i.test(v) || Buffer.from(v, "base64").length === 32
+            ? null
+            : "doit faire 32 octets : 64 caractères hexadécimaux (openssl rand -hex 32)",
+      },
+      { name: "MICROSOFT_CLIENT_ID", where: "portal.azure.com > App registrations > Elio > Application (client) ID", optional: true, check: guid },
+      {
+        name: "MICROSOFT_CLIENT_SECRET",
+        where: "portal.azure.com > App registrations > Elio > Certificates & secrets > Value (pas le Secret ID)",
+        optional: true,
+        check: (v) => (guid(v) === null ? "c'est le Secret ID : copie plutôt la colonne Value" : null),
       },
     ],
   },

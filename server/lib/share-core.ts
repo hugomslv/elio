@@ -235,6 +235,8 @@ export function summarizeSaved(actions: Action[], max = 6): SavedItem[] {
         add({ kind: "task", label: a.deadline ? `${a.title} (avant le ${shortDate(a.deadline)})` : a.title });
         break;
       case "person_info":
+      case "person_memory":
+      case "person_link":
         add({ kind: "person", label: a.name });
         break;
       case "note": {

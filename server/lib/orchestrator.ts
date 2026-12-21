@@ -6,6 +6,8 @@ import { createEvent as gCreate, listBusy, moveEvent as gMove, type GoogleAccoun
 import { listSchool } from "./hyperplanning";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
 import { createNote, escapeLike, notesLinkedTo, relinkPerson } from "./notes";
+import { addLink, addMemory } from "./peopleMedia";
+import { urlMentioned } from "./peopleMedia-core";
 import { DEFAULT_SETTINGS, findSlot, overlaps, resolveConflicts, type Busy, type FlexTask, type Move, type Settings } from "./planner";
 import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
 
@@ -85,14 +87,19 @@ export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.n
 
   const result = await interpret(ctx.userId, text, buildContext(ctx, now, tasks, people, busy));
   const done: Action[] = [];
-  const lines: string[] = [result.reply, ...(await runActions(ctx, result.actions, { busy, tasks }, now, done))];
+  const lines: string[] = [result.reply, ...(await runActions(ctx, result.actions, { busy, tasks, source: text }, now, done))];
 
   const reply = [...new Set(lines.filter(Boolean))].join("\n");
   await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: reply });
   return { reply, done };
 }
 
-export type State = { busy: Busy[]; tasks: TaskRow[] };
+export type State = {
+  busy: Busy[];
+  tasks: TaskRow[];
+  /** Le message d'origine : un lien n'est rangé que s'il y figure vraiment (ELIO-27). */
+  source?: string;
+};
 
 /**
  * Exécute des actions (rendez-vous, tâches placées par le planificateur, fiches, notes) et renvoie les phrases à montrer.
@@ -183,6 +190,19 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       });
       return null;
     }
+    case "person_memory": {
+      const person = await upsertPerson(ctx, { name: a.name });
+      if (!person) throw new Error("fiche introuvable");
+      await addMemory(ctx, person.id, { text: a.text.trim(), date: validDate(a.date) });
+      return null;
+    }
+    case "person_link": {
+      if (!state.source || !urlMentioned(a.url, state.source)) throw new Error("ce lien n'est pas dans ton message");
+      const person = await upsertPerson(ctx, { name: a.name });
+      if (!person) throw new Error("fiche introuvable");
+      await addLink(ctx, person.id, { url: a.url, note: a.note });
+      return null;
+    }
     case "note": {
       await createNote(ctx, a.text, a.tags);
       return null;
@@ -242,8 +262,8 @@ export async function applyMoves(ctx: Ctx, moves: Move[], state: State, bumpPost
 
 type PersonPatch = Partial<Omit<Person, "id" | "name">> & { name: string };
 
-/** Crée ou enrichit une fiche, et écrit chaque lien des deux côtés. */
-export async function upsertPerson(ctx: Ctx, p: PersonPatch, mirror = true): Promise<void> {
+/** Crée ou enrichit une fiche, et écrit chaque lien des deux côtés ; renvoie la fiche enregistrée. */
+export async function upsertPerson(ctx: Ctx, p: PersonPatch, mirror = true): Promise<Person | undefined> {
   const existing = unwrap<Person[]>(await db().from("people").select("*").eq("owner", ctx.userId).ilike("name", escapeLike(p.name))).at(0);
   const merge = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
   const relations = [...(existing?.relations ?? [])];
@@ -269,6 +289,7 @@ export async function upsertPerson(ctx: Ctx, p: PersonPatch, mirror = true): Pro
       await upsertPerson(ctx, { name: r.name, relations: [{ name: row.name, type: inverse(r.type) }] }, false);
     }
   }
+  return saved;
 }
 
 function inverse(type: string): string {
@@ -328,6 +349,13 @@ function buildContext(ctx: Ctx, now: number, tasks: TaskRow[], people: { name: s
 
 function describe(a: Action): string {
   return "title" in a ? a.title : "name" in a ? a.name : a.type;
+}
+
+/** Une date AAAA-MM-JJ qui existe vraiment, sinon null (Claude peut se tromper de format). */
+export function validDate(date: string | null): string | null {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const d = new Date(`${date}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date ? date : null;
 }
 
 function frDate(date: string): string {

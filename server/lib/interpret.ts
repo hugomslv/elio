@@ -48,8 +48,20 @@ export const Action = z.discriminatedUnion("type", [
     group: z.string().nullable().describe("Ami, Famille, Couple, Collègue, Connaissance"),
     facts: z.array(z.string()).describe("Faits datés, ex. « Commence un job à la Migros (déc. 2026) »"),
     interests: z.array(z.string()),
-    giftIdeas: z.array(z.string()),
+    giftIdeas: z.array(z.string()).describe("Idées libres et courtes pour cette personne (cadeau, sortie, truc à faire ensemble)"),
     relations: z.array(z.object({ name: z.string(), type: z.string().describe("« en couple avec », « frère de »…") })),
+  }),
+  z.object({
+    type: z.literal("person_memory"),
+    name: z.string().describe("Prénom (et nom si connu) de la personne avec qui le souvenir a été vécu"),
+    date: date.nullable().describe("Date du moment si on la connaît, sinon null"),
+    text: z.string().describe("Le souvenir en une phrase, ex. « Concert de Stromae ensemble à Genève »"),
+  }),
+  z.object({
+    type: z.literal("person_link"),
+    name: z.string().describe("Prénom (et nom si connu) de la personne à qui le lien fait penser"),
+    url: z.string().describe("Le lien copié exactement depuis le message, jamais inventé ni modifié"),
+    note: z.string().nullable().describe("Pourquoi ce lien, très court (« idée de resto », « elle adore ») ; null sinon"),
   }),
   z.object({
     type: z.literal("note"),
@@ -78,6 +90,8 @@ Règles :
 - Un rendez-vous avec une heure ou avec quelqu'un = add_event (fixe). Une chose à faire sans heure imposée = add_task (flexible, le planificateur choisit le créneau).
 - « Ce jour-là j'avais prévu X » : X est une tâche flexible déjà dans la liste ; ne la recrée pas, le planificateur la déplacera.
 - Toute info sur une personne (goûts, job, anniversaire, couple, famille) = person_info. Quand une personne est citée dans un add_event, ajoute aussi un fait daté dans sa fiche.
+- Un moment vécu avec quelqu'un (« on a fait X avec Léa », « super soirée chez Tom ») = person_memory (inutile d'en faire aussi un fait).
+- Un lien (TikTok, Instagram, YouTube, site) à garder pour quelqu'un = person_link ; recopie l'adresse exacte du message, n'en invente jamais.
 - Une question sur ses proches ou ses notes = search.
 - Une info qui ne rentre nulle part = note.
 - « J'ai fini / j'ai fait X » = complete_task.

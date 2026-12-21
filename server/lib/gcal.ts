@@ -131,6 +131,27 @@ export async function exchangeCode(code: string, redirectUri: string): Promise<s
   return ((await res.json()) as { refresh_token?: string }).refresh_token;
 }
 
+/**
+ * Révoque l'accès chez Google. Un jeton déjà invalide (révoqué depuis le compte Google) n'est pas une erreur.
+ * Renvoie false si Google n'a pas pu être joint : on déconnecte quand même côté Elio.
+ */
+export async function revokeToken(refreshToken: string): Promise<boolean> {
+  cache.delete(refreshToken);
+  try {
+    const res = await fetch("https://oauth2.googleapis.com/revoke", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token: refreshToken }),
+    });
+    if (res.ok || res.status === 400) return true;
+    console.error("Google revoke", res.status, await res.text());
+    return false;
+  } catch (err) {
+    console.error("Google revoke", err);
+    return false;
+  }
+}
+
 function env(name: string): string {
   const v = process.env[name];
   if (!v) throw new Error(`${name} manquant`);

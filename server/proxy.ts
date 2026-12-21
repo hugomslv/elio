@@ -1,10 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+/** Connexion Google depuis l'app : le navigateur système n'a pas la session, ces routes vérifient leur propre jeton. */
+const PUBLIC_API = new Set(["/api/google/start", "/api/google/callback"]);
+
 /** Rafraîchit la session Supabase et renvoie vers /login si personne n'est connecté. */
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (pathname.startsWith("/api/cron/")) return NextResponse.next(); // vérifié dans la route (CRON_SECRET)
+  if (PUBLIC_API.has(pathname)) return NextResponse.next();
   // L'app mobile envoie son jeton : la route le vérifie elle-même (lib/session.ts).
   if (pathname.startsWith("/api/") && req.headers.get("authorization")?.startsWith("Bearer ")) return NextResponse.next();
 

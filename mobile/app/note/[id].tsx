@@ -1,14 +1,15 @@
 // Éditeur de note : titre et texte enregistrés tout seuls, liens [[...]] avec suggestions,
 // liens sortants et rétroliens en dessous.
 
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinkedList, openLinked } from "../../components/LinkedList";
 import { Avatar } from "../../components/Avatar";
-import { EmptyState, ErrorBanner, SectionLabel } from "../../components/ui";
+import { Icon } from "../../components/Icon";
+import { EmptyState, ErrorBanner, IconButton, SectionLabel } from "../../components/ui";
 import { ApiError, api } from "../../lib/api";
 import { activeLinkQuery, completeLink, editorTitle, isEmptyNote, resolveLink, splitSegments, suggestLinks } from "../../lib/noteText";
 import { useNotes } from "../../lib/notes";
@@ -16,7 +17,7 @@ import { usePeople } from "../../lib/people";
 import { serialize } from "../../lib/serial";
 import type { LinkedItem, NoteDetail } from "../../lib/types";
 import { useKeyboardHeight } from "../../lib/useKeyboardHeight";
-import { type, useTheme } from "../../theme";
+import { font, glass, type, useTheme } from "../../theme";
 
 const SAVE_DELAY = 700;
 /** Nouvel essai après un échec réseau ou serveur, tant que l'écran est ouvert. */
@@ -29,7 +30,11 @@ function SaveStatus({ state }: { state: SaveState }) {
   const p = useTheme();
   if (state === "idle") return null;
   const label = { saving: "Enregistrement…", saved: "Enregistré", error: "Non enregistré" }[state];
-  return <Text style={[type.footnote, { color: state === "error" ? p.accent : p.ink3 }]}>{label}</Text>;
+  return (
+    <Text style={[type.mono, { fontSize: 11.5, color: state === "error" ? p.danger : p.ink3 }]} accessibilityLiveRegion="polite">
+      {label}
+    </Text>
+  );
 }
 
 /** Bandeau de suggestions posé au-dessus du clavier pendant la saisie d'un [[lien]]. */
@@ -49,22 +54,22 @@ function Suggestions({
   const create = query.trim() && !exact ? query.trim() : null;
   if (!items.length && !create) return null;
   return (
-    <View style={[styles.suggest, { bottom, backgroundColor: p.surface, borderTopColor: p.line }]}>
+    <View style={[styles.suggest, { bottom, backgroundColor: "#0E1014", borderTopColor: p.edge }]}>
       <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestRow}>
         {items.map((item) => (
           <Pressable
             key={`${item.type}:${item.id}`}
             onPress={() => onPick(item.label)}
-            style={({ pressed }) => [styles.suggestChip, { backgroundColor: p.surface2 }, pressed && { opacity: 0.6 }]}
+            style={({ pressed }) => [styles.suggestChip, glass(p), pressed && { opacity: 0.6 }]}
             accessibilityRole="button"
             accessibilityLabel={`Lier ${item.label}`}
           >
             {item.type === "person" ? (
               <Avatar name={item.label} size={20} />
             ) : (
-              <Ionicons name="document-text-outline" size={15} color={p.school} />
+              <Icon name="note" size={15} color={p.school} />
             )}
-            <Text style={[type.footnote, { color: p.ink, fontWeight: "600" }]} numberOfLines={1}>
+            <Text style={[type.footnote, { color: p.ink, fontFamily: font.semibold }]} numberOfLines={1}>
               {item.label}
             </Text>
           </Pressable>
@@ -72,12 +77,12 @@ function Suggestions({
         {create ? (
           <Pressable
             onPress={() => onPick(create)}
-            style={({ pressed }) => [styles.suggestChip, { backgroundColor: p.accentSoft }, pressed && { opacity: 0.6 }]}
+            style={({ pressed }) => [styles.suggestChip, { backgroundColor: p.accentSoft, borderColor: p.accentEdge, borderWidth: 1 }, pressed && { opacity: 0.6 }]}
             accessibilityRole="button"
             accessibilityLabel={`Créer la note ${create}`}
           >
-            <Ionicons name="add" size={15} color={p.accent} />
-            <Text style={[type.footnote, { color: p.accent, fontWeight: "600" }]} numberOfLines={1}>
+            <Icon name="plus" size={15} color={p.accent} />
+            <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold }]} numberOfLines={1}>
               {`Nouvelle note « ${create} »`}
             </Text>
           </Pressable>
@@ -89,7 +94,8 @@ function Suggestions({
 
 export default function NoteScreen() {
   const p = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const { id, dictate } = useLocalSearchParams<{ id: string; dictate?: string }>();
   const { notes, refresh: refreshNotes, upsert, remove } = useNotes();
   const { people, refresh: refreshPeople } = usePeople();
   const keyboard = useKeyboardHeight();
@@ -263,22 +269,31 @@ export default function NoteScreen() {
     requestAnimationFrame(() => bodyRef.current?.focus());
   };
 
-  const headerRight = () => (
-    <View style={styles.headerRight}>
-      <SaveStatus state={saveState} />
-      {loaded ? (
-        <Pressable onPress={confirmDelete} hitSlop={10} accessibilityRole="button" accessibilityLabel="Supprimer la note">
-          <Ionicons name="trash-outline" size={21} color={p.accent} />
-        </Pressable>
-      ) : null}
+  // Ouverte depuis « Dicte une note » : le clavier (et son micro) s'ouvre tout de suite.
+  useEffect(() => {
+    if (loaded && dictate) requestAnimationFrame(() => bodyRef.current?.focus());
+  }, [loaded, dictate]);
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/notes"));
+  const top = (
+    <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
+      <IconButton icon="back" label="Retour" onPress={back} />
+      <View style={styles.status}>
+        <SaveStatus state={saveState} />
+      </View>
+      <IconButton icon="graph" label="Voir dans le graphe" onPress={() => router.push("/graph")} />
+      {loaded ? <IconButton icon="trash" label="Supprimer la note" color={p.danger} onPress={confirmDelete} /> : null}
     </View>
   );
 
   if (loadError) {
     return (
-      <View style={[styles.content, { flex: 1, backgroundColor: p.bg }]}>
-        <ErrorBanner message={loadError} onRetry={load} />
-        <EmptyState icon="document-text-outline" title="Note introuvable" body="Elle a peut-être été supprimée." />
+      <View style={{ flex: 1, backgroundColor: p.bg }}>
+        {top}
+        <View style={styles.content}>
+          <ErrorBanner message={loadError} onRetry={load} />
+          <EmptyState icon="note" title="Note introuvable" body="Elle a peut-être été supprimée." />
+        </View>
       </View>
     );
   }
@@ -287,7 +302,7 @@ export default function NoteScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
-      <Stack.Screen options={{ headerRight }} />
+      {top}
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -300,6 +315,7 @@ export default function NoteScreen() {
           placeholder="Titre"
           placeholderTextColor={p.ink3}
           style={[styles.title, { color: p.ink }]}
+          keyboardAppearance="dark"
           selectionColor={p.accent}
           multiline
           submitBehavior="blurAndSubmit"
@@ -311,9 +327,9 @@ export default function NoteScreen() {
         {tags.length ? (
           <View style={styles.tags}>
             {tags.map((t) => (
-              <View key={t} style={[styles.tag, { backgroundColor: p.schoolSoft }]}>
-                <Text style={[type.caption, { color: p.school }]}>#{t}</Text>
-              </View>
+              <Text key={t} style={[type.mono, { color: p.accent, fontSize: 12.5 }]}>
+                #{t}
+              </Text>
             ))}
           </View>
         ) : null}
@@ -330,7 +346,10 @@ export default function NoteScreen() {
             selection={forcedSelection}
             onFocus={() => setEditing(true)}
             onBlur={() => setEditing(false)}
-            placeholder="Écris ici. Tape [[ pour relier une personne ou une note."
+            placeholder={
+              dictate ? "Touche le micro du clavier et parle. La première phrase servira de titre." : "Écris ici. Tape [[ pour relier une personne ou une note."
+            }
+            keyboardAppearance="dark"
             placeholderTextColor={p.ink3}
             style={[styles.body, { color: p.ink }]}
             selectionColor={p.accent}
@@ -350,7 +369,7 @@ export default function NoteScreen() {
                   <Text
                     key={i}
                     onPress={() => openTarget(s.target)}
-                    style={[styles.link, { color: p.accent, backgroundColor: p.accentSoft }]}
+                    style={[styles.link, { color: p.accent }]}
                     accessibilityRole="link"
                   >
                     {s.label}
@@ -381,12 +400,12 @@ export default function NoteScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 120 },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 14 },
-  title: { fontSize: 28, fontWeight: "700", letterSpacing: -0.4, paddingVertical: 4 },
-  tags: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
-  tag: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 99 },
-  body: { fontSize: 17, lineHeight: 26, minHeight: 160, marginTop: 12, paddingTop: 0 },
-  link: { fontWeight: "600", borderRadius: 4 },
+  top: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20 },
+  status: { flex: 1, alignItems: "center" },
+  title: { fontFamily: font.display, fontSize: 26, lineHeight: 32, letterSpacing: -0.5, paddingVertical: 4 },
+  tags: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 8 },
+  body: { fontFamily: font.regular, fontSize: 17, lineHeight: 26, minHeight: 160, marginTop: 14, paddingTop: 0 },
+  link: { fontFamily: font.semibold },
   links: { marginTop: 28, paddingTop: 24, borderTopWidth: StyleSheet.hairlineWidth },
   section: { marginBottom: 24 },
   suggest: { position: "absolute", left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth },

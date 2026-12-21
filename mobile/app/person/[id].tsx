@@ -1,14 +1,17 @@
-// Fiche d'une personne : anniversaire, goûts, idées cadeaux, faits, relations et notes qui en parlent.
+// Fiche d'une personne (maquette v2) : anniversaire, ce qu'il faut retenir, goûts, idées cadeaux,
+// liens vers les autres proches (cliquables quand Elio les connaît) et notes qui en parlent.
 
-import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "../../components/Avatar";
+import { Icon } from "../../components/Icon";
 import { NoteCard } from "../../components/NoteCard";
-import { Badge, Card, Chip, EmptyState, SectionLabel } from "../../components/ui";
-import { birthdayBadge, frenchDayMonth, localIsoDate } from "../../lib/format";
+import { Card, Chip, EmptyState, IconButton, SectionLabel, Title } from "../../components/ui";
 import { api } from "../../lib/api";
+import { birthdayBadge, frenchDayMonth, localIsoDate } from "../../lib/format";
+import { findByName } from "../../lib/peopleView";
 import { usePeople } from "../../lib/people";
 import type { PersonDetail } from "../../lib/types";
 import { type, useTheme } from "../../theme";
@@ -22,25 +25,11 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Rows({ rows, icon }: { rows: { key: string; title: string; detail?: string }[]; icon: ComponentProps<typeof Ionicons>["name"] }) {
-  const p = useTheme();
-  return (
-    <Card style={styles.rows}>
-      {rows.map((r, i) => (
-        <View key={r.key} style={[styles.row, i > 0 && { borderTopColor: p.line, borderTopWidth: StyleSheet.hairlineWidth }]}>
-          <Ionicons name={icon} size={16} color={p.ink3} style={{ marginTop: 2 }} />
-          <Text style={[type.callout, { color: p.ink, flex: 1 }]}>
-            {r.title}
-            {r.detail ? <Text style={{ color: p.ink2 }}>{`  ${r.detail}`}</Text> : null}
-          </Text>
-        </View>
-      ))}
-    </Card>
-  );
-}
+const back = () => (router.canGoBack() ? router.back() : router.replace("/people"));
 
 export default function PersonScreen() {
   const p = useTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { people, refresh } = usePeople();
   const person = people?.find((x) => x.id === id);
@@ -66,40 +55,63 @@ export default function PersonScreen() {
     }, [id]),
   );
 
+  const top = (
+    <View style={styles.top}>
+      <IconButton icon="back" label="Retour" onPress={back} />
+      <View style={{ flex: 1 }} />
+      <IconButton icon="graph" label="Voir dans le graphe" onPress={() => router.push("/graph")} />
+    </View>
+  );
+
   if (!person) {
     return (
-      <View style={[styles.content, { backgroundColor: p.bg, flex: 1 }]}>
-        <EmptyState icon="person-outline" title="Fiche introuvable" body="Cette personne n'existe plus ou n'est pas encore chargée." />
+      <View style={[styles.content, { backgroundColor: p.bg, flex: 1, paddingTop: insets.top + 12 }]}>
+        {top}
+        <EmptyState icon="user" title="Fiche introuvable" body="Cette personne n'existe plus ou n'est pas encore chargée." />
       </View>
     );
   }
 
-  const badge = birthdayBadge(person.birthday, localIsoDate());
+  const today = localIsoDate();
+  const badge = birthdayBadge(person.birthday, today);
   const empty =
     !person.interests.length && !person.gift_ideas.length && !person.facts.length && !person.relations.length && !notes.length;
   const firstName = person.name.trim().split(/\s+/)[0];
+  const meta = [
+    person.grp,
+    person.birthday
+      ? `${frenchDayMonth(person.birthday)}${badge ? `, ${badge.replace("Anniv. ", "")}` : ""}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
+    <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}>
+      {top}
       <View style={styles.hero}>
-        <Avatar name={person.name} size={88} />
-        <Text style={[type.largeTitle, { color: p.ink, marginTop: 14, textAlign: "center" }]}>{person.name}</Text>
-        {person.grp ? <Text style={[type.callout, { color: p.ink2, marginTop: 2 }]}>{person.grp}</Text> : null}
-        {person.birthday ? (
-          <View style={styles.birthday}>
-            <Ionicons name="gift-outline" size={15} color={p.ink2} />
-            <Text style={[type.footnote, { color: p.ink2 }]}>Anniversaire le {frenchDayMonth(person.birthday)}</Text>
-            {badge ? <Badge label={badge} /> : null}
-          </View>
-        ) : null}
+        <Avatar name={person.name} size={64} highlight={!!badge} />
+        <View style={{ flex: 1, gap: 8 }}>
+          <Title size={24}>{person.name}</Title>
+          {meta ? <Text style={[type.footnote, { color: p.ink2, fontSize: 13.5 }]}>{meta}</Text> : null}
+        </View>
       </View>
 
       {empty ? (
-        <EmptyState
-          icon="chatbubble-ellipses-outline"
-          title="Encore rien à retenir"
-          body={`Raconte à Elio ce que ${person.name} aime, il s'en souviendra.`}
-        />
+        <EmptyState icon="spark" title="Encore rien à retenir" body={`Raconte à Elio ce que ${person.name} aime, il s'en souviendra.`} />
+      ) : null}
+
+      {person.facts.length ? (
+        <Section label="À retenir">
+          <View style={styles.facts}>
+            {person.facts.map((f, i) => (
+              <View key={`${i}-${f}`} style={styles.fact}>
+                <View style={[styles.bullet, { backgroundColor: p.ink3 }]} />
+                <Text style={[type.callout, { color: p.ink2, flex: 1 }]}>{f}</Text>
+              </View>
+            ))}
+          </View>
+        </Section>
       ) : null}
 
       {person.interests.length ? (
@@ -116,24 +128,44 @@ export default function PersonScreen() {
         <Section label="Idées cadeaux">
           <View style={styles.chips}>
             {person.gift_ideas.map((g) => (
-              <Chip key={g} label={g} tone="gift" icon="gift-outline" />
+              <Chip key={g} label={g} icon="gift" color={p.accent} />
             ))}
           </View>
         </Section>
       ) : null}
 
-      {person.facts.length ? (
-        <Section label="À retenir">
-          <Rows icon="sparkles-outline" rows={person.facts.map((f, i) => ({ key: `${i}-${f}`, title: f }))} />
-        </Section>
-      ) : null}
-
       {person.relations.length ? (
-        <Section label="Relations">
-          <Rows
-            icon="people-outline"
-            rows={person.relations.map((r, i) => ({ key: `${i}-${r.name}`, title: r.name, detail: r.type }))}
-          />
+        <Section label="Liens">
+          <Card style={styles.links}>
+            {person.relations.map((r, i) => {
+              const target = findByName(people ?? [], r.name);
+              const row = (
+                <>
+                  <Avatar name={r.name} size={34} />
+                  <Text style={[type.callout, { color: p.ink, flex: 1, fontFamily: type.subhead.fontFamily }]} numberOfLines={1}>
+                    {r.name} <Text style={{ color: p.ink3, fontFamily: type.callout.fontFamily }}>· {r.type}</Text>
+                  </Text>
+                  {target ? <Icon name="chev" size={18} color={p.ink3} /> : null}
+                </>
+              );
+              const style = [styles.link, i > 0 && { borderTopColor: p.line, borderTopWidth: StyleSheet.hairlineWidth }];
+              return target ? (
+                <Pressable
+                  key={`${i}-${r.name}`}
+                  onPress={() => router.push(`/person/${target.id}`)}
+                  style={({ pressed }) => [...style, pressed && { opacity: 0.6 }]}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${r.name}, ${r.type}. Ouvrir la fiche`}
+                >
+                  {row}
+                </Pressable>
+              ) : (
+                <View key={`${i}-${r.name}`} style={style} accessible accessibilityLabel={`${r.name}, ${r.type}`}>
+                  {row}
+                </View>
+              );
+            })}
+          </Card>
         </Section>
       ) : null}
 
@@ -149,11 +181,14 @@ export default function PersonScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 48 },
-  hero: { alignItems: "center", marginBottom: 28 },
-  birthday: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 10 },
-  section: { marginBottom: 24 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  rows: { paddingVertical: 4 },
-  row: { flexDirection: "row", gap: 10, paddingVertical: 11 },
+  content: { paddingHorizontal: 20, paddingBottom: 48 },
+  top: { flexDirection: "row", alignItems: "center", marginBottom: 20 },
+  hero: { flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 24 },
+  section: { marginBottom: 22 },
+  facts: { gap: 8 },
+  fact: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  bullet: { width: 5, height: 5, borderRadius: 3, marginTop: 8 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  links: { paddingVertical: 2 },
+  link: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 },
 });

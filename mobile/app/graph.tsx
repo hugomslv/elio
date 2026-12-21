@@ -1,10 +1,9 @@
 // Graphe plein écran : personnes et notes reliées, façon Obsidian.
 // Glisser pour se déplacer, pincer pour zoomer, toucher un nœud pour l'ouvrir.
 
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import {
   GestureDetector,
@@ -14,34 +13,19 @@ import {
   useTapGesture,
 } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Defs, G, Line, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, G, Line, Text as SvgText } from "react-native-svg";
 import { openLinked } from "../components/LinkedList";
-import { EmptyState, ErrorBanner } from "../components/ui";
+import { EmptyState, ErrorBanner, FilterChips, IconButton } from "../components/ui";
 import { ApiError, api } from "../lib/api";
-import { avatarColor, initials } from "../lib/format";
-import { fitTransform, graphBounds, hitTest, layoutGraph, nodeRadius, zoomAt, type Transform } from "../lib/graphLayout";
+import { initials } from "../lib/format";
+import { filterGraph, fitTransform, graphBounds, hitTest, layoutGraph, nodeRadius, zoomAt, type GraphFilter, type Transform } from "../lib/graphLayout";
 import type { Graph } from "../lib/types";
-import { raised, type, useTheme, type Palette } from "../theme";
+import { font, glass, type, useTheme, type Palette } from "../theme";
 
 /** À partir de ce zoom, toutes les notes affichent leur titre (avant : seulement les plus reliées). */
 const NOTE_LABEL_ZOOM = 1.2;
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
-
-function FloatingButton({ icon, label, onPress }: { icon: ComponentProps<typeof Ionicons>["name"]; label: string; onPress: () => void }) {
-  const p = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={6}
-      style={({ pressed }) => [styles.fab, { backgroundColor: p.surface }, raised(p), pressed && { transform: [{ scale: 0.94 }] }]}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Ionicons name={icon} size={20} color={p.ink} />
-    </Pressable>
-  );
-}
 
 /** Le dessin du graphe, mémorisé : seul le cadrage (transform) change pendant les gestes. */
 const GraphDrawing = memo(function GraphDrawing({
@@ -69,8 +53,8 @@ const GraphDrawing = memo(function GraphDrawing({
             y1={a.y}
             x2={b.x}
             y2={b.y}
-            stroke={relation ? p.accent : p.ink3}
-            strokeOpacity={relation ? 0.4 : 0.35}
+            stroke={relation ? p.neutral : "#FFFFFF"}
+            strokeOpacity={relation ? 0.35 : 0.14}
             strokeWidth={relation ? 1.2 : 0.9}
             strokeDasharray={relation ? "3 4" : undefined}
             strokeLinecap="round"
@@ -89,14 +73,13 @@ const GraphDrawing = memo(function GraphDrawing({
         if (n.type === "person") {
           return (
             <G key={n.id}>
-              <Circle cx={pos.x} cy={pos.y} r={r + 4} fill={avatarColor(n.label)} fillOpacity={0.14} />
-              <Circle cx={pos.x} cy={pos.y} r={r} fill={avatarColor(n.label)} />
+              <Circle cx={pos.x} cy={pos.y} r={r} fill="#101218" stroke={p.neutral} strokeWidth={1.5} />
               <SvgText
                 x={pos.x}
                 y={pos.y + r * 0.27}
-                fontSize={r * 0.75}
-                fontWeight="700"
-                fill="white"
+                fontSize={r * 0.72}
+                fontFamily={font.display}
+                fill={p.neutral}
                 textAnchor="middle"
               >
                 {initials(n.label)}
@@ -131,7 +114,7 @@ const GraphDrawing = memo(function GraphDrawing({
             x={pos.x}
             y={pos.y + nodeRadius(n) + (person ? 14 : 11)}
             fontSize={person ? 11 : 9}
-            fontWeight={person ? "600" : "400"}
+            fontFamily={person ? font.semibold : font.regular}
             fill={person ? p.ink : p.ink2}
             textAnchor="middle"
           >
@@ -158,6 +141,7 @@ export default function GraphScreen() {
   const [error, setError] = useState<string | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [t, setT] = useState<Transform | null>(null);
+  const [filter, setFilter] = useState<GraphFilter>("all");
 
   const load = useCallback(async () => {
     try {
@@ -184,7 +168,7 @@ export default function GraphScreen() {
   const fit = useCallback(() => {
     if (!graph || !positions || !size) return;
     // Place pour les boutons en haut et la légende en bas.
-    const top = insets.top + 64;
+    const top = insets.top + 112;
     const bottom = insets.bottom + 80;
     const f = fitTransform(graphBounds(graph.nodes, positions), size.width, size.height - top - bottom, 32);
     setT({ ...f, y: f.y + top });
@@ -194,9 +178,12 @@ export default function GraphScreen() {
     if (!t) fit();
   }, [fit, t]);
 
+  // Filtre Tout / Personnes / Notes : la disposition reste celle du graphe entier, rien ne bouge.
+  const shown = useMemo(() => (graph ? filterGraph(graph, filter) : null), [graph, filter]);
+
   // Les gestes lisent les dernières valeurs par référence (leurs callbacks ne sont pas recréés à chaque image).
-  const live = useRef({ graph, positions, t });
-  live.current = { graph, positions, t };
+  const live = useRef({ graph: shown, positions, t });
+  live.current = { graph: shown, positions, t };
 
   const pan = usePanGesture({
     runOnJS: true,
@@ -237,16 +224,9 @@ export default function GraphScreen() {
         <View style={StyleSheet.absoluteFill} onLayout={onLayout} accessibilityLabel="Graphe de tes notes et de tes proches">
           {size ? (
             <Svg width={size.width} height={size.height}>
-              <Defs>
-                <RadialGradient id="halo" cx="50%" cy="45%" r="60%">
-                  <Stop offset="0" stopColor={p.accent} stopOpacity={0.08} />
-                  <Stop offset="1" stopColor={p.bg} stopOpacity={0} />
-                </RadialGradient>
-              </Defs>
-              <Rect width={size.width} height={size.height} fill="url(#halo)" />
               {graph && positions && t ? (
                 <G transform={`translate(${t.x} ${t.y}) scale(${t.k})`}>
-                  <GraphDrawing graph={graph} positions={positions} p={p} noteLabels={t.k >= NOTE_LABEL_ZOOM} />
+                  <GraphDrawing graph={shown ?? graph} positions={positions} p={p} noteLabels={t.k >= NOTE_LABEL_ZOOM} />
                 </G>
               ) : null}
             </Svg>
@@ -255,12 +235,25 @@ export default function GraphScreen() {
       </GestureDetector>
 
       <View style={[styles.topBar, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <FloatingButton icon="chevron-back" label="Retour" onPress={() => router.back()} />
-        <View style={[styles.titlePill, { backgroundColor: p.surface }, raised(p)]}>
+        <IconButton icon="back" label="Retour" onPress={() => router.back()} />
+        <View style={[styles.titlePill, glass(p)]}>
           <Text style={[type.subhead, { color: p.ink }]}>Graphe</Text>
         </View>
-        <FloatingButton icon="scan-outline" label="Recentrer" onPress={fit} />
+        <IconButton icon="scan" label="Recentrer" onPress={fit} />
       </View>
+      {graph && !empty ? (
+        <View style={[styles.filters, { top: insets.top + 64 }]} pointerEvents="box-none">
+          <FilterChips
+            options={[
+              { value: "all", label: "Tout" },
+              { value: "person", label: "Personnes" },
+              { value: "note", label: "Notes" },
+            ]}
+            value={filter}
+            onChange={setFilter}
+          />
+        </View>
+      ) : null}
 
       {!error && (!graph || (!positions && graph.nodes.length > 0)) ? (
         <View style={[styles.center, { alignItems: "center" }]} pointerEvents="none">
@@ -273,7 +266,7 @@ export default function GraphScreen() {
           {error ? <ErrorBanner message={error} onRetry={load} /> : null}
           {empty ? (
             <EmptyState
-              icon="git-network-outline"
+              icon="graph"
               title="Ton graphe est vide"
               body="Écris des notes et relie-les avec [[crochets]] : elles apparaîtront ici avec tes proches."
             />
@@ -282,8 +275,8 @@ export default function GraphScreen() {
       ) : null}
 
       {graph && !empty ? (
-        <View style={[styles.legend, { bottom: insets.bottom + 16, backgroundColor: p.surface }, raised(p)]} pointerEvents="none">
-          <View style={[styles.dot, { backgroundColor: p.accent }]} />
+        <View style={[styles.legend, { bottom: insets.bottom + 16 }, glass(p)]} pointerEvents="none">
+          <View style={[styles.dot, { borderColor: p.neutral, borderWidth: 1.5 }]} />
           <Text style={[type.footnote, { color: p.ink2 }]}>
             {people} personne{people > 1 ? "s" : ""}
           </Text>
@@ -300,8 +293,8 @@ export default function GraphScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   topBar: { position: "absolute", left: 16, right: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  fab: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
   titlePill: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 99 },
+  filters: { position: "absolute", left: 16, right: 16, alignItems: "center" },
   center: { ...StyleSheet.absoluteFill, justifyContent: "center" },
   legend: {
     position: "absolute",

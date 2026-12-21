@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  filterGraph,
   fitTransform,
   graphBounds,
   hitTest,
@@ -139,5 +140,30 @@ describe("layoutIterations", () => {
       }
     }
     expect(overlaps).toBe(0);
+  });
+});
+
+describe("filterGraph", () => {
+  const graph = {
+    nodes: [
+      { id: "p1", type: "person" as const, weight: 2 },
+      { id: "p2", type: "person" as const, weight: 1 },
+      { id: "n1", type: "note" as const, weight: 1 },
+    ],
+    edges: [
+      { from: "p1", to: "p2" },
+      { from: "n1", to: "p1" },
+    ],
+  };
+  it("garde tout par défaut", () => {
+    expect(filterGraph(graph, "all")).toBe(graph);
+  });
+  it("ne garde que les personnes et leurs liens", () => {
+    const g = filterGraph(graph, "person");
+    expect(g.nodes.map((n) => n.id)).toEqual(["p1", "p2"]);
+    expect(g.edges).toEqual([{ from: "p1", to: "p2" }]);
+  });
+  it("ne garde que les notes", () => {
+    expect(filterGraph(graph, "note")).toEqual({ nodes: [graph.nodes[2]], edges: [] });
   });
 });

@@ -18,7 +18,7 @@ Tout est dans **[docs/mise-en-route.md](docs/mise-en-route.md)** : guide pas à 
 | `server/` | Le cerveau d'Elio : API Next.js (Vercel), planificateur, Claude, Google Agenda, HyperPlanning, notifications, routines du matin et du soir |
 | `server/supabase/migrations/` | La base de données, multi-utilisateur (dans l'ordre ; `all_migrations.sql` les réunit pour un projet neuf) |
 | `server/tests/` | Tests du planificateur, des routines et du reste (`npm test`) |
-| `mobile/` | L'app iPhone (Expo, React Native) : connexion, introduction, Aujourd'hui, Courrier, parler à Elio, Personnes, Notes et graphe |
+| `mobile/` | L'app iPhone (Expo, React Native), design « Verre de nuit » : connexion, introduction, Aujourd'hui (to-do avec colis et mails), Agenda, Parler (orbe), Personnes, Notes et graphe, Courrier, Réglages |
 
 ## Comment Elio décide
 

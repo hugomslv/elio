@@ -1,4 +1,4 @@
-// Logique pure d'affichage : dates en français, anniversaires, avatars.
+// Logique pure d'affichage : dates en français, anniversaires, initiales.
 
 const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MONTHS = [
@@ -25,6 +25,15 @@ export function frenchDate(iso: string): string {
   const d = parseIso(iso);
   const day = d.getUTCDate();
   return `${capitalize(DAYS[d.getUTCDay()])} ${day === 1 ? "1er" : day} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+const SHORT_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+/** "2027-01-11" → "Lundi 11 janv." (titre de l'écran Aujourd'hui, tient sur une ligne). */
+export function frenchShortDate(iso: string): string {
+  const d = parseIso(iso);
+  const day = d.getUTCDate();
+  return `${capitalize(DAYS[d.getUTCDay()])} ${day === 1 ? "1er" : day} ${SHORT_MONTHS[d.getUTCMonth()]}`;
 }
 
 /** "2004-03-09" → "9 mars" (l'année de naissance est ignorée). */
@@ -68,25 +77,6 @@ export function initials(name: string): string {
   if (!parts.length) return "?";
   const letters = parts.length === 1 ? [parts[0]] : [parts[0], parts[parts.length - 1]];
   return letters.map((p) => p.charAt(0).toUpperCase()).join("");
-}
-
-/** Teintes chaudes et lisibles sur fond blanc comme sombre, accordées à la palette d'Elio. */
-export const AVATAR_COLORS = [
-  "#e8572f", // corail
-  "#5468c4", // indigo
-  "#3f7d5a", // vert
-  "#c2588f", // framboise
-  "#d08a2e", // ambre
-  "#2f8f9d", // sarcelle
-  "#8a5cc2", // prune
-  "#b0603a", // terre cuite
-] as const;
-
-/** Couleur stable dérivée du nom (même nom → même couleur, sans tenir compte de la casse). */
-export function avatarColor(name: string): string {
-  let h = 0;
-  for (const ch of name.trim().toLowerCase()) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
-  return AVATAR_COLORS[h % AVATAR_COLORS.length];
 }
 
 /** Recherche sans accents ni casse dans le nom, le groupe et les centres d'intérêt. */

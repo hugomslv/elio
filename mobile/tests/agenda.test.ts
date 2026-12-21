@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { addDaysIso, assignLanes, blockFrame, dayHeader, endHours, hourWindow, isoWeek, mondayOf, shortDay, weekLabel } from "../lib/agenda";
+
+describe("semaines", () => {
+  it("trouve le lundi de la semaine", () => {
+    expect(mondayOf("2027-01-14")).toBe("2027-01-11");
+    expect(mondayOf("2027-01-11")).toBe("2027-01-11");
+    expect(mondayOf("2027-01-17")).toBe("2027-01-11"); // dimanche
+    expect(mondayOf("2027-01-01")).toBe("2026-12-28");
+  });
+  it("ajoute des jours en passant les mois et années", () => {
+    expect(addDaysIso("2026-12-30", 3)).toBe("2027-01-02");
+    expect(addDaysIso("2027-03-01", -1)).toBe("2027-02-28");
+  });
+  it("donne le numéro de semaine ISO", () => {
+    expect(isoWeek("2027-01-11")).toBe(2);
+    expect(isoWeek("2027-01-01")).toBe(53);
+    expect(isoWeek("2026-12-21")).toBe(52);
+  });
+  it("écrit la semaine et les jours", () => {
+    expect(weekLabel("2027-01-11")).toBe("11 — 17 janv.");
+    expect(weekLabel("2026-12-28")).toBe("28 déc. — 3 janv.");
+    expect(dayHeader("2027-01-11")).toEqual({ letter: "L", day: 11 });
+    expect(dayHeader("2027-01-17")).toEqual({ letter: "D", day: 17 });
+    expect(shortDay("2027-01-14")).toBe("Jeu. 14 janv.");
+  });
+});
+
+describe("grille", () => {
+  const day = (events: { time: string; end: string }[], tasks: { time: string; durationMin: number }[] = []) => ({
+    date: "2027-01-11",
+    events: events.map((e) => ({ ...e, title: "x", kind: "fixed" as const })),
+    tasks: tasks.map((t, i) => ({ ...t, id: String(i), title: "t", done: false })),
+  });
+
+  it("affiche 8 h – 22 h par défaut et s'élargit pour tout montrer", () => {
+    expect(hourWindow([])).toEqual({ from: 8, to: 22 });
+    expect(hourWindow([day([{ time: "07:30", end: "09:00" }], [{ time: "22:30", durationMin: 45 }])])).toEqual({ from: 7, to: 24 });
+    expect(hourWindow([day([{ time: "20:00", end: "24:00" }])])).toEqual({ from: 8, to: 24 });
+  });
+
+  it("place un bloc et garde une hauteur lisible", () => {
+    const w = { from: 8, to: 22 };
+    expect(blockFrame("10:00", 12, w, 20)).toEqual({ top: 40, height: 40 });
+    expect(blockFrame("10:00", 10.25, w, 20)).toEqual({ top: 40, height: 18 });
+    expect(blockFrame("07:00", 9, w, 20)).toEqual({ top: 0, height: 20 });
+  });
+
+  it("calcule la fin d'un rendez-vous ou d'une tâche", () => {
+    expect(endHours({ title: "x", time: "20:00", end: "24:00", kind: "fixed" })).toBe(24);
+    expect(endHours({ id: "1", title: "t", time: "13:30", durationMin: 90, done: false })).toBe(15);
+  });
+});
+
+describe("assignLanes", () => {
+  it("laisse toute la largeur aux blocs seuls", () => {
+    const r = assignLanes([
+      { id: "a", start: 8, end: 10 },
+      { id: "b", start: 10, end: 12 },
+    ]);
+    expect(r.map((x) => [x.id, x.lane, x.lanes])).toEqual([
+      ["a", 0, 1],
+      ["b", 0, 1],
+    ]);
+  });
+  it("met côte à côte ce qui se chevauche, et réutilise une colonne libérée", () => {
+    const r = assignLanes([
+      { id: "travail", start: 8, end: 17 },
+      { id: "cours", start: 8, end: 12 },
+      { id: "dossier", start: 14, end: 16 },
+      { id: "gym", start: 18, end: 20 },
+    ]);
+    expect(r.map((x) => [x.id, x.lane, x.lanes])).toEqual([
+      ["travail", 0, 2],
+      ["cours", 1, 2],
+      ["dossier", 1, 2],
+      ["gym", 0, 1],
+    ]);
+  });
+});

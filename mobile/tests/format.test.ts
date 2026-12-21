@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  AVATAR_COLORS,
-  avatarColor,
   birthdayBadge,
   daysUntilBirthday,
   formatDuration,
   frenchDate,
   frenchDayMonth,
+  frenchShortDate,
   initials,
   localIsoDate,
   greeting,
@@ -65,12 +64,6 @@ describe("avatars", () => {
     expect(initials("")).toBe("?");
   });
 
-  it("donne une couleur stable de la palette", () => {
-    expect(avatarColor("Léa")).toBe(avatarColor("léa "));
-    expect(AVATAR_COLORS).toContain(avatarColor("Maman"));
-    const colors = new Set(["Léa", "Tom", "Maman", "Papa", "Noah", "Inès", "Hugo", "Sara"].map(avatarColor));
-    expect(colors.size).toBeGreaterThan(3);
-  });
 });
 
 describe("recherche et durées", () => {
@@ -104,5 +97,13 @@ describe("greeting", () => {
 describe("localTime", () => {
   it("formate HH:MM avec zéros", () => {
     expect(localTime(new Date(2026, 11, 21, 8, 5))).toBe("08:05");
+  });
+});
+
+describe("frenchShortDate", () => {
+  it("abrège le mois pour tenir sur une ligne", () => {
+    expect(frenchShortDate("2027-01-11")).toBe("Lundi 11 janv.");
+    expect(frenchShortDate("2026-12-01")).toBe("Mardi 1er déc.");
+    expect(frenchShortDate("2027-05-21")).toBe("Vendredi 21 mai");
   });
 });

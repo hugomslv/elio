@@ -70,6 +70,16 @@ export function matchesNote(n: { title: string | null; text: string; tags: strin
   return [n.title ?? "", n.text, ...n.tags].some((s) => normalize(s).includes(q));
 }
 
+/** Les tags utilisés, du plus fréquent au plus rare (puis par ordre alphabétique), pour les filtres. */
+export function tagsOf(notes: { tags: string[] }[], max = 8): string[] {
+  const counts = new Map<string, number>();
+  for (const n of notes) for (const t of new Set(n.tags)) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"))
+    .slice(0, max)
+    .map(([t]) => t);
+}
+
 export type Segment = { kind: "text"; text: string } | { kind: "link"; target: string; label: string };
 
 /** Découpe un texte en morceaux de texte simple et en liens [[Cible]] / [[Cible|alias]]. */

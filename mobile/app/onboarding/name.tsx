@@ -7,7 +7,7 @@ import { OnboardingFrame } from "../../components/Onboarding";
 import { ApiError } from "../../lib/api";
 import { cleanFirstName } from "../../lib/onboarding";
 import { useProfile } from "../../lib/profile";
-import { shadow, useTheme } from "../../theme";
+import { font, glass, useTheme } from "../../theme";
 
 export default function NameStep() {
   const p = useTheme();
@@ -55,7 +55,7 @@ export default function NameStep() {
         onSubmitEditing={submit}
         maxLength={50}
         selectionColor={p.accent}
-        style={[styles.input, { backgroundColor: p.surface, borderColor: p.line, color: p.ink }, shadow(p)]}
+        style={[styles.input, glass(p), { color: p.ink }]}
         accessibilityLabel="Ton prénom"
       />
     </OnboardingFrame>
@@ -63,5 +63,5 @@ export default function NameStep() {
 }
 
 const styles = StyleSheet.create({
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 18, paddingHorizontal: 20, paddingVertical: 18, fontSize: 22, fontWeight: "600" },
+  input: { borderRadius: 18, paddingHorizontal: 20, paddingVertical: 18, fontSize: 22, fontFamily: font.semibold },
 });

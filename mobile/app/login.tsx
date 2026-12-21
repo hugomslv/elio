@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,9 +12,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ElioMark } from "../components/ElioMark";
+import { Orb } from "../components/Orb";
 import { Rise } from "../components/Rise";
+import { Button, Title } from "../components/ui";
 import { supabase } from "../lib/supabase";
-import { shadow, type, useTheme } from "../theme";
+import { font, glass, type, useTheme } from "../theme";
 
 const CODE_LENGTH = 6;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -74,7 +75,7 @@ export default function LoginScreen() {
     if (digits.length === CODE_LENGTH) verify(digits);
   };
 
-  const input = [styles.input, { backgroundColor: p.surface, borderColor: p.line, color: p.ink }, shadow(p)];
+  const input = [styles.input, glass(p), { color: p.ink }];
   const canSubmit = step === "email" ? email.trim().length > 0 : code.length === CODE_LENGTH;
 
   return (
@@ -82,15 +83,20 @@ export default function LoginScreen() {
       style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top, paddingBottom: insets.bottom + 16 }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <Rise style={styles.brand}>
+        <ElioMark size={30} wordmark />
+      </Rise>
+      <View style={styles.orb}>
+        <Orb size={104} breathe />
+      </View>
       <View style={styles.hero}>
-        <Rise>
-          <ElioMark size={96} />
-        </Rise>
         <Rise index={1}>
-          <Text style={[styles.brand, { color: p.ink }]}>Elio</Text>
+          <Title size={30}>{step === "email" ? "Tu parles.\nElio range ta vie." : "Ton code"}</Title>
         </Rise>
         <Rise index={2}>
-          <Text style={[type.body, styles.tagline, { color: p.ink2 }]}>Ton assistant de la vie de tous les jours</Text>
+          <Text style={[type.callout, styles.tagline, { color: p.ink2 }]}>
+            {step === "email" ? "Ton e-mail suffit pour commencer." : "Six chiffres, reçus par e-mail."}
+          </Text>
         </Rise>
       </View>
 
@@ -110,13 +116,14 @@ export default function LoginScreen() {
             returnKeyType="send"
             onSubmitEditing={sendCode}
             selectionColor={p.accent}
+            keyboardAppearance="dark"
             style={input}
             accessibilityLabel="Adresse e-mail"
           />
         ) : (
           <>
             <Text style={[type.callout, styles.hint, { color: p.ink2 }]}>
-              Code envoyé à <Text style={{ color: p.ink, fontWeight: "600" }}>{email}</Text>
+              Code envoyé à <Text style={{ color: p.ink, fontFamily: font.semibold }}>{email}</Text>
             </Text>
             <Pressable onPress={() => codeInput.current?.focus()} style={styles.boxes} accessibilityLabel="Code à 6 chiffres">
               {Array.from({ length: CODE_LENGTH }, (_, i) => {
@@ -126,8 +133,8 @@ export default function LoginScreen() {
                     key={i}
                     style={[
                       styles.box,
-                      { backgroundColor: p.surface, borderColor: active ? p.accent : p.line },
-                      shadow(p),
+                      glass(p),
+                      active && { borderColor: p.accent },
                     ]}
                   >
                     <Text style={[styles.digit, { color: p.ink }]}>{code[i] ?? ""}</Text>
@@ -145,29 +152,25 @@ export default function LoginScreen() {
               autoComplete="one-time-code"
               maxLength={CODE_LENGTH}
               autoFocus
+              keyboardAppearance="dark"
               style={styles.hidden}
             />
           </>
         )}
 
-        {error ? <Text style={[type.footnote, styles.error, { color: p.accent }]}>{error}</Text> : null}
+        {error ? (
+          <Text style={[type.footnote, styles.error, { color: p.danger }]} accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
 
-        <Pressable
+        <Button
+          label={step === "email" ? "Recevoir un code" : "Se connecter"}
           onPress={step === "email" ? sendCode : () => verify(code)}
-          disabled={busy || !canSubmit}
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: p.accent, opacity: busy || !canSubmit ? 0.5 : 1 },
-            pressed && { transform: [{ scale: 0.98 }] },
-          ]}
-          accessibilityRole="button"
-        >
-          {busy ? (
-            <ActivityIndicator color="white" />
-          ) : (
-            <Text style={styles.buttonText}>{step === "email" ? "Recevoir un code" : "Se connecter"}</Text>
-          )}
-        </Pressable>
+          busy={busy}
+          disabled={!canSubmit}
+          style={styles.button}
+        />
 
         {step === "code" ? (
           <View style={styles.links}>
@@ -199,19 +202,19 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 24 },
-  hero: { flex: 1, alignItems: "center", justifyContent: "center" },
-  brand: { fontSize: 48, fontWeight: "800", letterSpacing: -1.5, marginTop: 22, textAlign: "center" },
-  tagline: { marginTop: 6, textAlign: "center" },
-  form: { width: "100%", maxWidth: 380, alignSelf: "center" },
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 15, fontSize: 17 },
+  brand: { marginTop: 16 },
+  orb: { flex: 1, alignItems: "center", justifyContent: "center" },
+  hero: { paddingBottom: 28 },
+  tagline: { marginTop: 12 },
+  form: { width: "100%", maxWidth: 420, alignSelf: "center" },
+  input: { borderRadius: 26, paddingHorizontal: 20, minHeight: 52, fontSize: 17, fontFamily: font.regular },
   hint: { textAlign: "center", marginBottom: 14 },
   boxes: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
-  box: { flex: 1, aspectRatio: 0.82, borderRadius: 14, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  digit: { fontSize: 24, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  box: { flex: 1, aspectRatio: 0.82, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  digit: { fontFamily: font.monoSemibold, fontSize: 24 },
   hidden: { position: "absolute", opacity: 0, width: 1, height: 1 },
   error: { textAlign: "center", marginTop: 12 },
-  button: { marginTop: 14, borderRadius: 16, paddingVertical: 15, alignItems: "center", minHeight: 52, justifyContent: "center" },
-  buttonText: { color: "white", fontWeight: "600", fontSize: 17 },
+  button: { marginTop: 14 },
   links: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 10, marginTop: 18 },
   legal: { textAlign: "center", marginTop: 16 },
 });

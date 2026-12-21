@@ -208,3 +208,16 @@ export function hitTest(
   }
   return best;
 }
+
+export type GraphFilter = "all" | "person" | "note";
+
+/** Ne garde que les personnes ou que les notes (et les liens entre elles) ; « all » garde tout. */
+export function filterGraph<N extends LayoutNode, E extends LayoutEdge>(
+  graph: { nodes: N[]; edges: E[] },
+  filter: GraphFilter,
+): { nodes: N[]; edges: E[] } {
+  if (filter === "all") return graph;
+  const nodes = graph.nodes.filter((n) => n.type === filter);
+  const ids = new Set(nodes.map((n) => n.id));
+  return { nodes, edges: graph.edges.filter((e) => ids.has(e.from) && ids.has(e.to)) };
+}

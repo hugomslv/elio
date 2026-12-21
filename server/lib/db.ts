@@ -24,6 +24,19 @@ export type Profile = {
   google_calendar_id: string;
   hyperplanning_url: string | null;
   settings: Record<string, unknown>;
+} & Billing;
+
+/** État de l'abonnement, tenu à jour par le webhook Stripe (migration 002). */
+export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled" | "none";
+
+export type Billing = {
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  subscription_status: SubscriptionStatus;
+  subscription_plan: "monthly" | "yearly" | null;
+  current_period_end: string | null;
+  past_due_since: string | null;
+  trial_ends_at: string | null;
 };
 
 export type Person = {

@@ -5,10 +5,14 @@ import {
   EXPO_BATCH_SIZE,
   isExpoPushToken,
   MAX_TOKENS_PER_USER,
+  parseReceiptsResponse,
   parseSendResponse,
+  readReceipts,
   readTickets,
+  RECEIPT_TTL_MS,
   tokensToPrune,
   type ExpoTicket,
+  type StoredTicket,
 } from "@/lib/expoPush-core";
 
 const tok = (i: number) => `ExponentPushToken[tok${i}]`;
@@ -66,6 +70,7 @@ describe("readTickets", () => {
       sent: 1,
       dead: [tok(2), tok(3)],
       errors: [`${tok(4)} : MessageTooBig`],
+      tickets: [{ id: "r1", token: tok(1) }],
     });
   });
 
@@ -104,5 +109,63 @@ describe("tokensToPrune", () => {
     const rows = [row(1, 3), row(2, 1), row(3, 5), row(4, 2)];
     expect(tokensToPrune(rows, 2)).toEqual([tok(4), tok(2)]);
     expect(tokensToPrune(Array.from({ length: 12 }, (_, i) => row(i, i + 1)))).toEqual([tok(1), tok(0)]);
+  });
+});
+
+describe("parseReceiptsResponse", () => {
+  it("lit les reçus par identifiant", () => {
+    const data = { a: { status: "ok" }, b: { status: "error", message: "m", details: { error: "DeviceNotRegistered" } } };
+    expect(parseReceiptsResponse({ data })).toEqual(data);
+    expect(parseReceiptsResponse({ data: {} })).toEqual({});
+  });
+
+  it("rejette une réponse d'erreur globale ou mal formée", () => {
+    expect(parseReceiptsResponse({ errors: [{ code: "INTERNAL_SERVER_ERROR" }] })).toBeNull();
+    expect(parseReceiptsResponse({ data: [] })).toBeNull();
+    expect(parseReceiptsResponse({ data: { a: { status: "bizarre" } } })).toBeNull();
+    expect(parseReceiptsResponse({ data: { a: null } })).toBeNull();
+    expect(parseReceiptsResponse(null)).toBeNull();
+  });
+});
+
+describe("readReceipts", () => {
+  const now = Date.parse("2026-12-21T08:00:00Z");
+  const ticket = (id: string, minutesAgo: number): StoredTicket => ({
+    id,
+    token: tok(id.length),
+    owner: "u1",
+    created_at: new Date(now - minutesAgo * 60_000).toISOString(),
+  });
+
+  it("retire les tickets lus, repère les appareils désinscrits et journalise le reste", () => {
+    const tickets = [ticket("a", 20), ticket("bb", 20), ticket("ccc", 20)];
+    const out = readReceipts(
+      tickets,
+      {
+        a: { status: "ok" },
+        bb: { status: "error", message: "not registered", details: { error: "DeviceNotRegistered" } },
+        ccc: { status: "error", message: "Too many", details: { error: "MessageRateExceeded" } },
+      },
+      now,
+    );
+    expect(out).toEqual({ settled: ["a", "bb", "ccc"], dead: [tickets[1]], errors: ["ccc : MessageRateExceeded"] });
+  });
+
+  it("un reçu pas encore prêt attend, sauf après 24 h", () => {
+    const fresh = ticket("a", 20);
+    const old = ticket("b", RECEIPT_TTL_MS / 60_000);
+    expect(readReceipts([fresh, old], {}, now)).toEqual({ settled: ["b"], dead: [], errors: [] });
+  });
+
+  it("une erreur sans détail ne supprime pas le jeton", () => {
+    expect(readReceipts([ticket("a", 20)], { a: { status: "error", message: "boom" } }, now)).toEqual({
+      settled: ["a"],
+      dead: [],
+      errors: ["a : boom"],
+    });
+  });
+
+  it("ignore les clés héritées (toString…)", () => {
+    expect(readReceipts([ticket("toString", 20)], {}, now).settled).toEqual([]);
   });
 });

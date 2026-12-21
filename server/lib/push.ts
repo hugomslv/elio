@@ -3,7 +3,19 @@
 
 import webpush from "web-push";
 import { db, unwrap } from "./db";
-import { buildMessages, chunk, parseSendResponse, readTickets, tokensToPrune } from "./expoPush-core";
+import {
+  buildMessages,
+  chunk,
+  parseReceiptsResponse,
+  parseSendResponse,
+  readReceipts,
+  readTickets,
+  RECEIPT_DELAY_MS,
+  RECEIPTS_BATCH_SIZE,
+  tokensToPrune,
+  type SentTicket,
+  type StoredTicket,
+} from "./expoPush-core";
 
 let ready = false;
 function setup() {
@@ -53,6 +65,7 @@ async function notifyWeb(userId: string, title: string, body: string, url: strin
 // --- App mobile (Expo) ---
 
 const EXPO_SEND_URL = "https://exp.host/--/api/v2/push/send";
+const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
 /** Un lot qui ne répond pas ne doit pas bloquer toute la routine du cron. */
 const EXPO_TIMEOUT_MS = 10_000;
 
@@ -76,16 +89,21 @@ export async function deleteExpoToken(userId: string, token: string): Promise<vo
   unwrap(await db().from("expo_push_tokens").delete().eq("owner", userId).eq("token", token).select());
 }
 
+function expoHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { Accept: "application/json", "Content-Type": "application/json" };
+  // Facultatif : à définir si l'« envoi sécurisé » est activé dans le projet Expo (expo.dev > Credentials).
+  if (process.env.EXPO_ACCESS_TOKEN) headers.Authorization = `Bearer ${process.env.EXPO_ACCESS_TOKEN}`;
+  return headers;
+}
+
 async function notifyExpo(userId: string, title: string, body: string, url: string): Promise<number> {
   const rows = unwrap<{ token: string }[]>(await db().from("expo_push_tokens").select("token").eq("owner", userId));
   if (!rows.length) return 0;
 
-  const headers: Record<string, string> = { Accept: "application/json", "Content-Type": "application/json" };
-  // Facultatif : à définir si l'« envoi sécurisé » est activé dans le projet Expo (expo.dev > Credentials).
-  if (process.env.EXPO_ACCESS_TOKEN) headers.Authorization = `Bearer ${process.env.EXPO_ACCESS_TOKEN}`;
-
+  const headers = expoHeaders();
   let sent = 0;
   const dead: string[] = [];
+  const accepted: SentTicket[] = [];
   for (const batch of chunk(buildMessages(rows.map((r) => r.token), title, body, url))) {
     try {
       const res = await fetch(EXPO_SEND_URL, {
@@ -102,6 +120,7 @@ async function notifyExpo(userId: string, title: string, body: string, url: stri
       const outcome = readTickets(batch, tickets);
       sent += outcome.sent;
       dead.push(...outcome.dead);
+      accepted.push(...outcome.tickets);
       if (outcome.errors.length) console.error("expo push errors", outcome.errors);
     } catch (err) {
       console.error("expo push failed", err);
@@ -111,5 +130,73 @@ async function notifyExpo(userId: string, title: string, body: string, url: stri
     const { error } = await db().from("expo_push_tokens").delete().eq("owner", userId).in("token", dead);
     if (error) console.error("expo push: suppression des jetons morts impossible", error.message);
   }
+  if (accepted.length) {
+    // Les reçus seront lus par le tick (checkReceipts). Un échec ici ne remet pas l'envoi en cause.
+    const { error } = await db()
+      .from("expo_push_tickets")
+      .insert(accepted.map((t) => ({ id: t.id, token: t.token, owner: userId })));
+    if (error) console.error("expo push: tickets non enregistrés", error.message);
+  }
   return sent;
+}
+
+/** Identifiants passés dans l'URL (filtre « in ») : par petits paquets pour ne pas dépasser sa longueur. */
+const DELETE_CHUNK = 100;
+
+export type ReceiptsReport = { checked: number; pruned: number };
+
+/**
+ * Lit les reçus Expo des notifications envoyées il y a au moins 15 min (appelé par le tick), par lots
+ * de 1000, au plus `maxBatches` lots. Les jetons des appareils désinscrits sont supprimés, sauf si
+ * l'appareil s'est réinscrit depuis l'envoi. Les tickets lus (ou de plus de 24 h) sont retirés.
+ */
+export async function checkReceipts(now = Date.now(), maxBatches = 5): Promise<ReceiptsReport> {
+  const report: ReceiptsReport = { checked: 0, pruned: 0 };
+  const before = new Date(now - RECEIPT_DELAY_MS).toISOString();
+  for (let i = 0; i < maxBatches; i++) {
+    const tickets = unwrap<StoredTicket[]>(
+      await db()
+        .from("expo_push_tickets")
+        .select("id, token, owner, created_at")
+        .lte("created_at", before)
+        .order("created_at")
+        .limit(RECEIPTS_BATCH_SIZE),
+    );
+    if (!tickets.length) break;
+
+    const res = await fetch(EXPO_RECEIPTS_URL, {
+      method: "POST",
+      headers: expoHeaders(),
+      body: JSON.stringify({ ids: tickets.map((t) => t.id) }),
+      signal: AbortSignal.timeout(EXPO_TIMEOUT_MS),
+    });
+    const receipts = parseReceiptsResponse(await res.json().catch(() => null));
+    if (!res.ok || !receipts) {
+      console.error("expo receipts failed", res.status);
+      break;
+    }
+
+    const outcome = readReceipts(tickets, receipts, now);
+    if (outcome.errors.length) console.error("expo receipts errors", outcome.errors);
+    for (const t of outcome.dead) {
+      // Le cron agit pour chaque compte : on vise le propriétaire du ticket, et seulement un jeton
+      // qui n'a pas été confirmé de nouveau par l'app depuis l'envoi.
+      const { data, error } = await db()
+        .from("expo_push_tokens")
+        .delete()
+        .eq("owner", t.owner)
+        .eq("token", t.token)
+        .lte("last_used_at", t.created_at)
+        .select("token");
+      if (error) console.error("expo receipts: suppression du jeton impossible", error.message);
+      else report.pruned += data.length;
+    }
+    for (const ids of chunk(outcome.settled, DELETE_CHUNK)) {
+      unwrap(await db().from("expo_push_tickets").delete().in("id", ids));
+    }
+    report.checked += outcome.settled.length;
+    // Rien de lisible dans ce lot (reçus pas encore prêts) : on réessaiera au prochain tick.
+    if (outcome.settled.length < tickets.length) break;
+  }
+  return report;
 }

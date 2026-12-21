@@ -67,7 +67,7 @@ export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): P
     loadBusy(ctx, now),
   ]);
 
-  const result = await interpret(text, buildContext(ctx, now, tasks, people, busy));
+  const result = await interpret(ctx.userId, text, buildContext(ctx, now, tasks, people, busy));
   const lines: string[] = [result.reply];
   const state = { busy, tasks };
   for (const action of result.actions) {
@@ -260,7 +260,7 @@ async function search(ctx: Ctx, query: string, names: string[]): Promise<string>
     ...people.map((p) => `Fiche ${p.name} : ${JSON.stringify(p)}`),
     ...notes.map((n) => `Note du ${n.created_at.slice(0, 10)} : ${n.text}`),
   ].join("\n");
-  return await answerFromNotes(query, material);
+  return await answerFromNotes(ctx.userId, query, material);
 }
 
 function buildContext(ctx: Ctx, now: number, tasks: TaskRow[], people: { name: string }[], busy: Busy[]): string {

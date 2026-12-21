@@ -4,6 +4,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { recordUsage } from "./usage";
 
 // Haiku pour le quotidien : comprendre « samedi midi avec Neil » est simple, et coûte ~0,1 centime par message.
 // Le calcul des créneaux, lui, ne passe jamais par l'IA (voir planner.ts).
@@ -86,7 +87,7 @@ Règles :
 let client: Anthropic | null = null;
 const anthropic = () => (client ??= new Anthropic());
 
-export async function interpret(message: string, context: string): Promise<Interpretation> {
+export async function interpret(userId: string, message: string, context: string): Promise<Interpretation> {
   const response = await anthropic().beta.messages.parse({
     model: MODEL,
     max_tokens: 16000,
@@ -95,6 +96,7 @@ export async function interpret(message: string, context: string): Promise<Inter
     system: SYSTEM,
     messages: [{ role: "user", content: `${context}\n\nMessage de l'utilisateur :\n${message}` }],
   });
+  await recordUsage(userId, response.model, response.usage, "interpret");
   if (response.stop_reason === "refusal" || !response.parsed_output) {
     return { actions: [], reply: "Je n'ai pas réussi à comprendre ce message. Tu peux le reformuler ?" };
   }
@@ -102,7 +104,7 @@ export async function interpret(message: string, context: string): Promise<Inter
 }
 
 /** Répond à une question à partir des fiches et notes trouvées. */
-export async function answerFromNotes(question: string, material: string): Promise<string> {
+export async function answerFromNotes(userId: string, question: string, material: string): Promise<string> {
   const response = await anthropic().beta.messages.create({
     model: MODEL,
     max_tokens: 4000,
@@ -112,6 +114,7 @@ export async function answerFromNotes(question: string, material: string): Promi
       "Réponds en français, en 1 à 3 phrases, tutoiement, uniquement à partir des fiches et notes fournies. Si l'info n'y est pas, dis-le.",
     messages: [{ role: "user", content: `Fiches et notes :\n${material}\n\nQuestion : ${question}` }],
   });
+  await recordUsage(userId, response.model, response.usage, "answer");
   if (response.stop_reason === "refusal") return "Je ne peux pas répondre à ça.";
   return response.content
     .filter((b) => b.type === "text")

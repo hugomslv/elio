@@ -20,23 +20,31 @@ export async function GET(req: Request) {
   const code = url.searchParams.get("code");
   if (!code) return done(req, flow.purpose, url.searchParams.get("error") === "access_denied" ? "cancelled" : "error");
 
-  let token: string | undefined;
+  let account: Awaited<ReturnType<typeof exchangeCode>> | undefined;
   try {
-    token = await exchangeCode(code, callbackUrl(req));
+    account = await exchangeCode(code, callbackUrl(req));
   } catch (err) {
     console.error(err);
   }
-  if (!token) return done(req, flow.purpose, "error");
-  unwrap(await db().from("profiles").update({ google_refresh_token: token }).eq("user_id", flow.userId).select("user_id"));
-  return done(req, flow.purpose, "connected");
+  if (!account?.refreshToken) return done(req, flow.purpose, "error");
+  unwrap(await db().from("profiles").update({ google_refresh_token: account.refreshToken }).eq("user_id", flow.userId).select("user_id"));
+  return done(req, flow.purpose, "connected", account.email);
 }
 
-/** Le site revient sur l'accueil ; l'app reçoit une page qui renvoie vers elio://. */
-function done(req: Request, origin: TokenPurpose | null, outcome: "connected" | "cancelled" | "expired" | "error") {
+/**
+ * Le site revient sur l'accueil ; l'app reçoit une page qui renvoie vers elio:// et affiche le compte Google relié,
+ * pour qu'on voie tout de suite si ce n'est pas le bon.
+ */
+function done(
+  req: Request,
+  origin: TokenPurpose | null,
+  outcome: "connected" | "cancelled" | "expired" | "error",
+  googleEmail: string | null = null,
+) {
   const res =
     origin === "web"
       ? NextResponse.redirect(new URL(`/?google=${outcome === "connected" ? "ok" : "erreur"}`, req.url))
-      : googleResultPage(outcome);
+      : googleResultPage(outcome, googleEmail);
   res.headers.append("set-cookie", `${STATE_COOKIE}=; Path=/api/google; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
   return res;
 }

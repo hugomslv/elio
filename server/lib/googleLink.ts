@@ -39,6 +39,22 @@ export async function issueToken(userId: string, purpose: TokenPurpose, now = Da
 }
 
 /**
+ * Lit un jeton sans le consommer (page de confirmation) : l'utilisateur à qui il appartient, ou null
+ * s'il est inconnu, expiré ou d'un autre usage. Seul consumeToken le rend inutilisable.
+ */
+export async function peekToken(token: string, purposes: TokenPurpose[], now = Date.now()): Promise<{ userId: string } | null> {
+  const rows = unwrap<{ owner: string; expires_at: string }[]>(
+    await db()
+      .from("google_link_tokens")
+      .select("owner, expires_at")
+      .eq("token_hash", hashToken(token))
+      .in("purpose", purposes),
+  );
+  const row = rows[0];
+  return row && !isExpired(row.expires_at, now) ? { userId: row.owner } : null;
+}
+
+/**
  * Consomme un jeton : il est supprimé dans la même requête, donc utilisable une seule fois.
  * Renvoie l'utilisateur et l'usage du jeton, ou null s'il est inconnu, déjà utilisé, expiré ou d'un autre usage.
  */

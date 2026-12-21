@@ -80,7 +80,11 @@ describe("mise en forme", () => {
     expect(splitMessage("x".repeat(25), 10)).toEqual(["x".repeat(10), "x".repeat(10), "x".repeat(5)]);
   });
   it("échappe la notification en HTML", () => {
-    expect(notificationText("Anniv <Léa>", "a & b")).toBe("<b>Anniv &lt;Léa&gt;</b>\na &amp; b");
+    expect(notificationText("Anniv <Léa>", "a & b")).toEqual({ text: "<b>Anniv &lt;Léa&gt;</b>\na &amp; b", html: true });
+  });
+  it("envoie une notification trop longue en texte brut, pour ne jamais couper une balise", () => {
+    const body = "<&>".repeat(2000);
+    expect(notificationText("Ta journée", body)).toEqual({ text: `Ta journée\n${body}`, html: false });
   });
 });
 
@@ -249,6 +253,34 @@ describe("webhook Telegram", () => {
     await deliver(text("/stop"));
     expect(replies().at(-1)).toBe(TEXTS.unlinked);
     expect(await telegramStatus("u1")).toEqual({ linked: false, username: null, notify: false });
+  });
+
+  it("ne fait jamais passer un chat déjà relié à un autre compte", async () => {
+    store.tables.telegram_links = [{ chat_id: 42, owner: "victime", username: "joe", notify: true }];
+    const { url } = await issueLinkUrl("intrus");
+    const token = new URL(url).searchParams.get("start")!;
+    await deliver(text(`/start ${token}`));
+    expect(replies()).toEqual([TEXTS.otherAccount]);
+    expect(store.tables.telegram_links).toEqual([{ chat_id: 42, owner: "victime", username: "joe", notify: true }]);
+    // Le jeton est consommé : il ne resservira pas, même après /stop.
+    expect(store.tables.telegram_link_tokens).toHaveLength(0);
+  });
+
+  it("garde les rappels quand le même compte relie à nouveau le même chat", async () => {
+    store.tables.telegram_links = [{ chat_id: 42, owner: "u1", username: "joe", notify: true }];
+    const { url } = await issueLinkUrl("u1");
+    await deliver(text(`/start ${new URL(url).searchParams.get("start")}`));
+    expect(replies()).toEqual([TEXTS.linked]);
+    expect(await telegramStatus("u1")).toEqual({ linked: true, username: "joe", notify: true });
+  });
+
+  it("prévient la personne si le traitement différé échoue avant Elio", async () => {
+    const { url } = await issueLinkUrl("u1");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // La table des liens devient illisible : ownerOfChat lève (store.tables est recréé avant chaque test).
+    Object.defineProperty(store.tables, "telegram_links", { get: () => { throw new Error("base indisponible"); }, configurable: true });
+    await deliver(text(`/start ${new URL(url).searchParams.get("start")}`));
+    expect(replies()).toEqual([TEXTS.failed]);
   });
 
   it("refuse un jeton expiré", async () => {

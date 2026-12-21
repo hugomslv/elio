@@ -25,7 +25,13 @@ export async function handleWebhook(req: Request, defer: Defer): Promise<Respons
   const incoming = classify(update);
   if (incoming.kind !== "ignore") {
     defer(async () => {
-      await processIncoming(incoming).catch((err) => console.error("telegram: traitement impossible", err));
+      try {
+        await processIncoming(incoming);
+      } catch (err) {
+        // La réponse 200 est déjà partie : Telegram ne renverra pas ce message. On prévient au moins la personne.
+        console.error("telegram: traitement impossible", err);
+        await sendText(incoming.chatId, TEXTS.failed).catch(() => undefined);
+      }
       await pruneUpdates();
     });
   }
@@ -37,14 +43,17 @@ export async function processIncoming(incoming: Exclude<Incoming, { kind: "ignor
   const { chatId } = incoming;
 
   if (incoming.kind === "start") {
-    const userId = incoming.token ? await consumeLinkToken(incoming.token) : null;
-    if (userId) {
-      await linkChat(userId, chatId, incoming.username);
-      return sendText(chatId, TEXTS.linked);
-    }
-    // /start seul sur un chat déjà relié : rien à refaire.
-    if (!incoming.token && (await ownerOfChat(chatId))) return sendText(chatId, TEXTS.linked);
-    return sendText(chatId, incoming.token ? TEXTS.badToken : TEXTS.notLinked);
+    const current = await ownerOfChat(chatId);
+    // /start seul : rien à consommer.
+    if (!incoming.token) return sendText(chatId, current ? TEXTS.linked : TEXTS.notLinked);
+    const userId = await consumeLinkToken(incoming.token);
+    if (!userId) return sendText(chatId, TEXTS.badToken);
+    // Un chat déjà relié ne passe jamais à un autre compte par un simple lien (ex. lien reçu d'un tiers) :
+    // il faut d'abord /stop. Le jeton est consommé quand même, il ne resservira pas.
+    if (current && current !== userId) return sendText(chatId, TEXTS.otherAccount);
+    // Même compte : déjà relié, on garde le réglage des rappels.
+    if (!current) await linkChat(userId, chatId, incoming.username);
+    return sendText(chatId, TEXTS.linked);
   }
 
   if (incoming.kind === "stop") {

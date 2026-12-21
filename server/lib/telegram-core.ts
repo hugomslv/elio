@@ -128,9 +128,13 @@ export function escapeTgHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-/** Notification Elio mise en forme pour Telegram : titre en gras, puis le texte. */
-export function notificationText(title: string, body: string): string {
-  return `<b>${escapeTgHtml(title)}</b>\n${escapeTgHtml(body)}`;
+/**
+ * Notification Elio mise en forme pour Telegram : titre en gras, puis le texte. Trop longue pour un seul
+ * message, elle part en texte brut : découper du HTML casserait une balise ou une entité, et Telegram la refuserait.
+ */
+export function notificationText(title: string, body: string): { text: string; html: boolean } {
+  const html = `<b>${escapeTgHtml(title)}</b>\n${escapeTgHtml(body)}`;
+  return html.length <= MAX_MESSAGE_LENGTH ? { text: html, html: true } : { text: `${title}\n${body}`, html: false };
 }
 
 // --- Réponses du bot ---
@@ -140,6 +144,8 @@ export const TEXTS = {
     "Salut ! Je suis Elio, ton assistant de la vie de tous les jours.\n\nPour me parler ici, relie d'abord ton compte : dans l'app Elio, va dans Réglages > Telegram et touche « Relier Telegram ».",
   linked: "C'est fait, ton compte Elio est relié ! Écris-moi ici comme dans l'app : rendez-vous, tâches, infos sur tes proches… Tu peux aussi me transférer des messages à ranger.\n\n/stop pour délier ce chat.",
   badToken: "Ce lien a expiré ou a déjà servi. Dans l'app Elio, retourne dans Réglages > Telegram et touche à nouveau « Relier Telegram ».",
+  otherAccount:
+    "Ce chat est déjà relié à un autre compte Elio. Envoie /stop pour le délier, puis touche à nouveau « Relier Telegram » dans l'app.",
   unlinked: "Ce chat n'est plus relié à ton compte Elio. Tu peux le relier à nouveau depuis l'app (Réglages > Telegram).",
   voice: "Je ne sais pas encore écouter les messages vocaux. Écris-moi, ou utilise la dictée du clavier (le micro) : ça marche très bien !",
   unsupported: "Je ne lis que le texte pour l'instant. Écris-moi ce que tu veux que je range, ou transfère-moi un message texte.",

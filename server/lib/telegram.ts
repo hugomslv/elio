@@ -80,7 +80,7 @@ export async function consumeLinkToken(token: string, now = Date.now()): Promise
   return row && !isExpired(row.expires_at, now) ? row.owner : null;
 }
 
-/** Relie le chat au compte. Un compte n'a qu'un chat : l'ancien est délié ; un chat déjà relié change de compte. */
+/** Relie un chat libre au compte. Un compte n'a qu'un chat : l'ancien est délié. (Un chat relié à un autre compte est refusé avant, dans le webhook.) */
 export async function linkChat(userId: string, chatId: number, username: string | null): Promise<void> {
   unwrap(await db().from("telegram_links").delete().eq("owner", userId).select("chat_id"));
   unwrap(
@@ -149,7 +149,8 @@ export async function notifyTelegram(userId: string, title: string, body: string
   const chatId = rows[0]?.chat_id;
   if (chatId === undefined) return 0;
   try {
-    await sendText(chatId, notificationText(title, body), true);
+    const { text, html } = notificationText(title, body);
+    await sendText(chatId, text, html);
     return 1;
   } catch (err) {
     // 403 : l'utilisateur a bloqué le bot ou supprimé la conversation. Inutile de réessayer chaque jour.

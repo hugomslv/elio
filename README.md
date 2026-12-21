@@ -205,7 +205,7 @@ Pré-requis : coller `server/supabase/migrations/012_memory.sql` dans Supabase.
 ### Créer un jeton
 
 Site > **Mon compte** > Connecter une IA > nom (« Claude », « ChatGPT »…) > **Créer un jeton**. Le jeton (`elio_mcp_…`)
-n'est affiché qu'une fois ; seul son hachage est gardé. On peut en avoir 5, et chacun se révoque d'un clic (effet immédiat).
+n'est affiché qu'une fois ; seul son hachage est gardé. On peut en avoir 5 ; chacun expire après 90 jours et se révoque d'un clic (effet immédiat).
 Un jeton n'ouvre que `/api/mcp`, rien d'autre. Routes : `GET`/`POST /api/mcp/tokens`, `DELETE /api/mcp/tokens/<id>`.
 
 ### Le brancher

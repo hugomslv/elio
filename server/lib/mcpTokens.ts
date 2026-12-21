@@ -12,10 +12,17 @@ export const MAX_MCP_TOKENS = 5;
 /** On n'écrit pas « dernière utilisation » à chaque appel : une fois par heure suffit. */
 const LAST_USED_STEP_MS = 60 * 60_000;
 
-export type McpTokenView = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
+/**
+ * Durée de vie d'un jeton. Un jeton passé en `?token=` peut se retrouver dans les journaux d'accès (Vercel, proxy) :
+ * il expire de lui-même, et l'utilisateur en recrée un en deux clics.
+ */
+export const MCP_TOKEN_TTL_DAYS = 90;
 
-type Row = { id: string; name: string; created_at: string; last_used_at: string | null };
-const view = (r: Row): McpTokenView => ({ id: r.id, name: r.name, createdAt: r.created_at, lastUsedAt: r.last_used_at });
+export type McpTokenView = { id: string; name: string; createdAt: string; lastUsedAt: string | null; expiresAt: string };
+
+type Row = { id: string; name: string; created_at: string; last_used_at: string | null; expires_at: string };
+const FIELDS = "id, name, created_at, last_used_at, expires_at";
+const view = (r: Row): McpTokenView => ({ id: r.id, name: r.name, createdAt: r.created_at, lastUsedAt: r.last_used_at, expiresAt: r.expires_at });
 
 /** 256 bits aléatoires derrière le préfixe. */
 export function newMcpToken(): { token: string; hash: string } {
@@ -43,22 +50,27 @@ export function tokenName(raw: unknown): string {
   return [...(name || "Claude")].slice(0, 40).join("");
 }
 
-export async function listMcpTokens(userId: string): Promise<McpTokenView[]> {
-  const rows = unwrap<Row[]>(
-    await db().from("mcp_tokens").select("id, name, created_at, last_used_at").eq("owner", userId).order("created_at"),
-  );
+/** Jetons encore valides de l'utilisateur ; les jetons expirés sont supprimés au passage. */
+export async function listMcpTokens(userId: string, now = Date.now()): Promise<McpTokenView[]> {
+  const nowIso = new Date(now).toISOString();
+  unwrap(await db().from("mcp_tokens").delete().eq("owner", userId).lte("expires_at", nowIso).select("id"));
+  const rows = unwrap<Row[]>(await db().from("mcp_tokens").select(FIELDS).eq("owner", userId).order("created_at"));
   return rows.map(view);
 }
 
 export class TooManyTokens extends Error {}
 
 /** Crée un jeton et renvoie sa valeur en clair, une seule fois. */
-export async function createMcpToken(userId: string, name: string): Promise<McpTokenView & { token: string }> {
-  const existing = await listMcpTokens(userId);
+export async function createMcpToken(userId: string, name: string, now = Date.now()): Promise<McpTokenView & { token: string }> {
+  const existing = await listMcpTokens(userId, now);
   if (existing.length >= MAX_MCP_TOKENS) throw new TooManyTokens(`${MAX_MCP_TOKENS} jetons au plus : révoque d'abord un jeton qui ne sert plus.`);
   const { token, hash } = newMcpToken();
   const row = unwrap<Row>(
-    await db().from("mcp_tokens").insert({ owner: userId, name, token_hash: hash }).select("id, name, created_at, last_used_at").single(),
+    await db()
+      .from("mcp_tokens")
+      .insert({ owner: userId, name, token_hash: hash, expires_at: new Date(now + MCP_TOKEN_TTL_DAYS * 86_400_000).toISOString() })
+      .select(FIELDS)
+      .single(),
   );
   return { ...view(row), token };
 }
@@ -69,12 +81,13 @@ export async function revokeMcpToken(userId: string, id: string): Promise<boolea
   return deleted.length > 0;
 }
 
-/** L'utilisateur à qui appartient le jeton, ou null s'il est inconnu ou révoqué. */
+/** L'utilisateur à qui appartient le jeton, ou null s'il est inconnu, révoqué ou expiré. */
 export async function verifyMcpToken(token: string, now = Date.now()): Promise<{ userId: string; tokenId: string } | null> {
-  const row = unwrap<{ id: string; owner: string; last_used_at: string | null } | null>(
-    await db().from("mcp_tokens").select("id, owner, last_used_at").eq("token_hash", hashToken(token)).maybeSingle(),
+  // Recherche par hachage (index unique) : pas de comparaison de la valeur en clair, donc pas de fuite par le temps de réponse.
+  const row = unwrap<{ id: string; owner: string; last_used_at: string | null; expires_at: string } | null>(
+    await db().from("mcp_tokens").select("id, owner, last_used_at, expires_at").eq("token_hash", hashToken(token)).maybeSingle(),
   );
-  if (!row) return null;
+  if (!row || Date.parse(row.expires_at) <= now) return null;
   if (!row.last_used_at || now - Date.parse(row.last_used_at) > LAST_USED_STEP_MS) {
     // Simple information pour l'utilisateur : un échec ici ne doit pas bloquer la lecture.
     await db().from("mcp_tokens").update({ last_used_at: new Date(now).toISOString() }).eq("id", row.id).eq("owner", row.owner);

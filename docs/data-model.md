@@ -146,6 +146,7 @@ erDiagram
     text token_hash "unique, SHA-256"
     text name
     timestamptz last_used_at
+    timestamptz expires_at "90 jours"
   }
 ```
 
@@ -186,7 +187,7 @@ Le serveur les lit à la demande (`lib/gcal.ts`, `lib/hyperplanning.ts`).
 | `stripe_events` | Événements Stripe déjà appliqués (idempotence) | `lib/billing.ts` |
 | `usage` | Chaque appel à Claude : modèle, jetons, coût. `kind` : `interpret`, `answer`, `mail`, `note` (012) | `lib/usage.ts` |
 | `google_link_tokens` | Jetons à usage unique (10 min) pour relier Google depuis l'app, hachés | `lib/googleLink.ts` |
-| `mcp_tokens` (012) | Jetons personnels du serveur MCP, hachés ; nom choisi, dernière utilisation | `lib/mcpTokens.ts` |
+| `mcp_tokens` (012) | Jetons personnels du serveur MCP, hachés ; nom choisi, dernière utilisation, expiration (90 jours) | `lib/mcpTokens.ts` |
 
 ## Migration 012 (ELIO-29)
 

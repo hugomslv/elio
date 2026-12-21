@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Token = { id: string; name: string; createdAt: string; lastUsedAt: string | null };
+type Token = { id: string; name: string; createdAt: string; lastUsedAt: string | null; expiresAt: string };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("fr-CH", { day: "numeric", month: "long" });
 
@@ -72,6 +72,7 @@ export function AiAccess() {
             <p>
               Ou, pour un connecteur sans en-tête (claude.ai) : <code>{`${endpoint}?token=${created}`}</code>
             </p>
+            <p>Il expire dans 90 jours. Garde cette adresse pour toi : elle donne accès à ta mémoire.</p>
           </div>
         </div>
       )}
@@ -80,7 +81,7 @@ export function AiAccess() {
           <li key={t.id}>
             <span>
               <strong>{t.name}</strong> · créé le {day(t.createdAt)}
-              {t.lastUsedAt ? ` · utilisé le ${day(t.lastUsedAt)}` : " · jamais utilisé"}
+              {t.lastUsedAt ? ` · utilisé le ${day(t.lastUsedAt)}` : " · jamais utilisé"} · expire le {day(t.expiresAt)}
             </span>
             <button type="button" className="link-button" onClick={() => revoke(t.id)} disabled={busy}>
               Révoquer

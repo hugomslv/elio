@@ -577,8 +577,12 @@ create table if not exists mcp_tokens (
   token_hash text not null unique,
   name text not null,                 -- « Claude », « ChatGPT »… choisi par l'utilisateur
   created_at timestamptz not null default now(),
-  last_used_at timestamptz
+  last_used_at timestamptz,
+  -- Durée de vie limitée : un jeton copié dans une URL (?token=) peut finir dans des journaux ; il expire de lui-même.
+  expires_at timestamptz not null default now() + interval '90 days'
 );
+-- Pour une base où une première version de cette migration (sans expiration) aurait déjà été passée.
+alter table mcp_tokens add column if not exists expires_at timestamptz not null default now() + interval '90 days';
 create index if not exists mcp_tokens_owner on mcp_tokens (owner, created_at);
 
 alter table mcp_tokens enable row level security;

@@ -4,7 +4,7 @@
 # Secrets du repo à créer (Settings > Secrets and variables > Actions) :
 #   ELIO_API_URL : adresse du serveur, ex. https://elio.vercel.app (sans / final)
 #   CRON_SECRET  : la même valeur que la variable CRON_SECRET sur Vercel
-# Le repo est public, ses logs aussi : la route ne renvoie que des compteurs ({ ran, failed }), jamais de données.
+# Le repo est public, ses logs aussi : la route ne renvoie que des compteurs ({ ran, failed, incomplete, receipts }), jamais de données.
 name: Tick des routines
 
 on:

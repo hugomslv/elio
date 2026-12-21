@@ -34,20 +34,31 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 | ELIO-13 | Build iPhone (eas.json, dev client), check-env, /api/health, all_migrations.sql, guide docs/mise-en-route.md | #14 | Fait |
 | ELIO-14/15/17 | Reçus Expo, jeton retiré sur 401, réglages atomiques, intro liée au compte, tick par lots | #12 | Fait |
 
-## Sprint 4 (proposé)
+## Sprint 4 (21.12.2026)
+
+| Ticket | Sujet | PR | État |
+| --- | --- | --- | --- |
+| ELIO-20 | Design v2 « Verre de nuit » sur toute l'app, onglet Agenda | #20 | Fait |
+| ELIO-31 | Mascotte Elio animée (logo C « En orbite », 5 expressions, regard qui suit) | #21 | Fait |
+| ELIO-29 | Structure de la base (docs/data-model.md), mémoire markdown, serveur MCP, notes dictées | #18 | Fait |
+| ELIO-26 | iCloud et Outlook en plus de Google Agenda | #19 | Fait |
+| ELIO-25 | Widget to-do sur l'écran d'accueil | #16 | Fait |
+| ELIO-27 | Photos, souvenirs et liens sur les fiches personnes | #17 | Fait |
+
+## Sprint 5 (proposé)
 
 | Ticket | Sujet |
 | --- | --- |
-| ELIO-20 | Nouvelle direction artistique (noir, futuriste, néon) une fois les maquettes validées par joe |
-| ELIO-25 | **Demande joe** : widget to-do sur l'écran d'accueil iPhone (cocher depuis le widget si possible) |
-| ELIO-26 | **Demande joe** : autres agendas en plus de Google (iCloud via CalDAV, Outlook), tout synchronisé dans les deux sens |
-| ELIO-27 | **Demande joe** : fiches personnes avec photos, souvenirs et liens (TikTok, inspi), liens cliquables vers d'autres personnes ; idées cadeaux moins détaillées |
-| ELIO-28 | **Demande joe** : notes dictées à la voix, titre trouvé seul, liens automatiques vers personnes et notes ; graphe avec titres et tri |
-| ELIO-21 | Premier vrai test sur l'iPhone de joe : corriger tout ce qui coince (comptes créés, build EAS) |
-| ELIO-22 | Mails : validation demandée pour un rendez-vous venant d'un expéditeur inconnu ; Gmail en push (Pub/Sub) au lieu de 15 min |
-| ELIO-23 | Telegram : file de travail pour ne perdre aucun message, confirmation avant liaison, limite de débit |
-| ELIO-16 | Notes : brouillon local, nettoyage des notes vides orphelines |
+| ELIO-21 | Premier vrai test sur l'iPhone de joe : corriger tout ce qui coince |
+| ELIO-32 | **Demande joe** : dashboard web sur ordinateur (to-do, agenda, personnes, notes, graphe) |
+| ELIO-33 | MCP : connexion OAuth (plus de jeton dans l'URL), ouverture à d'autres apps |
+| ELIO-34 | Vraie dictée dans l'orbe (reconnaissance vocale native, build EAS) et halo qui suit la voix |
+| ELIO-35 | Rappels à l'heure (tasks.remind_at) remplis par Elio et envoyés par le tick |
+| ELIO-36 | Routines pour les comptes iCloud/Outlook seuls ; message clair si la clé des agendas change |
+| ELIO-22 | Mails : validation pour un rendez-vous d'un expéditeur inconnu ; Gmail en push |
+| ELIO-23 | Telegram : file de travail, confirmation avant liaison, limite de débit |
 | ELIO-24 | Passage à Expo SDK 59 (Expo Go change début janvier 2027) |
+| ELIO-16 | Notes : brouillon local, nettoyage des notes vides orphelines |
 
 ## Plus tard
 

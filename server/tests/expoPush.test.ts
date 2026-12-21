@@ -4,8 +4,10 @@ import {
   chunk,
   EXPO_BATCH_SIZE,
   isExpoPushToken,
+  MAX_TOKENS_PER_USER,
   parseSendResponse,
   readTickets,
+  tokensToPrune,
   type ExpoTicket,
 } from "@/lib/expoPush-core";
 
@@ -86,5 +88,21 @@ describe("parseSendResponse", () => {
     expect(parseSendResponse(null)).toBeNull();
     expect(parseSendResponse({ data: [{ status: "bizarre" }] })).toBeNull();
     expect(parseSendResponse({ data: [null] })).toBeNull();
+  });
+});
+
+describe("tokensToPrune", () => {
+  const row = (i: number, day: number) => ({ token: tok(i), last_used_at: new Date(Date.UTC(2026, 11, day)).toISOString() });
+
+  it("ne retire rien sous la limite", () => {
+    expect(MAX_TOKENS_PER_USER).toBe(10);
+    expect(tokensToPrune([row(1, 1), row(2, 2)])).toEqual([]);
+    expect(tokensToPrune([])).toEqual([]);
+  });
+
+  it("garde les plus récemment confirmés", () => {
+    const rows = [row(1, 3), row(2, 1), row(3, 5), row(4, 2)];
+    expect(tokensToPrune(rows, 2)).toEqual([tok(4), tok(2)]);
+    expect(tokensToPrune(Array.from({ length: 12 }, (_, i) => row(i, i + 1)))).toEqual([tok(1), tok(0)]);
   });
 });

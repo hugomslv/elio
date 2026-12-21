@@ -4,6 +4,9 @@
 /** Expo accepte au plus 100 messages par requête. */
 export const EXPO_BATCH_SIZE = 100;
 
+/** Au plus 10 appareils par compte : au-delà, les jetons les moins récemment confirmés sont retirés. */
+export const MAX_TOKENS_PER_USER = 10;
+
 /** Jeton renvoyé par getExpoPushTokenAsync : « ExponentPushToken[…] » (ou l'ancien « ExpoPushToken[…] »). */
 const TOKEN_RE = /^Expo(nent)?PushToken\[[^\]\s]{1,200}\]$/;
 
@@ -62,4 +65,15 @@ export function parseSendResponse(json: unknown): ExpoTicket[] | null {
   return data.every((t) => t && typeof t === "object" && ((t as ExpoTicket).status === "ok" || (t as ExpoTicket).status === "error"))
     ? (data as ExpoTicket[])
     : null;
+}
+
+/**
+ * Jetons à retirer pour ne garder que les `max` plus récemment confirmés (last_used_at, ISO 8601).
+ * Borne le nombre d'envois par compte : un compte ne peut pas accumuler des milliers de jetons.
+ */
+export function tokensToPrune(rows: readonly { token: string; last_used_at: string }[], max = MAX_TOKENS_PER_USER): string[] {
+  return [...rows]
+    .sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at))
+    .slice(max)
+    .map((r) => r.token);
 }

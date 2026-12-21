@@ -1,0 +1,55 @@
+# Vérifications automatiques à chaque push et à chaque PR : types, tests, build.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Serveur (types, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    # Valeurs factices : le build ne contacte aucun service, mais certains modules lisent ces variables.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://ci.supabase.example
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: ci-service-role-key
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: npx next build
+
+  mobile:
+    name: App mobile (types)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # hashFiles n'est pas disponible au niveau du job : on teste la présence du dossier dans chaque étape.
+      - uses: actions/setup-node@v7
+        if: hashFiles('mobile/package.json') != ''
+        with:
+          node-version: lts/*
+      - if: hashFiles('mobile/package.json') != ''
+        working-directory: mobile
+        run: npm ci
+      - if: hashFiles('mobile/package.json') != ''
+        working-directory: mobile
+        run: npx tsc --noEmit

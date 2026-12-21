@@ -1,9 +1,9 @@
 // Champ « Lien iCal de ton école (HyperPlanning) » avec une aide repliable.
 
-import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { type, useTheme } from "../theme";
+import { font, glass, type, useTheme } from "../theme";
+import { Icon } from "./Icon";
 
 const HELP = [
   "Ouvre ton emploi du temps dans HyperPlanning (souvent sur le site ou l'espace élève de ton école).",
@@ -44,13 +44,13 @@ export function IcalField({
         textContentType="URL"
         returnKeyType="done"
         selectionColor={p.accent}
-        style={[styles.input, { backgroundColor: p.surface, borderColor: p.line, color: p.ink }]}
+        style={[styles.input, glass(p), { color: p.ink }]}
         accessibilityLabel="Lien iCal de ton école"
       />
       <Pressable onPress={toggle} hitSlop={8} style={styles.helpToggle} accessibilityRole="button" accessibilityState={{ expanded: open }}>
-        <Ionicons name="help-circle-outline" size={17} color={p.school} />
-        <Text style={[type.footnote, { color: p.school, fontWeight: "600" }]}>Où trouver ce lien ?</Text>
-        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={14} color={p.school} />
+        <Icon name="alert" size={16} color={p.school} />
+        <Text style={[type.footnote, { color: p.school, fontFamily: font.semibold }]}>Où trouver ce lien ?</Text>
+        <Icon name="down" size={14} color={p.school} style={open ? styles.flip : undefined} />
       </Pressable>
       {open ? (
         <View style={[styles.help, { backgroundColor: p.schoolSoft }]}>
@@ -70,9 +70,10 @@ export function IcalField({
 }
 
 const styles = StyleSheet.create({
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16 },
+  input: { borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, fontSize: 16, fontFamily: font.regular },
   helpToggle: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 10, alignSelf: "flex-start" },
   help: { borderRadius: 16, padding: 14, marginTop: 10, gap: 8 },
   helpLine: { flexDirection: "row", gap: 10 },
-  helpNumber: { fontWeight: "800", width: 12 },
+  helpNumber: { fontFamily: font.monoSemibold, width: 12 },
+  flip: { transform: [{ rotate: "180deg" }] },
 });

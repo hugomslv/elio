@@ -1,9 +1,13 @@
-// Racine : session, thème clair/sombre, données partagées, garde de connexion et introduction.
+// Racine : polices, session, thème sombre (DA v2), données partagées, garde de connexion et introduction.
 
-import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
+import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from "@expo-google-fonts/geist";
+import { GeistMono_400Regular, GeistMono_500Medium, GeistMono_600SemiBold } from "@expo-google-fonts/geist-mono";
+import { Unbounded_500Medium, Unbounded_600SemiBold, Unbounded_700Bold } from "@expo-google-fonts/unbounded";
+import { useFonts } from "expo-font";
+import { DarkTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, type ReactNode } from "react";
-import { useColorScheme, View } from "react-native";
+import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ChatProvider } from "../lib/chat";
@@ -14,27 +18,23 @@ import { SessionProvider, useSession } from "../lib/session";
 import { PendingShareProvider, ShareIntentRoot, useShareCapture } from "../lib/share";
 import { TodayProvider } from "../lib/today";
 import { usePushRegistration } from "../lib/usePushRegistration";
-import { dark, light, useTheme } from "../theme";
+import { palette, useTheme } from "../theme";
 
 SplashScreen.preventAutoHideAsync();
 
 /** Pile de navigation : connexion, introduction ou app, selon la session et le profil. */
 function AppStack({ signedIn, onboarding }: { signedIn: boolean; onboarding: boolean }) {
   const p = useTheme();
-  /** En-tête discret des écrans de détail (fiche personne, note). */
-  const detailHeader = {
-    headerShown: true,
-    title: "",
-    headerShadowVisible: false,
-    headerTintColor: p.accent,
-    headerStyle: { backgroundColor: p.bg },
-  };
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
       <Stack.Protected guard={signedIn && !onboarding}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="person/[id]" options={{ ...detailHeader, headerBackTitle: "Retour" }} />
-        <Stack.Screen name="note/[id]" options={{ ...detailHeader, headerBackTitle: "Notes" }} />
+        {/* Les écrans de détail ont leur propre barre du haut (boutons ronds en verre). */}
+        <Stack.Screen name="person/[id]" />
+        <Stack.Screen name="note/[id]" />
+        <Stack.Screen name="mail" />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="talk" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom" }} />
         <Stack.Screen name="graph" options={{ animation: "fade_from_bottom" }} />
         <Stack.Screen name="notifications" options={{ presentation: "modal" }} />
         <Stack.Screen name="share" options={{ presentation: "modal" }} />
@@ -82,25 +82,39 @@ function UserData({ userId, children }: { userId: string; children: ReactNode })
   );
 }
 
+/** Thème de la navigation, accordé à la DA v2 (l'app est toujours sombre). */
+const navTheme = {
+  ...DarkTheme,
+  colors: { ...DarkTheme.colors, primary: palette.accent, background: palette.bg, card: palette.bg, text: palette.ink, border: palette.line },
+};
+
 function Root() {
   const { session, ready } = useSession();
-  const scheme = useColorScheme();
-  const p = scheme === "dark" ? dark : light;
-  const base = scheme === "dark" ? DarkTheme : DefaultTheme;
-  const navTheme = {
-    ...base,
-    colors: { ...base.colors, primary: p.accent, background: p.bg, card: p.bg, text: p.ink, border: p.line },
-  };
+  // Polices chargées sous l'écran de lancement : il ne disparaît qu'une fois tout prêt.
+  const [fontsLoaded, fontError] = useFonts({
+    Unbounded_500Medium,
+    Unbounded_600SemiBold,
+    Unbounded_700Bold,
+    Geist_400Regular,
+    Geist_500Medium,
+    Geist_600SemiBold,
+    Geist_700Bold,
+    GeistMono_400Regular,
+    GeistMono_500Medium,
+    GeistMono_600SemiBold,
+  });
+  // Une police qui ne charge pas ne bloque pas l'app : le texte retombe sur la police système.
+  const fontsReady = fontsLoaded || !!fontError;
 
   useEffect(() => {
-    if (ready && !session) SplashScreen.hideAsync();
-  }, [ready, session]);
+    if (ready && fontsReady && !session) SplashScreen.hideAsync();
+  }, [ready, fontsReady, session]);
 
-  if (!ready) return null;
+  if (!ready || !fontsReady) return null;
 
   return (
     <ThemeProvider value={navTheme}>
-      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <StatusBar style="light" />
       {session ? (
         <UserData userId={session.user.id}>
           <SignedIn />

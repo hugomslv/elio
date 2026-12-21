@@ -1,22 +1,29 @@
 import { Text, View } from "react-native";
-import { avatarColor, initials } from "../lib/format";
+import { initials } from "../lib/format";
+import { font, useTheme } from "../theme";
 
-/** Rond coloré avec les initiales ; la couleur dépend du nom. */
-export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
+/** Rond au contour fin avec les initiales (Unbounded). Gris par défaut, cyan pour mettre quelqu'un en avant. */
+export function Avatar({ name, size = 44, highlight = false }: { name: string; size?: number; highlight?: boolean }) {
+  const p = useTheme();
+  const c = highlight ? p.accent : p.neutral;
   return (
     <View
       style={{
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: avatarColor(name),
+        borderWidth: 1.5,
+        borderColor: c,
+        backgroundColor: highlight ? p.accentSoft : p.neutralSoft,
         alignItems: "center",
         justifyContent: "center",
       }}
       accessibilityElementsHidden
       importantForAccessibility="no"
     >
-      <Text style={{ color: "white", fontWeight: "700", fontSize: size * 0.38 }}>{initials(name)}</Text>
+      <Text style={{ color: c, fontFamily: font.display, fontSize: size * 0.36 }} maxFontSizeMultiplier={1}>
+        {initials(name)}
+      </Text>
     </View>
   );
 }

@@ -1,82 +1,104 @@
-// Bas d'écran : la zone pour parler à Elio, posée au-dessus de la barre d'onglets.
-// Quand le clavier est ouvert, les onglets s'effacent et la zone remonte avec lui.
+// Barre d'onglets flottante en verre (maquette v2) : Aujourd'hui, Agenda, [orbe Parler], Personnes, Notes.
+// L'orbe au centre ouvre l'écran Parler. La barre se pose au-dessus du contenu : les écrans gardent
+// de la place en bas avec useDockSpace(). Elle s'efface quand le clavier est ouvert.
 
-import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/tabs";
-import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useKeyboardHeight } from "../lib/useKeyboardHeight";
-import { useTheme } from "../theme";
-import { Composer } from "./Composer";
+import { font, useTheme } from "../theme";
+import { Glass } from "./Glass";
+import { Icon, type IconName } from "./Icon";
+import { Orb } from "./Orb";
 
-type IconName = ComponentProps<typeof Ionicons>["name"];
+/** Icône de chaque onglet, par nom de route. */
+const ICONS: Record<string, IconName> = { index: "sun", agenda: "cal", people: "people", notes: "note" };
 
-/** Icône (contour / plein) de chaque onglet, par nom de route. */
-const ICONS: Record<string, [IconName, IconName]> = {
-  index: ["sunny-outline", "sunny"],
-  mail: ["mail-outline", "mail"],
-  people: ["people-outline", "people"],
-  notes: ["document-text-outline", "document-text"],
-  settings: ["settings-outline", "settings"],
-};
+const BAR = 66;
 
-/** Onglets où l'on peut parler à Elio. */
-const WITH_COMPOSER = new Set(["index", "people"]);
+/** Place à laisser sous le contenu d'un onglet pour qu'il ne passe pas sous la barre. */
+export function useDockSpace(): number {
+  const insets = useSafeAreaInsets();
+  return BAR + Math.max(insets.bottom, 14) + 40;
+}
+
+/** Le gros bouton central : l'orbe et le micro. */
+function TalkButton() {
+  const p = useTheme();
+  return (
+    <Pressable
+      onPress={() => router.push("/talk")}
+      style={({ pressed }) => [styles.talk, pressed && { transform: [{ scale: 0.94 }] }]}
+      accessibilityRole="button"
+      accessibilityLabel="Parler à Elio"
+    >
+      <Orb size={60}>
+        <Icon name="mic" size={24} color={p.onAccent} strokeWidth={2} />
+      </Orb>
+    </Pressable>
+  );
+}
 
 export function Dock({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const p = useTheme();
   const keyboard = useKeyboardHeight();
-  const current = state.routes[state.index].name;
+  if (keyboard > 0) return null;
 
-  // Les réponses s'affichent sur Aujourd'hui : on y revient après un envoi.
-  const showToday = () => current !== "index" && router.navigate("/");
+  const tabs = state.routes.map((route, index) => {
+    const focused = index === state.index;
+    const label = descriptors[route.key].options.title ?? route.name;
+    const color = focused ? p.accent : p.ink3;
+    const onPress = () => {
+      const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+      if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+    };
+    return (
+      <Pressable
+        key={route.key}
+        onPress={onPress}
+        style={styles.tab}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: focused }}
+        accessibilityLabel={label}
+      >
+        <Icon name={ICONS[route.name] ?? "note"} size={22} color={color} />
+        <Text style={[styles.label, { color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+          {label}
+        </Text>
+        <View style={[styles.dot, focused && { backgroundColor: p.accent }]} />
+      </Pressable>
+    );
+  });
+  const half = Math.ceil(tabs.length / 2);
 
   return (
-    <View style={[styles.dock, { backgroundColor: p.bg }]}>
-      {WITH_COMPOSER.has(current) ? (
-        <View style={styles.composer}>
-          <Composer onSent={showToday} />
+    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 14) }]} pointerEvents="box-none">
+      {/* Fondu vers le noir pour que le contenu disparaisse proprement sous la barre (pas un halo). */}
+      <LinearGradient colors={["rgba(5, 6, 8, 0)", p.bg]} locations={[0, 0.55]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <Glass style={styles.bar}>
+        <View style={styles.row} accessibilityRole="tablist">
+          {tabs.slice(0, half)}
+          <View style={styles.talkSlot} />
+          {tabs.slice(half)}
         </View>
-      ) : null}
-      {keyboard > 0 ? (
-        <View style={{ height: keyboard + 8 }} />
-      ) : (
-        <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom, 12) }]} accessibilityRole="tablist">
-          {state.routes.map((route, index) => {
-            const focused = index === state.index;
-            const { options } = descriptors[route.key];
-            const label = options.title ?? route.name;
-            const [outline, filled] = ICONS[route.name] ?? ["ellipse-outline", "ellipse"];
-            const onPress = () => {
-              const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-              if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-            };
-            return (
-              <Pressable
-                key={route.key}
-                onPress={onPress}
-                style={[styles.tab, focused && { backgroundColor: p.surface2 }]}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: focused }}
-                accessibilityLabel={label}
-              >
-                <Ionicons name={focused ? filled : outline} size={18} color={focused ? p.ink : p.ink3} />
-                {/* Cinq onglets : seul l'onglet actif montre son nom, pour garder une barre légère. */}
-                {focused ? <Text style={[styles.label, { color: p.ink }]}>{label}</Text> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
+      </Glass>
+      <View style={[styles.talkWrap, { bottom: Math.max(insets.bottom, 14) + BAR - 36 }]} pointerEvents="box-none">
+        <TalkButton />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dock: { paddingTop: 10 },
-  composer: { paddingHorizontal: 16 },
-  tabs: { flexDirection: "row", justifyContent: "center", gap: 6, paddingTop: 10 },
-  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 99 },
-  label: { fontSize: 14, fontWeight: "600" },
+  wrap: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 14, paddingTop: 40 },
+  bar: { height: BAR, borderRadius: BAR / 2 },
+  row: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingHorizontal: 4 },
+  tab: { flex: 1, alignItems: "center", gap: 4, paddingTop: 8, minHeight: 56 },
+  label: { fontFamily: font.medium, fontSize: 10.5, letterSpacing: 0.1 },
+  dot: { width: 4, height: 4, borderRadius: 2 },
+  talkSlot: { width: 72 },
+  talkWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  talk: { width: 64, height: 64, alignItems: "center", justifyContent: "center", borderRadius: 32 },
 });

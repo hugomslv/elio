@@ -46,7 +46,8 @@ export function mailActions(
 ): Action[] {
   const out: Action[] = [];
   const seen: Busy[] = [...ctx.busy];
-  for (const e of a.events.slice(0, 3)) {
+  for (const e of a.events) {
+    if (seen.length - ctx.busy.length >= 3) break;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date) || !/^\d{2}:\d{2}$/.test(e.start)) continue;
     const start = ctx.toMs(e.date, e.start);
     if (!Number.isFinite(start) || start < ctx.now || isDuplicateEvent(seen, { title: e.title, start })) continue;
@@ -54,7 +55,8 @@ export function mailActions(
     out.push({ type: "add_event", title: e.title, date: e.date, start: e.start, end: e.end, durationMin: e.durationMin, people: e.people });
   }
   const tasks = [...ctx.tasks];
-  for (const t of a.tasks.slice(0, 3)) {
+  for (const t of a.tasks) {
+    if (tasks.length - ctx.tasks.length >= 3) break;
     if (!t.title.trim() || isDuplicateTask(tasks, t.title)) continue;
     tasks.push({ title: t.title });
     out.push({

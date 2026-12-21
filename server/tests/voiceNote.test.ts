@@ -36,6 +36,7 @@ describe("nettoyage", () => {
       tags: ["voyage"],
     });
     expect(finishVoiceNote({ title: "x", text: "   ", tags: [] }, people, notes)).toBeNull();
+    expect(finishVoiceNote({ title: "x", text: "a".repeat(20_001), tags: [] }, people, notes)).toBeNull();
   });
 });
 

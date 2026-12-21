@@ -66,7 +66,10 @@ export type TaskRow = {
   postpone_count: number;
   scheduled_start: string | null;
   scheduled_end: string | null;
+  /** Id de l'événement dans l'agenda qui le porte (nom historique : Google à l'origine). */
   gcal_event_id: string | null;
+  /** Agenda qui porte l'événement (migration 013) ; null = Google. */
+  calendar_provider?: "google" | "icloud" | "outlook" | null;
 };
 
 export function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {

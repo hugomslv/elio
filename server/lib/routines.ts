@@ -34,6 +34,8 @@ export async function todayPlan(ctx: Ctx, now = Date.now(), today = todayLocal(n
   return {
     date: today,
     googleConnected: !!ctx.google,
+    /** Au moins un agenda relié (Google, iCloud ou Outlook, ELIO-26) : loadBusy a déjà lu les comptes. */
+    calendarConnected: !!ctx.google || !!ctx.calendars?.length,
     tasks: todays
       .map((t) => ({
         id: t.id,

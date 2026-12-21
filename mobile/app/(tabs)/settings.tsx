@@ -7,6 +7,7 @@ import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CalendarsSection } from "../../components/CalendarsSection";
 import { ElioMark } from "../../components/ElioMark";
 import { IcalField } from "../../components/IcalField";
 import { MoveModePicker, RhythmFields } from "../../components/RhythmFields";
@@ -417,6 +418,7 @@ export default function SettingsScreen() {
           />
         )}
       </Card>
+      <CalendarsSection />
       {profile ? <HyperPlanningSection /> : null}
 
       {profile ? <GmailSection /> : null}

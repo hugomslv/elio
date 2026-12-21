@@ -18,3 +18,32 @@ export async function listSchool(url: string | null, from: number, to: number): 
   }
   return out.sort((a, b) => a.start - b.start);
 }
+
+/** Vrai si le texte ressemble à un calendrier iCal (au moins l'en-tête VCALENDAR). */
+export function looksLikeIcal(text: string): boolean {
+  return /^\s*BEGIN:VCALENDAR/i.test(text) && /END:VCALENDAR\s*$/i.test(text);
+}
+
+/**
+ * Vérifie qu'un lien HyperPlanning se lit bien en iCal avant de l'enregistrer.
+ * Renvoie un message d'erreur clair pour l'utilisateur, ou null si tout va bien.
+ */
+export async function checkIcalUrl(url: string): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: "text/calendar" } });
+  } catch {
+    return "Impossible d'ouvrir ce lien HyperPlanning. Vérifie qu'il est complet et réessaie.";
+  }
+  if (!res.ok) return `HyperPlanning a répondu ${res.status} : le lien a peut-être expiré. Copie à nouveau le lien iCal depuis HyperPlanning.`;
+  const text = await res.text();
+  if (!looksLikeIcal(text)) {
+    return "Ce lien ne renvoie pas un agenda iCal. Dans HyperPlanning, choisis « Exporter > iCal » et copie ce lien-là.";
+  }
+  try {
+    await ical.async.parseICS(text);
+  } catch {
+    return "L'agenda HyperPlanning est illisible. Copie à nouveau le lien iCal et réessaie.";
+  }
+  return null;
+}

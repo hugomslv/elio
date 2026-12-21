@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import type { Profile } from "@/lib/db";
+import { looksLikeIcal } from "@/lib/hyperplanning";
+import { DEFAULT_SETTINGS } from "@/lib/planner";
+import { checkSettings, firstIssue, mergeSettings, ProfilePatch, profileView } from "@/lib/profile";
+
+const error = (body: unknown) => {
+  const r = ProfilePatch.safeParse(body);
+  return r.success ? null : firstIssue(r.error);
+};
+
+describe("PATCH /api/profile : validation", () => {
+  it("accepte un changement partiel valide", () => {
+    const r = ProfilePatch.parse({ first_name: "  Joe ", settings: { dayStart: "06:30", moveMode: "ask", bufferMin: 0 } });
+    expect(r).toEqual({ first_name: "Joe", settings: { dayStart: "06:30", moveMode: "ask", bufferMin: 0 } });
+  });
+
+  it("accepte null pour effacer le prénom ou le lien HyperPlanning", () => {
+    expect(ProfilePatch.parse({ first_name: null, hyperplanning_url: null })).toEqual({ first_name: null, hyperplanning_url: null });
+  });
+
+  it("refuse une heure mal formée", () => {
+    expect(error({ settings: { dayEnd: "25:00" } })).toMatch(/HH:MM/);
+    expect(error({ settings: { morningTime: "7h" } })).toMatch(/HH:MM/);
+  });
+
+  it("refuse une marge hors de 0-60", () => {
+    expect(error({ settings: { bufferMin: 61 } })).toMatch(/0 à 60/);
+    expect(error({ settings: { bufferMin: -5 } })).toMatch(/0 à 60/);
+    expect(error({ settings: { bufferMin: 7.5 } })).toMatch(/entier/);
+  });
+
+  it("refuse les valeurs inconnues de moveMode et schoolTasks", () => {
+    expect(error({ settings: { moveMode: "parfois" } })).toMatch(/auto/);
+    expect(error({ settings: { schoolTasks: "all" } })).toMatch(/small/);
+  });
+
+  it("refuse un repas qui finit avant de commencer", () => {
+    expect(error({ settings: { meals: [{ start: "13:00", end: "12:00" }] } })).toMatch(/finir après/);
+  });
+
+  it("refuse un lien HyperPlanning qui n'est pas en https", () => {
+    expect(error({ hyperplanning_url: "http://example.com/cal.ics" })).toMatch(/https/);
+    expect(error({ hyperplanning_url: "pas un lien" })).toMatch(/https/);
+    expect(error({ hyperplanning_url: "https://example.com/cal.ics" })).toBeNull();
+  });
+
+  it("refuse les champs inconnus (dont le refresh token Google)", () => {
+    expect(error({ google_refresh_token: "x" })).toMatch(/Champ inconnu/);
+    expect(error({ settings: { horizonDays: 30 } })).toMatch(/Champ inconnu/);
+  });
+
+  it("vérifie dayStart < dayEnd sur les réglages fusionnés", () => {
+    expect(checkSettings(mergeSettings({ dayEnd: "08:00" }, { dayStart: "09:00" }))).toMatch(/dayStart < dayEnd/);
+    expect(checkSettings(mergeSettings({}, { dayStart: "22:00" }))).toMatch(/dayStart < dayEnd/);
+    expect(checkSettings(mergeSettings({ dayEnd: "23:00" }, { dayStart: "08:00" }))).toBeNull();
+  });
+});
+
+describe("GET /api/profile", () => {
+  const profile: Profile = {
+    user_id: "u1",
+    first_name: "Joe",
+    timezone: "Europe/Zurich",
+    google_refresh_token: "secret-refresh",
+    google_calendar_id: "primary",
+    hyperplanning_url: null,
+    settings: { bufferMin: 5 },
+  };
+
+  it("fusionne les réglages avec les défauts et ne renvoie jamais le refresh token", () => {
+    const view = profileView(profile, "joe@example.com");
+    expect(view).toMatchObject({ firstName: "Joe", email: "joe@example.com", googleConnected: true, hyperplanningConnected: false });
+    expect(view.settings).toEqual({ ...DEFAULT_SETTINGS, bufferMin: 5 });
+    expect(view.settings).toMatchObject({ morningTime: "07:00", eveningTime: "21:00", moveMode: "auto", schoolTasks: "none" });
+    expect(JSON.stringify(view)).not.toContain("secret-refresh");
+  });
+});
+
+describe("lien HyperPlanning", () => {
+  it("reconnaît un calendrier iCal", () => {
+    expect(looksLikeIcal("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n")).toBe(true);
+    expect(looksLikeIcal("<!DOCTYPE html><html>Connexion</html>")).toBe(false);
+  });
+});

@@ -77,18 +77,7 @@ export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): P
   ]);
 
   const result = await interpret(ctx.userId, text, buildContext(ctx, now, tasks, people, busy));
-  const lines: string[] = [result.reply];
-  const state = { busy, tasks };
-  for (const action of result.actions) {
-    try {
-      const extra = await execute(ctx, action, state, now);
-      if (extra) lines.push(extra);
-    } catch (err) {
-      console.error("action failed", action, err);
-      const msg = (err as Error).message;
-      lines.push(msg === NO_GOOGLE ? NO_GOOGLE : `(Je n'ai pas pu faire « ${describe(action)} » : ${msg})`);
-    }
-  }
+  const lines: string[] = [result.reply, ...(await runActions(ctx, result.actions, { busy, tasks }, now))];
 
   const reply = [...new Set(lines.filter(Boolean))].join("\n");
   await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: reply });
@@ -96,6 +85,25 @@ export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): P
 }
 
 export type State = { busy: Busy[]; tasks: TaskRow[] };
+
+/**
+ * Exécute des actions (rendez-vous, tâches placées par le planificateur, fiches, notes) et renvoie les phrases à montrer.
+ * Une action qui échoue n'empêche pas les suivantes. Sert aux messages et aux mails (ELIO-18).
+ */
+export async function runActions(ctx: Ctx, actions: Action[], state: State, now = Date.now()): Promise<string[]> {
+  const lines: string[] = [];
+  for (const action of actions) {
+    try {
+      const extra = await execute(ctx, action, state, now);
+      if (extra) lines.push(extra);
+    } catch (err) {
+      console.error("action failed", action.type, err);
+      const msg = (err as Error).message;
+      lines.push(msg === NO_GOOGLE ? NO_GOOGLE : `(Je n'ai pas pu faire « ${describe(action)} » : ${msg})`);
+    }
+  }
+  return lines;
+}
 
 async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<string | null> {
   const today = todayLocal(now);

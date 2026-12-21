@@ -2,6 +2,7 @@
 // personnels (outlook.com, hotmail) : point d'accès « common ». Le refresh token est chiffré en base et
 // Microsoft en donne un nouveau à chaque rafraîchissement : on garde toujours le dernier.
 
+import { createHash } from "node:crypto";
 import type { Busy } from "../planner";
 import { TASK_PROPERTY, type CalendarProvider, type EventInput } from "./types";
 
@@ -132,17 +133,23 @@ export type OutlookAccount = {
   onRefreshToken: (refreshToken: string) => Promise<void>;
 };
 
-const cache = new Map<string, { token: string; exp: number }>();
+/**
+ * Jetons d'accès en mémoire, par compte. `source` : empreinte du refresh token qui l'a obtenu. Si la ligne a été
+ * reliée à un autre compte Microsoft (même id, nouveau refresh token), l'ancien jeton d'accès n'est pas réutilisé.
+ */
+const cache = new Map<string, { token: string; exp: number; source: string }>();
+
+const fingerprint = (refreshToken: string) => createHash("sha256").update(refreshToken).digest("hex");
 
 async function accessToken(acc: OutlookAccount): Promise<string> {
   const hit = cache.get(acc.id);
-  if (hit && hit.exp > Date.now() + 60_000) return hit.token;
+  if (hit && hit.source === fingerprint(acc.refreshToken) && hit.exp > Date.now() + 60_000) return hit.token;
   const json = await token({ refresh_token: acc.refreshToken, grant_type: "refresh_token", scope: MICROSOFT_SCOPES.join(" ") });
-  cache.set(acc.id, { token: json.access_token, exp: Date.now() + json.expires_in * 1000 });
   if (json.refresh_token && json.refresh_token !== acc.refreshToken) {
     acc.refreshToken = json.refresh_token;
     await acc.onRefreshToken(json.refresh_token);
   }
+  cache.set(acc.id, { token: json.access_token, exp: Date.now() + json.expires_in * 1000, source: fingerprint(acc.refreshToken) });
   return json.access_token;
 }
 

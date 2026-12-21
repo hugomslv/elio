@@ -4,10 +4,10 @@ import { Logo } from "../_components/Logo";
 
 export const metadata: Metadata = { title: "Connexion · Elio", robots: { index: false } };
 
-/** N'accepte qu'un chemin interne comme destination après connexion. */
+/** N'accepte qu'un chemin interne comme destination après connexion (« /\site.com » vaut « //site.com » pour le navigateur). */
 function safeNext(raw: string | string[] | undefined): string {
   const next = Array.isArray(raw) ? raw[0] : raw;
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/compte";
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/compte";
 }
 
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

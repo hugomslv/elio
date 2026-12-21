@@ -11,6 +11,7 @@ import {
   SHARE_LIMITS,
   SHARED_CLOSE,
   SHARED_OPEN,
+  shareLinkSource,
   ShareInputError,
   sniffImageType,
   summarizeSaved,
@@ -229,5 +230,12 @@ describe("summarizeSaved", () => {
     expect(summarizeSaved([note])[0].label).toHaveLength(60);
     const many: Action[] = Array.from({ length: 10 }, (_, i) => ({ type: "note", text: `note ${i}`, tags: [] }));
     expect(summarizeSaved(many)).toHaveLength(6);
+  });
+});
+
+describe("shareLinkSource (ELIO-27)", () => {
+  it("ne garde que le mot de l'utilisateur et le lien qu'il a partagé", () => {
+    expect(shareLinkSource({ note: "pour Léa", url: "https://www.tiktok.com/@x/video/1" })).toBe("pour Léa\nhttps://www.tiktok.com/@x/video/1");
+    expect(shareLinkSource({ note: null, url: null })).toBe("");
   });
 });

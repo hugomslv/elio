@@ -98,6 +98,22 @@ un brouillon à copier. Elio n'envoie jamais de message à ta place.
   de développement (`npx eas-cli@latest build --profile development --platform ios`, licence Apple requise)
   ou `npx expo run:ios` sur un Mac avec Xcode.
 
+## Fiches personnes : photos, souvenirs, liens
+
+Chaque fiche a une photo de profil, une galerie, des souvenirs (un moment, sa date, ses photos), des liens / inspi
+(TikTok, Instagram, YouTube, n'importe quel site, avec titre et image d'aperçu) et une simple liste d'« Idées ».
+Les relations et les `[[Nom]]` d'une fiche ouvrent la fiche liée. On peut aussi le dire à Elio en vrac
+(« super soirée raclette chez Léa hier », « garde https://… pour Tom ») : il range le souvenir ou le lien
+(un lien n'est rangé que s'il figure vraiment dans le message).
+
+1. Coller `server/supabase/migrations/014_people_media.sql` dans Supabase. Elle crée aussi le bucket Storage
+   **privé** `people` (JPEG, 5 Mo max). Si la création du bucket échoue, le créer à la main :
+   Storage > New bucket > `people`, non public, « Allowed MIME types » `image/jpeg`, limite 5 MB. Aucune policy à ajouter.
+2. Les photos sont rangées sous `<compte>/<personne>/<uuid>.jpg`. L'app les réduit (~300 Ko), le serveur vérifie
+   la fiche puis donne une URL d'envoi signée ; la lecture passe par des URL signées d'une heure.
+3. L'aperçu d'un lien est lu par le serveur (https public uniquement, 5 s, 256 Ko au plus) ; seuls le titre et
+   l'adresse de l'image sont gardés.
+
 ## Migrations de la base
 
 Chaque changement de schéma est un nouveau fichier `server/supabase/migrations/NNN_nom.sql` (ne jamais modifier un fichier existant).

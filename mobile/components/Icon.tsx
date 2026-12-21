@@ -40,6 +40,7 @@ const PATHS = {
   alert: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7.5v5.5M12 16.5h.01\"/>",
   minus: "<path d=\"M5 12h14\"/>",
   school: "<path d=\"M2 9l10-5 10 5-10 5z\"/><path d=\"M6 11v5c2 2 10 2 12 0v-5\"/>",
+  camera: "<path d=\"M4 8h3l2-3h6l2 3h3v11H4z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/>",
   user: "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c1-4 4-6 8-6s7 2 8 6\"/>",
 } as const;
 

@@ -1,4 +1,4 @@
-// Fiche d'une personne (maquette v2) : anniversaire, ce qu'il faut retenir, goûts, idées cadeaux,
+// Fiche d'une personne (maquette v2) : photo, anniversaire, à retenir, goûts, idées, photos, souvenirs, liens,
 // liens vers les autres proches (cliquables quand Elio les connaît) et notes qui en parlent.
 
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -6,6 +6,13 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "../../components/Avatar";
+import { Ideas } from "../../components/person/Ideas";
+import { Links } from "../../components/person/Links";
+import { Memories } from "../../components/person/Memories";
+import { MentionText } from "../../components/person/MentionText";
+import { PersonAvatar } from "../../components/person/PersonAvatar";
+import { Photos } from "../../components/person/Photos";
+import { usePersonPhotos } from "../../components/person/usePersonPhotos";
 import { Icon } from "../../components/Icon";
 import { NoteCard } from "../../components/NoteCard";
 import { Card, Chip, EmptyState, IconButton, SectionLabel, Title } from "../../components/ui";
@@ -34,6 +41,7 @@ export default function PersonScreen() {
   const { people, refresh } = usePeople();
   const person = people?.find((x) => x.id === id);
   const [notes, setNotes] = useState<PersonDetail["notes"]>([]);
+  const photos = usePersonPhotos(id);
 
   // Ouverte depuis une note, la fiche peut arriver avant la liste des personnes.
   useEffect(() => {
@@ -74,8 +82,6 @@ export default function PersonScreen() {
 
   const today = localIsoDate();
   const badge = birthdayBadge(person.birthday, today);
-  const empty =
-    !person.interests.length && !person.gift_ideas.length && !person.facts.length && !person.relations.length && !notes.length;
   const firstName = person.name.trim().split(/\s+/)[0];
   const meta = [
     person.grp,
@@ -90,16 +96,12 @@ export default function PersonScreen() {
     <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}>
       {top}
       <View style={styles.hero}>
-        <Avatar name={person.name} size={64} highlight={!!badge} />
+        <PersonAvatar name={person.name} size={64} state={photos} />
         <View style={{ flex: 1, gap: 8 }}>
           <Title size={24}>{person.name}</Title>
           {meta ? <Text style={[type.footnote, { color: p.ink2, fontSize: 13.5 }]}>{meta}</Text> : null}
         </View>
       </View>
-
-      {empty ? (
-        <EmptyState icon="spark" title="Encore rien à retenir" body={`Raconte à Elio ce que ${person.name} aime, il s'en souviendra.`} />
-      ) : null}
 
       {person.facts.length ? (
         <Section label="À retenir">
@@ -107,7 +109,7 @@ export default function PersonScreen() {
             {person.facts.map((f, i) => (
               <View key={`${i}-${f}`} style={styles.fact}>
                 <View style={[styles.bullet, { backgroundColor: p.ink3 }]} />
-                <Text style={[type.callout, { color: p.ink2, flex: 1 }]}>{f}</Text>
+                <MentionText text={f} people={people ?? []} style={[type.callout, { color: p.ink2, flex: 1 }]} />
               </View>
             ))}
           </View>
@@ -124,15 +126,11 @@ export default function PersonScreen() {
         </Section>
       ) : null}
 
-      {person.gift_ideas.length ? (
-        <Section label="Idées cadeaux">
-          <View style={styles.chips}>
-            {person.gift_ideas.map((g) => (
-              <Chip key={g} label={g} icon="gift" color={p.accent} />
-            ))}
-          </View>
-        </Section>
-      ) : null}
+      <Ideas personId={person.id} ideas={person.gift_ideas} onSaved={() => refresh()} />
+
+      <Photos state={photos} />
+      <Memories personId={person.id} people={people ?? []} />
+      <Links personId={person.id} />
 
       {person.relations.length ? (
         <Section label="Liens">

@@ -69,7 +69,11 @@ export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): P
 /** Réponse d'Elio et actions menées à bien (pour lister ce qui a été rangé, ex. partage ELIO-19). */
 export type Handled = { reply: string; done: Action[] };
 
-export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.now()): Promise<Handled> {
+/**
+ * `linkSource` : le texte écrit par l'utilisateur lui-même, seul endroit d'où un lien peut être rangé (person_link).
+ * Par défaut le message entier ; un partage ne donne que le mot de l'utilisateur et le lien qu'il a partagé.
+ */
+export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.now(), linkSource = text): Promise<Handled> {
   await db().from("messages").insert({ owner: ctx.userId, role: "user", text });
 
   // « oui » / « non » à une proposition de déplacement (réglage moveMode « ask ») : pas besoin de Claude.
@@ -87,7 +91,7 @@ export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.n
 
   const result = await interpret(ctx.userId, text, buildContext(ctx, now, tasks, people, busy));
   const done: Action[] = [];
-  const lines: string[] = [result.reply, ...(await runActions(ctx, result.actions, { busy, tasks, source: text }, now, done))];
+  const lines: string[] = [result.reply, ...(await runActions(ctx, result.actions, { busy, tasks, source: linkSource }, now, done))];
 
   const reply = [...new Set(lines.filter(Boolean))].join("\n");
   await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: reply });
@@ -97,7 +101,7 @@ export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.n
 export type State = {
   busy: Busy[];
   tasks: TaskRow[];
-  /** Le message d'origine : un lien n'est rangé que s'il y figure vraiment (ELIO-27). */
+  /** Texte écrit par l'utilisateur : un lien n'est rangé que s'il y figure vraiment (ELIO-27). Absent (mails) : aucun lien. */
   source?: string;
 };
 

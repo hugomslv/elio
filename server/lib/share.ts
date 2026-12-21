@@ -10,6 +10,7 @@ import {
   buildShareMessage,
   detectSourceFromText,
   normalizeApp,
+  shareLinkSource,
   summarizeSaved,
   type SavedItem,
   type ShareInput,
@@ -92,6 +93,6 @@ export async function handleShare(ctx: Ctx, input: ShareInput, now = Date.now())
   // Un lien seul n'a rien à lire : pas besoin d'un appel de plus.
   const reading = input.text || input.images.length ? await readShare(ctx, input, now) : null;
   const source = normalizeApp(reading?.app) ?? detectSourceFromText(input.text, input.url);
-  const { reply, done } = await handleMessageDetailed(ctx, buildShareMessage(input, reading, source), now);
+  const { reply, done } = await handleMessageDetailed(ctx, buildShareMessage(input, reading, source), now, shareLinkSource(input));
   return { source, saved: summarizeSaved(done), reply, draft: reading?.reply?.trim() || null };
 }

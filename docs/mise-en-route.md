@@ -39,12 +39,15 @@ c'est elle qui prend le plus de temps.
 
 1. Installe **Node.js LTS** (version 22.18 ou plus récente) depuis nodejs.org, bouton « LTS ».
 2. Ouvre le Terminal et vérifie : `node --version`.
-3. Récupère le code (étape 1 d'abord si le repo est déjà privé) :
+3. Récupère le code, **avant** de passer le repo en privé (étape 1) : tant qu'il est public, aucun mot de passe n'est demandé.
 
    ```bash
    git clone https://github.com/hugomslv/elio.git
    cd elio
    ```
+
+   Si le repo est déjà privé, le plus simple est **GitHub Desktop** (desktop.github.com) : connecte-toi avec ton compte
+   GitHub, puis **File** > **Clone repository** > `hugomslv/elio`.
 
 Toutes les commandes de ce guide se lancent depuis ce dossier `elio`.
 

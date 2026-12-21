@@ -2,10 +2,13 @@
 
 import ical from "node-ical";
 import type { Busy } from "./planner";
+import { safeFetch, UnsafeUrl } from "./safeFetch";
 
 export async function listSchool(url: string | null, from: number, to: number): Promise<Busy[]> {
   if (!url) return [];
-  const data = await ical.async.fromURL(url);
+  const res = await safeFetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: "text/calendar" } });
+  if (!res.ok) throw new Error(`HyperPlanning a répondu ${res.status}`);
+  const data = await ical.async.parseICS(await res.text());
   const out: Busy[] = [];
   for (const [key, item] of Object.entries(data)) {
     if (!item || item.type !== "VEVENT") continue;
@@ -17,4 +20,34 @@ export async function listSchool(url: string | null, from: number, to: number): 
     out.push({ id: `hp:${item.uid ?? key}`, title: summary, kind: "school", start, end });
   }
   return out.sort((a, b) => a.start - b.start);
+}
+
+/** Vrai si le texte ressemble à un calendrier iCal (au moins l'en-tête VCALENDAR). */
+export function looksLikeIcal(text: string): boolean {
+  return /^\s*BEGIN:VCALENDAR/i.test(text) && /END:VCALENDAR\s*$/i.test(text);
+}
+
+/**
+ * Vérifie qu'un lien HyperPlanning se lit bien en iCal avant de l'enregistrer.
+ * Renvoie un message d'erreur clair pour l'utilisateur, ou null si tout va bien.
+ */
+export async function checkIcalUrl(url: string): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await safeFetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: "text/calendar" } });
+  } catch (err) {
+    if (err instanceof UnsafeUrl) return "Ce lien ne pointe pas vers un site public. Copie le lien iCal donné par HyperPlanning.";
+    return "Impossible d'ouvrir ce lien HyperPlanning. Vérifie qu'il est complet et réessaie.";
+  }
+  if (!res.ok) return `HyperPlanning a répondu ${res.status} : le lien a peut-être expiré. Copie à nouveau le lien iCal depuis HyperPlanning.`;
+  const text = await res.text();
+  if (!looksLikeIcal(text)) {
+    return "Ce lien ne renvoie pas un agenda iCal. Dans HyperPlanning, choisis « Exporter > iCal » et copie ce lien-là.";
+  }
+  try {
+    await ical.async.parseICS(text);
+  } catch {
+    return "L'agenda HyperPlanning est illisible. Copie à nouveau le lien iCal et réessaie.";
+  }
+  return null;
 }

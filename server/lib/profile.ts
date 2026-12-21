@@ -1,0 +1,78 @@
+// Réglages modifiables par l'utilisateur : validation des changements et vue renvoyée aux apps.
+
+import { z } from "zod";
+import type { Profile } from "./db";
+import { DEFAULT_SETTINGS, type Settings } from "./planner";
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const time = (label: string) => z.string().regex(HHMM, `${label} : format attendu HH:MM (ex. 07:30)`);
+
+const meal = z
+  .object({ start: time("Début du repas"), end: time("Fin du repas") })
+  .strict()
+  .refine((m) => m.start < m.end, "Un repas doit finir après avoir commencé");
+
+/** Réglages du planificateur que l'utilisateur peut changer (tous optionnels : on envoie seulement ce qui change). */
+export const SettingsPatch = z
+  .object({
+    dayStart: time("Début de journée"),
+    dayEnd: time("Fin de journée"),
+    meals: z.array(meal).max(5, "5 repas au maximum"),
+    bufferMin: z.number().int("La marge est un nombre entier de minutes").min(0, "La marge va de 0 à 60 minutes").max(60, "La marge va de 0 à 60 minutes"),
+    morningTime: time("Heure du programme du matin"),
+    eveningTime: time("Heure du bilan du soir"),
+    moveMode: z.enum(["auto", "ask"], "moveMode vaut « auto » ou « ask »"),
+    schoolTasks: z.enum(["none", "small"], "schoolTasks vaut « none » ou « small »"),
+  })
+  .partial()
+  .strict();
+
+export const ProfilePatch = z
+  .object({
+    first_name: z
+      .string()
+      .trim()
+      .min(1, "Le prénom ne peut pas être vide")
+      .max(50, "Le prénom est trop long (50 caractères max.)")
+      .nullable(),
+    hyperplanning_url: z
+      .url({ protocol: /^https$/, error: "Le lien HyperPlanning doit être une adresse https://" })
+      .max(2000, "Le lien HyperPlanning est trop long")
+      .nullable(),
+    settings: SettingsPatch,
+  })
+  .partial()
+  .strict();
+
+export type ProfilePatch = z.infer<typeof ProfilePatch>;
+
+/** Réglages effectifs : défauts, puis ce qui est enregistré, puis le changement demandé. */
+export function mergeSettings(stored: Record<string, unknown>, patch: z.infer<typeof SettingsPatch> = {}): Settings {
+  return { ...DEFAULT_SETTINGS, ...(stored as Partial<Settings>), ...patch };
+}
+
+/** Vérifications qui portent sur plusieurs champs à la fois. Renvoie un message d'erreur, ou null. */
+export function checkSettings(s: Settings): string | null {
+  if (s.dayStart >= s.dayEnd) return "La journée doit commencer avant de finir (dayStart < dayEnd)";
+  return null;
+}
+
+/** Premier message d'erreur zod, lisible tel quel par l'utilisateur. */
+export function firstIssue(err: z.ZodError): string {
+  const issue = err.issues[0];
+  if (!issue) return "Réglages invalides";
+  if (issue.code === "unrecognized_keys") return `Champ inconnu : ${issue.keys.join(", ")}`;
+  return issue.message;
+}
+
+/** Ce que les apps voient du profil. Jamais le refresh token Google. */
+export function profileView(p: Profile, email: string | null) {
+  return {
+    firstName: p.first_name,
+    timezone: p.timezone,
+    email,
+    googleConnected: !!p.google_refresh_token,
+    hyperplanningConnected: !!p.hyperplanning_url,
+    settings: mergeSettings(p.settings),
+  };
+}

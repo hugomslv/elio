@@ -2,21 +2,41 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { db, unwrap } from "@/lib/db";
 import { exchangeCode } from "@/lib/gcal";
-import { currentUserId } from "@/lib/session";
+import { consumeToken, type TokenPurpose } from "@/lib/googleLink";
+import { callbackUrl, STATE_COOKIE } from "@/lib/googleOAuth";
+import { googleResultPage } from "@/lib/googlePage";
 
-/** Retour de Google : on garde le refresh token dans le profil de l'utilisateur connecté. */
+/**
+ * Retour de Google : le state désigne l'utilisateur (pas besoin du cookie de session, absent du navigateur
+ * ouvert par l'app). On garde le refresh token dans son profil.
+ */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const userId = await currentUserId();
-  const expected = (await cookies()).get("elio_oauth_state")?.value;
+  const state = url.searchParams.get("state");
+  const expected = (await cookies()).get(STATE_COOKIE)?.value;
+  const flow = state && state === expected ? await consumeToken(state, ["web", "app"]) : null;
+  if (!flow) return done(req, null, "expired");
+
   const code = url.searchParams.get("code");
-  if (!userId || !code || !expected || url.searchParams.get("state") !== expected) {
-    return NextResponse.redirect(new URL("/?google=erreur", req.url));
+  if (!code) return done(req, flow.purpose, url.searchParams.get("error") === "access_denied" ? "cancelled" : "error");
+
+  let token: string | undefined;
+  try {
+    token = await exchangeCode(code, callbackUrl(req));
+  } catch (err) {
+    console.error(err);
   }
-  const token = await exchangeCode(code, new URL("/api/google/callback", req.url).toString());
-  if (!token) return NextResponse.redirect(new URL("/?google=erreur", req.url));
-  unwrap(await db().from("profiles").update({ google_refresh_token: token }).eq("user_id", userId).select());
-  const res = NextResponse.redirect(new URL("/?google=ok", req.url));
-  res.cookies.delete("elio_oauth_state");
+  if (!token) return done(req, flow.purpose, "error");
+  unwrap(await db().from("profiles").update({ google_refresh_token: token }).eq("user_id", flow.userId).select("user_id"));
+  return done(req, flow.purpose, "connected");
+}
+
+/** Le site revient sur l'accueil ; l'app reçoit une page qui renvoie vers elio://. */
+function done(req: Request, origin: TokenPurpose | null, outcome: "connected" | "cancelled" | "expired" | "error") {
+  const res =
+    origin === "web"
+      ? NextResponse.redirect(new URL(`/?google=${outcome === "connected" ? "ok" : "erreur"}`, req.url))
+      : googleResultPage(outcome);
+  res.headers.append("set-cookie", `${STATE_COOKIE}=; Path=/api/google; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
   return res;
 }

@@ -4,6 +4,7 @@ import { answerFromNotes, interpret, type Action } from "./interpret";
 import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { createEvent as gCreate, listBusy, moveEvent as gMove, type GoogleAccount } from "./gcal";
 import { listSchool } from "./hyperplanning";
+import { answerPendingMoves, proposeMoves } from "./pendingMoves";
 import { DEFAULT_SETTINGS, findSlot, overlaps, resolveConflicts, type Busy, type FlexTask, type Move, type Settings } from "./planner";
 import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
 
@@ -61,6 +62,13 @@ export async function loadBusy(ctx: Ctx, now: number): Promise<Busy[]> {
 export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): Promise<string> {
   await db().from("messages").insert({ owner: ctx.userId, role: "user", text });
 
+  // « oui » / « non » à une proposition de déplacement (réglage moveMode « ask ») : pas besoin de Claude.
+  const answered = await answerPendingMoves(ctx, text, now);
+  if (answered) {
+    await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: answered });
+    return answered;
+  }
+
   const [tasks, people, busy] = await Promise.all([
     openTasks(ctx),
     db().from("people").select("name").eq("owner", ctx.userId).then(unwrap<{ name: string }[]>),
@@ -86,7 +94,7 @@ export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): P
   return reply;
 }
 
-type State = { busy: Busy[]; tasks: TaskRow[] };
+export type State = { busy: Busy[]; tasks: TaskRow[] };
 
 async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<string | null> {
   const today = todayLocal(now);
@@ -101,7 +109,8 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       const taskMap = new Map(state.tasks.map((t) => [t.id, toFlex(t)]));
       const moves = resolveConflicts({ start, end }, state.busy, taskMap, ctx.settings, now, today);
       state.busy.push({ id, title: a.title, kind: "fixed", start, end });
-      out.push(...(await applyMoves(ctx, moves, state)));
+      const move = ctx.settings.moveMode === "ask" ? proposeMoves : applyMoves;
+      out.push(...(await move(ctx, moves, state)));
       for (const name of a.people) {
         await upsertPerson(ctx, { name, facts: [`${a.title} le ${frDate(a.date)}`] });
       }
@@ -118,6 +127,7 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
             deadline: a.deadline,
             earliest: a.earliest,
             priority: a.priority,
+            school_ok: a.schoolOk,
           })
           .select()
           .single(),

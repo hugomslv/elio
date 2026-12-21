@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { loadCtx, type Ctx } from "./orchestrator";
 import { requireUser, Unauthorized } from "./session";
 
-/** Erreur avec un statut HTTP précis (403, 429...) et un message montrable à l'utilisateur. */
+/** Erreur montrable à l'utilisateur, avec son statut HTTP (400 réglage invalide, 404, 429 limite...). */
 export class HttpError extends Error {
   constructor(
     readonly status: number,

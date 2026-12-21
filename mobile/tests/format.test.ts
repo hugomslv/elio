@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import {
+  AVATAR_COLORS,
+  avatarColor,
+  birthdayBadge,
+  daysUntilBirthday,
+  formatDuration,
+  frenchDate,
+  frenchDayMonth,
+  initials,
+  localIsoDate,
+  matchesQuery,
+} from "../lib/format";
+
+describe("frenchDate", () => {
+  it("écrit le jour et le mois en français avec une majuscule", () => {
+    expect(frenchDate("2026-12-21")).toBe("Lundi 21 décembre");
+    expect(frenchDate("2026-08-15")).toBe("Samedi 15 août");
+    expect(frenchDate("2027-02-28")).toBe("Dimanche 28 février");
+  });
+
+  it("écrit « 1er » pour le premier du mois", () => {
+    expect(frenchDate("2027-01-01")).toBe("Vendredi 1er janvier");
+  });
+
+  it("formate jour et mois sans l'année", () => {
+    expect(frenchDayMonth("2004-03-09")).toBe("9 mars");
+    expect(frenchDayMonth("1999-05-01")).toBe("1er mai");
+  });
+
+  it("donne la date locale de l'appareil", () => {
+    expect(localIsoDate(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+  });
+});
+
+describe("anniversaires", () => {
+  it("compte les jours jusqu'au prochain anniversaire", () => {
+    expect(daysUntilBirthday("2004-12-21", "2026-12-21")).toBe(0);
+    expect(daysUntilBirthday("2004-12-22", "2026-12-21")).toBe(1);
+    expect(daysUntilBirthday("2004-01-10", "2026-12-21")).toBe(20);
+    expect(daysUntilBirthday("2004-12-20", "2026-12-21")).toBe(364);
+  });
+
+  it("fête le 29 février le 28 les années non bissextiles", () => {
+    expect(daysUntilBirthday("2004-02-29", "2027-02-27")).toBe(1);
+    expect(daysUntilBirthday("2004-02-29", "2028-02-27")).toBe(2);
+  });
+
+  it("n'affiche un badge que sous 30 jours", () => {
+    expect(birthdayBadge(null, "2026-12-21")).toBeNull();
+    expect(birthdayBadge("2000-12-21", "2026-12-21")).toBe("Anniv. aujourd'hui");
+    expect(birthdayBadge("2000-12-22", "2026-12-21")).toBe("Anniv. demain");
+    expect(birthdayBadge("2000-01-19", "2026-12-21")).toBe("Anniv. dans 29 jours");
+    expect(birthdayBadge("2000-01-20", "2026-12-21")).toBeNull();
+  });
+});
+
+describe("avatars", () => {
+  it("prend les initiales du premier et du dernier mot", () => {
+    expect(initials("Léa Martin")).toBe("LM");
+    expect(initials("  zoé ")).toBe("Z");
+    expect(initials("Jean Paul Dupont")).toBe("JD");
+    expect(initials("")).toBe("?");
+  });
+
+  it("donne une couleur stable de la palette", () => {
+    expect(avatarColor("Léa")).toBe(avatarColor("léa "));
+    expect(AVATAR_COLORS).toContain(avatarColor("Maman"));
+    const colors = new Set(["Léa", "Tom", "Maman", "Papa", "Noah", "Inès", "Hugo", "Sara"].map(avatarColor));
+    expect(colors.size).toBeGreaterThan(3);
+  });
+});
+
+describe("recherche et durées", () => {
+  const lea = { name: "Léa Martin", grp: "Famille", interests: ["escalade", "Thé"] };
+
+  it("ignore accents et casse", () => {
+    expect(matchesQuery(lea, "lea")).toBe(true);
+    expect(matchesQuery(lea, "FAMI")).toBe(true);
+    expect(matchesQuery(lea, "thé")).toBe(true);
+    expect(matchesQuery(lea, "  ")).toBe(true);
+    expect(matchesQuery(lea, "tom")).toBe(false);
+  });
+
+  it("formate les durées", () => {
+    expect(formatDuration(30)).toBe("30 min");
+    expect(formatDuration(60)).toBe("1 h");
+    expect(formatDuration(95)).toBe("1 h 35");
+  });
+});

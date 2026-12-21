@@ -1,6 +1,7 @@
 // Notes et liens côté base : création, modification, rétroliens, graphe.
 // La logique (quoi relier à quoi) vit dans links.ts ; ici on ne fait que lire et écrire.
 
+import { z } from "zod";
 import { db, unwrap, type Person } from "./db";
 import { buildGraph, normalize, noteTitle, planLinks, type Graph, type LinkRow, type NodeType, type NoteLite, type PersonLite, type Ref } from "./links";
 import type { Ctx } from "./orchestrator";
@@ -28,13 +29,13 @@ export function escapeLike(s: string): string {
 const quoted = (s: string) => `"${s.replace(/["\\]/g, (c) => `\\${c}`)}"`;
 
 /**
- * L'identifiant d'une route /api/.../[id] : dernier segment de l'URL.
+ * L'identifiant d'une route /api/.../[id] : dernier segment de l'URL, ou null s'il n'a pas la forme d'un uuid
+ * (la route répond alors 404, comme pour un élément qui n'existe pas).
  * (Le helper `route` ne transmet pas les params de Next ; on les lit ici sans toucher à api.ts.)
  */
-export function idFromUrl(req: Request): string {
+export function idFromUrl(req: Request): string | null {
   const id = decodeURIComponent(new URL(req.url).pathname.split("/").filter(Boolean).at(-1) ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("identifiant invalide");
-  return id;
+  return /^[0-9a-f-]{36}$/i.test(id) ? id : null;
 }
 
 async function allPeople(ctx: Ctx): Promise<PersonLite[]> {
@@ -66,7 +67,8 @@ export async function createNote(ctx: Ctx, text: string, tags: string[] = [], ti
     const placeholder = unwrap<NoteRow[]>(
       await db().from("notes").select(NOTE_LIST).eq("owner", ctx.userId).eq("text", "").ilike("title", escapeLike(cleanTitle)).limit(1),
     ).at(0);
-    if (placeholder) return updateNote(ctx, placeholder.id, { text, tags });
+    const filled = placeholder && (await updateNote(ctx, placeholder.id, { text, tags }));
+    if (filled) return filled;
   }
   const row = unwrap<NoteRow>(
     await db()
@@ -79,24 +81,41 @@ export async function createNote(ctx: Ctx, text: string, tags: string[] = [], ti
   return row;
 }
 
-export type NotePatch = { text?: string; title?: string | null; tags?: string[] };
+/** Corps accepté par POST /api/notes et PATCH /api/notes/[id] (tous les champs facultatifs). */
+export const notePatchSchema = z.object({
+  text: z.string().max(20_000).optional(),
+  title: z.string().max(200).nullable().optional(),
+  tags: z.array(z.string().max(50)).max(30).optional(),
+});
+export type NotePatch = z.infer<typeof notePatchSchema>;
 
-export async function updateNote(ctx: Ctx, id: string, patch: NotePatch): Promise<NoteRow> {
+/** Lit et valide le corps JSON d'une requête de note ; null s'il est invalide. */
+export async function readNotePatch(req: Request): Promise<NotePatch | null> {
+  const parsed = notePatchSchema.safeParse(await req.json().catch(() => undefined));
+  return parsed.success ? parsed.data : null;
+}
+
+/** Modifie une note de l'utilisateur ; null si elle n'existe pas (ou n'est pas à lui). */
+export async function updateNote(ctx: Ctx, id: string, patch: NotePatch): Promise<NoteRow | null> {
   const changes: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.text !== undefined) changes.text = patch.text;
   if (patch.title !== undefined) changes.title = patch.title?.trim() || null;
   if (patch.tags !== undefined) changes.tags = patch.tags;
-  const row = unwrap<NoteRow>(
-    await db().from("notes").update(changes).eq("id", id).eq("owner", ctx.userId).select(NOTE_LIST).single(),
+  const row = unwrap<NoteRow | null>(
+    await db().from("notes").update(changes).eq("id", id).eq("owner", ctx.userId).select(NOTE_LIST).maybeSingle(),
   );
+  if (!row) return null;
   if (patch.text !== undefined) await relink(ctx, row);
   return row;
 }
 
-export async function deleteNote(ctx: Ctx, id: string): Promise<void> {
-  unwrap(await db().from("notes").delete().eq("id", id).eq("owner", ctx.userId).select("id"));
+/** Supprime une note et ses liens ; false si elle n'existait pas. */
+export async function deleteNote(ctx: Ctx, id: string): Promise<boolean> {
+  const deleted = unwrap<{ id: string }[]>(await db().from("notes").delete().eq("id", id).eq("owner", ctx.userId).select("id"));
+  if (!deleted.length) return false;
   unwrap(await db().from("links").delete().eq("owner", ctx.userId).eq("from_type", "note").eq("from_id", id).select("id"));
   unwrap(await db().from("links").delete().eq("owner", ctx.userId).eq("to_type", "note").eq("to_id", id).select("id"));
+  return true;
 }
 
 /** Recalcule tous les liens sortants d'une note (on efface puis on réécrit). */

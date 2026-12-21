@@ -1,8 +1,8 @@
 // Ce qui tourne tout seul, pour chaque utilisateur : to-do du matin, bilan du soir, rappels d'anniversaire.
 // Tout se calcule dans le fuseau de l'utilisateur (profiles.timezone).
 
-import { connectedProfiles, db, unwrap, type Person, type TaskRow } from "./db";
-import { notify } from "./push";
+import { connectedProfiles, connectedProfilesPage, db, unwrap, type Person, type Profile, type TaskRow } from "./db";
+import { checkReceipts, notify, type ReceiptsReport } from "./push";
 import { applyMoves, loadBusy, loadCtx, openTasks, toFlex, type Ctx } from "./orchestrator";
 import { rollover } from "./planner";
 import { dueRoutines, runKey, type RoutineName } from "./schedule";
@@ -151,46 +151,105 @@ async function release(owner: string, routine: RoutineName, localDate: string): 
   }
 }
 
-/** Bilan d'un tick. Que des compteurs : la réponse finit dans les logs publics de GitHub Actions. */
-export type TickReport = { ran: number; failed: number };
-
+/** Comptes chargés par page (le filtre « in » sur routine_runs passe dans l'URL : pas plus de 100). */
+export const TICK_PAGE_SIZE = 100;
+/** Comptes traités en parallèle. */
+export const TICK_CONCURRENCY = 5;
 /**
- * Tick (toutes les 15 min) : pour chaque utilisateur connecté à Google, lance les routines dont
- * l'heure locale vient de passer. La ligne de routine_runs est insérée avant de lancer : jamais deux fois
- * le même jour. Si la routine échoue, la réservation est retirée pour que le tick suivant réessaie.
+ * Au-delà, le tick ne commence plus de nouveaux comptes (la route a maxDuration = 300 s) : il reste de quoi
+ * finir les comptes en cours et lire les reçus Expo. Les comptes restants passent au tick suivant.
  */
-export async function tick(now = Date.now()): Promise<TickReport> {
-  const profiles = await connectedProfiles();
-  // Les jours locaux concernés vont au plus d'avant-hier à demain (UTC), quel que soit le fuseau.
-  const since = addDays(new Date(now).toISOString().slice(0, 10), -2);
+export const TICK_BUDGET_MS = 240_000;
+
+/** Bilan d'un tick. Que des compteurs : la réponse finit dans les logs publics de GitHub Actions. */
+export type TickReport = {
+  ran: number;
+  failed: number;
+  /** Temps écoulé avant la fin de la liste : les comptes restants seront vus au tick suivant. */
+  incomplete: boolean;
+  receipts: ReceiptsReport | null;
+};
+
+export type TickOptions = { budgetMs?: number; pageSize?: number; concurrency?: number; clock?: () => number };
+
+/** Routines déjà lancées (ou réservées) pour ces comptes depuis `since`, par compte. */
+async function runsOf(owners: string[], since: string): Promise<Map<string, Set<string>>> {
   const runs = unwrap<{ owner: string; routine: RoutineName; local_date: string }[]>(
-    await db().from("routine_runs").select("owner, routine, local_date").gte("local_date", since),
+    await db().from("routine_runs").select("owner, routine, local_date").in("owner", owners).gte("local_date", since),
   );
   const ran = new Map<string, Set<string>>();
   for (const r of runs) {
     if (!ran.has(r.owner)) ran.set(r.owner, new Set());
     ran.get(r.owner)!.add(runKey(r.routine, r.local_date));
   }
+  return ran;
+}
 
-  const report: TickReport = { ran: 0, failed: 0 };
-  for (const p of profiles) {
-    for (const { routine, localDate } of dueRoutines(now, p, ran.get(p.user_id) ?? new Set())) {
-      try {
-        if (!(await reserve(p.user_id, routine, localDate))) continue;
-      } catch (err) {
-        console.error("routine reservation failed", p.user_id, routine, localDate, err);
-        report.failed++;
-        continue;
-      }
-      try {
-        await runRoutine(await loadCtx(p.user_id, p), routine, localDate, now);
-        report.ran++;
-      } catch (err) {
-        console.error("routine failed", p.user_id, routine, localDate, err);
-        report.failed++;
-        await release(p.user_id, routine, localDate);
-      }
+/** Lance les routines dues d'un compte. La réservation passe avant l'envoi ; un échec la retire. */
+async function runDue(p: Profile, ran: Set<string>, now: number, report: TickReport): Promise<void> {
+  for (const { routine, localDate } of dueRoutines(now, p, ran)) {
+    try {
+      if (!(await reserve(p.user_id, routine, localDate))) continue;
+    } catch (err) {
+      console.error("routine reservation failed", p.user_id, routine, localDate, err);
+      report.failed++;
+      continue;
     }
+    try {
+      await runRoutine(await loadCtx(p.user_id, p), routine, localDate, now);
+      report.ran++;
+    } catch (err) {
+      console.error("routine failed", p.user_id, routine, localDate, err);
+      report.failed++;
+      await release(p.user_id, routine, localDate);
+    }
+  }
+}
+
+/**
+ * Tick (toutes les 15 min) : pour chaque utilisateur connecté à Google, lance les routines dont
+ * l'heure locale vient de passer. La ligne de routine_runs est insérée avant de lancer : jamais deux fois
+ * le même jour. Si la routine échoue, la réservation est retirée pour que le tick suivant réessaie.
+ *
+ * Les comptes sont lus par pages et traités par petits groupes. Passé le budget de temps, le tick
+ * s'arrête proprement entre deux groupes : le suivant reprend naturellement, car les comptes déjà servis
+ * n'ont plus rien de dû (routine_runs) et sont passés en quelques millisecondes.
+ * Enfin, il lit les reçus des notifications envoyées il y a au moins 15 min.
+ */
+export async function tick(now = Date.now(), opts: TickOptions = {}): Promise<TickReport> {
+  const clock = opts.clock ?? Date.now;
+  const deadline = clock() + (opts.budgetMs ?? TICK_BUDGET_MS);
+  const pageSize = opts.pageSize ?? TICK_PAGE_SIZE;
+  const concurrency = opts.concurrency ?? TICK_CONCURRENCY;
+  // Les jours locaux concernés vont au plus d'avant-hier à demain (UTC), quel que soit le fuseau.
+  const since = addDays(new Date(now).toISOString().slice(0, 10), -2);
+  const report: TickReport = { ran: 0, failed: 0, incomplete: false, receipts: null };
+
+  let after: string | null = null;
+  pages: for (;;) {
+    if (clock() >= deadline) {
+      report.incomplete = true;
+      break;
+    }
+    const page = await connectedProfilesPage(after, pageSize);
+    if (!page.length) break;
+    const ran = await runsOf(page.map((p) => p.user_id), since);
+    for (let i = 0; i < page.length; i += concurrency) {
+      if (clock() >= deadline) {
+        report.incomplete = true;
+        break pages;
+      }
+      const group = page.slice(i, i + concurrency);
+      await Promise.all(group.map((p) => runDue(p, ran.get(p.user_id) ?? new Set(), now, report)));
+    }
+    if (page.length < pageSize) break;
+    after = page[page.length - 1].user_id;
+  }
+
+  try {
+    report.receipts = await checkReceipts(now);
+  } catch (err) {
+    console.error("expo receipts failed", err);
   }
   return report;
 }

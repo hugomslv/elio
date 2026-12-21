@@ -90,6 +90,8 @@ export type ProfileChanges = {
   rhythm?: Partial<Rhythm>;
   moveMode?: MoveMode;
   hyperplanningUrl?: string;
+  /** L'introduction est terminée ou passée : le compte s'en souvient pour les autres appareils. */
+  onboarded?: true;
 };
 
 /** Corps de PATCH /api/profile : seulement ce qui change, au format attendu par le serveur. */
@@ -107,24 +109,38 @@ export function profilePatch(changes: ProfileChanges): ProfilePatch {
   if (changes.moveMode) settings.moveMode = changes.moveMode;
   if (Object.keys(settings).length) body.settings = settings;
   if (changes.hyperplanningUrl !== undefined) body.hyperplanning_url = cleanIcalUrl(changes.hyperplanningUrl);
+  if (changes.onboarded) body.onboarded = true;
   return body;
 }
 
 /**
  * Faut-il montrer l'introduction ? Oui pour un compte sans prénom qui ne l'a ni terminée
- * ni passée sur cet appareil ; et toujours quand elle est déjà en cours ou que l'utilisateur
- * demande à la revoir (`replay`). Tant que le
- * profil n'a pas pu être lu (chargement, réseau), on ne la montre pas.
+ * ni passée, ni sur cet appareil (`done`) ni sur un autre (`onboarded`, lu dans le profil) ;
+ * et toujours quand elle est déjà en cours ou que l'utilisateur demande à la revoir (`replay`).
+ * Tant que le profil n'a pas pu être lu (chargement, réseau), on ne la montre pas.
  */
 export function shouldShowOnboarding(input: {
   profileLoaded: boolean;
   firstName: string | null | undefined;
   done: boolean;
+  onboarded?: boolean;
   replay?: boolean;
 }): boolean {
   if (input.replay) return true;
-  if (!input.profileLoaded || input.done) return false;
+  if (!input.profileLoaded || input.done || input.onboarded) return false;
   return !input.firstName?.trim();
+}
+
+/**
+ * Accorder le drapeau local et celui du compte, une fois le profil lu :
+ *  - remember : le compte l'a déjà vue ailleurs, on le retient aussi ici (lancement hors ligne) ;
+ *  - upload : vue sur cet appareil avant que le serveur la mémorise (version précédente), on le lui dit ;
+ *  - none : rien à faire.
+ */
+export function onboardingSync(localDone: boolean, accountDone: boolean | undefined): "remember" | "upload" | "none" {
+  if (accountDone === true) return localDone ? "none" : "remember";
+  // undefined : serveur pas encore à jour, il refuserait le champ.
+  return localDone && accountDone === false ? "upload" : "none";
 }
 
 /** Attente maximale du profil au lancement, sous l'écran de lancement. */

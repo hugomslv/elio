@@ -7,6 +7,7 @@ import {
   fromMinutes,
   isValidTime,
   nearestSlot,
+  onboardingSync,
   profilePatch,
   rhythmIssue,
   shouldShowOnboarding,
@@ -93,6 +94,25 @@ describe("afficher l'introduction ?", () => {
   it("« Revoir l'introduction » : toujours", () => {
     expect(shouldShowOnboarding({ profileLoaded: true, firstName: "Léa", done: true, replay: true })).toBe(true);
   });
+  it("déjà vue sur un autre appareil du compte : non, même sans prénom", () => {
+    expect(shouldShowOnboarding({ profileLoaded: true, firstName: null, done: false, onboarded: true })).toBe(false);
+    expect(shouldShowOnboarding({ profileLoaded: true, firstName: null, done: false, onboarded: false })).toBe(true);
+  });
+});
+
+describe("drapeau local et drapeau du compte", () => {
+  it("le compte l'a vue ailleurs : on le retient ici", () => {
+    expect(onboardingSync(false, true)).toBe("remember");
+    expect(onboardingSync(true, true)).toBe("none");
+  });
+  it("vue ici seulement : on le dit au serveur, sauf s'il ne connaît pas encore ce drapeau", () => {
+    expect(onboardingSync(true, false)).toBe("upload");
+    expect(onboardingSync(true, undefined)).toBe("none");
+  });
+  it("vue nulle part : rien", () => {
+    expect(onboardingSync(false, false)).toBe("none");
+    expect(onboardingSync(false, undefined)).toBe("none");
+  });
 });
 
 describe("corps du PATCH /api/profile", () => {
@@ -100,6 +120,10 @@ describe("corps du PATCH /api/profile", () => {
     expect(profilePatch({ firstName: "  Léa   Marie " })).toEqual({ first_name: "Léa Marie" });
     expect(cleanFirstName("   ")).toEqual({ error: expect.any(String) });
     expect(cleanFirstName("a".repeat(51))).toEqual({ error: expect.stringMatching(/trop long/) });
+  });
+  it("introduction faite", () => {
+    expect(profilePatch({ onboarded: true })).toEqual({ onboarded: true });
+    expect(profilePatch({ firstName: "Léa" })).not.toHaveProperty("onboarded");
   });
   it("n'envoie pas un prénom vide", () => {
     expect(profilePatch({ firstName: " " })).toEqual({});

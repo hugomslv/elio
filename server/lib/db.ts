@@ -24,6 +24,8 @@ export type Profile = {
   google_calendar_id: string;
   hyperplanning_url: string | null;
   settings: Record<string, unknown>;
+  /** Introduction terminée ou passée, sur n'importe quel appareil (migration 011). */
+  onboarded_at: string | null;
 } & Billing;
 
 /** État de l'abonnement, tenu à jour par le webhook Stripe (migration 002). */
@@ -79,4 +81,14 @@ export async function getProfile(userId: string): Promise<Profile> {
 /** Les comptes qui ont connecté Google : ceux pour qui les routines du matin et du soir tournent. */
 export async function connectedProfiles(): Promise<Profile[]> {
   return unwrap<Profile[]>(await db().from("profiles").select("*").not("google_refresh_token", "is", null));
+}
+
+/**
+ * Une page de comptes connectés à Google, triés par user_id, après `after` (pagination par curseur) :
+ * le tick ne charge jamais tous les comptes d'un coup (ELIO-17).
+ */
+export async function connectedProfilesPage(after: string | null, limit: number): Promise<Profile[]> {
+  let q = db().from("profiles").select("*").not("google_refresh_token", "is", null);
+  if (after) q = q.gt("user_id", after);
+  return unwrap<Profile[]>(await q.order("user_id").limit(limit));
 }

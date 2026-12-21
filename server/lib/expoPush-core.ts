@@ -40,18 +40,25 @@ export function buildMessages(tokens: readonly string[], title: string, body: st
   return tokens.map((to) => ({ to, title, body, data: { url }, sound: "default", priority: "high" }));
 }
 
-export type TicketOutcome = { sent: number; dead: string[]; errors: string[] };
+/** Ticket accepté par Expo : son reçu (livraison réelle à Apple ou Google) se lit plus tard. */
+export type SentTicket = { id: string; token: string };
+
+export type TicketOutcome = { sent: number; dead: string[]; errors: string[]; tickets: SentTicket[] };
 
 /**
- * Lit les tickets d'un lot : compte les envois réussis, repère les jetons à supprimer
- * (DeviceNotRegistered : app désinstallée ou notifications coupées) et garde les autres erreurs pour le journal.
+ * Lit les tickets d'un lot : compte les envois réussis, garde leurs identifiants pour lire les reçus,
+ * repère les jetons à supprimer (DeviceNotRegistered : app désinstallée ou notifications coupées)
+ * et garde les autres erreurs pour le journal.
  */
 export function readTickets(messages: readonly ExpoMessage[], tickets: readonly ExpoTicket[]): TicketOutcome {
-  const out: TicketOutcome = { sent: 0, dead: [], errors: [] };
+  const out: TicketOutcome = { sent: 0, dead: [], errors: [], tickets: [] };
   messages.forEach((m, i) => {
     const t = tickets[i];
     if (!t) out.errors.push(`${m.to} : pas de ticket`);
-    else if (t.status === "ok") out.sent++;
+    else if (t.status === "ok") {
+      out.sent++;
+      if (typeof t.id === "string" && t.id) out.tickets.push({ id: t.id, token: m.to });
+    }
     else if (t.details?.error === "DeviceNotRegistered") out.dead.push(t.details.expoPushToken ?? m.to);
     else out.errors.push(`${m.to} : ${t.details?.error ?? t.message}`);
   });
@@ -76,4 +83,61 @@ export function tokensToPrune(rows: readonly { token: string; last_used_at: stri
     .sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at))
     .slice(max)
     .map((r) => r.token);
+}
+
+// --- Reçus (ELIO-14) ---
+// Un ticket « ok » veut seulement dire qu'Expo a accepté le message. Le reçu, disponible quelques minutes
+// plus tard et pendant 24 h, dit si Apple ou Google l'a livré : c'est là qu'apparaît le plus souvent
+// DeviceNotRegistered (app désinstallée).
+
+/** Expo accepte au plus 1000 identifiants de reçus par requête getReceipts. */
+export const RECEIPTS_BATCH_SIZE = 1000;
+/** On attend 15 min après l'envoi avant de lire les reçus (conseil d'Expo). */
+export const RECEIPT_DELAY_MS = 15 * 60_000;
+/** Expo efface les reçus au bout de 24 h : un ticket plus vieux sans reçu est abandonné. */
+export const RECEIPT_TTL_MS = 24 * 60 * 60_000;
+
+export type ExpoReceipt =
+  | { status: "ok" }
+  | { status: "error"; message: string; details?: { error?: string } };
+
+/** Ticket mémorisé à l'envoi (table expo_push_tickets). */
+export type StoredTicket = { id: string; token: string; owner: string; created_at: string };
+
+/** Valide la réponse d'Expo à POST /push/getReceipts : { data: { <id>: reçu } } ; null si elle est inattendue. */
+export function parseReceiptsResponse(json: unknown): Record<string, ExpoReceipt> | null {
+  const data = (json as { data?: unknown } | null)?.data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const out: Record<string, ExpoReceipt> = {};
+  for (const [id, r] of Object.entries(data)) {
+    const status = (r as { status?: unknown } | null)?.status;
+    if (status !== "ok" && status !== "error") return null;
+    out[id] = r as ExpoReceipt;
+  }
+  return out;
+}
+
+export type ReceiptOutcome = {
+  /** Tickets à retirer de la table : reçu lu, ou trop vieux pour en avoir un. */
+  settled: string[];
+  /** Appareils désinscrits : leur jeton est à supprimer. */
+  dead: StoredTicket[];
+  errors: string[];
+};
+
+/** Lit les reçus d'un lot de tickets. Un ticket sans reçu attend le tick suivant, au plus 24 h. */
+export function readReceipts(tickets: readonly StoredTicket[], receipts: Record<string, ExpoReceipt>, now: number): ReceiptOutcome {
+  const out: ReceiptOutcome = { settled: [], dead: [], errors: [] };
+  for (const t of tickets) {
+    const r = Object.hasOwn(receipts, t.id) ? receipts[t.id] : undefined;
+    if (!r) {
+      if (now - Date.parse(t.created_at) >= RECEIPT_TTL_MS) out.settled.push(t.id);
+      continue;
+    }
+    out.settled.push(t.id);
+    if (r.status === "ok") continue;
+    if (r.details?.error === "DeviceNotRegistered") out.dead.push(t);
+    else out.errors.push(`${t.id} : ${r.details?.error ?? r.message}`);
+  }
+  return out;
 }

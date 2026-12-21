@@ -3,6 +3,7 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
+import { cronSecretMatches } from "./cronSecret";
 import { db } from "./db";
 
 export async function authClient() {
@@ -45,6 +46,5 @@ export async function requireUser(): Promise<string> {
 
 /** Les tâches programmées (Vercel Cron) s'authentifient avec CRON_SECRET. */
 export function isCron(req: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  return !!secret && req.headers.get("authorization") === `Bearer ${secret}`;
+  return cronSecretMatches(req.headers.get("authorization"), process.env.CRON_SECRET);
 }

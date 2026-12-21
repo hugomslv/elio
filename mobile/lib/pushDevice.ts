@@ -6,11 +6,10 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
-import { api } from "./api";
+import { api, forgetDeviceAndSignOut } from "./api";
+import { saveDeviceToken } from "./deviceToken";
 import { pushAvailable, resolveProjectId, type PermissionState } from "./pushLogic";
 import { supabase } from "./supabase";
-
-const TOKEN_KEY = "elio.push.token";
 const DISMISSED_KEY = "elio.push.dismissedAt";
 
 // Notification reçue app ouverte : on l'affiche quand même, sans son (l'utilisateur regarde déjà l'app).
@@ -71,7 +70,7 @@ export async function registerDevice(): Promise<boolean> {
     await ensureChannel();
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
     await api.registerPush(token);
-    await AsyncStorage.setItem(TOKEN_KEY, token);
+    await saveDeviceToken(token);
     return true;
   } catch (err) {
     if (__DEV__) console.warn("Notifications : jeton indisponible", err);
@@ -86,14 +85,6 @@ export async function readDismissedAt(): Promise<number | null> {
 
 export const rememberDismissed = () => AsyncStorage.setItem(DISMISSED_KEY, String(Date.now()));
 
-/** Déconnexion : le serveur oublie d'abord ce téléphone (sinon il recevrait encore les notifications du compte). */
-export async function signOutAndForgetDevice(): Promise<void> {
-  const token = await AsyncStorage.getItem(TOKEN_KEY);
-  if (token) {
-    // Hors ligne, on ne bloque pas la déconnexion plus de 4 s ; le jeton changera de compte à la prochaine connexion.
-    const timeout = new Promise<void>((resolve) => setTimeout(resolve, 4000));
-    await Promise.race([api.unregisterPush(token).catch(() => undefined), timeout]);
-    await AsyncStorage.removeItem(TOKEN_KEY);
-  }
-  await supabase.auth.signOut();
-}
+/** Déconnexion choisie dans les réglages : le serveur oublie d'abord ce téléphone (voir forgetDeviceAndSignOut). */
+export const signOutAndForgetDevice = () =>
+  forgetDeviceAndSignOut(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);

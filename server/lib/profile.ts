@@ -40,6 +40,8 @@ export const ProfilePatch = z
       .max(2000, "Le lien HyperPlanning est trop long")
       .nullable(),
     settings: SettingsPatch,
+    /** L'introduction a été terminée ou passée : on ne la remontre sur aucun appareil. */
+    onboarded: z.literal(true, "onboarded vaut true"),
   })
   .partial()
   .strict();
@@ -73,6 +75,7 @@ export function profileView(p: Profile, email: string | null) {
     email,
     googleConnected: !!p.google_refresh_token,
     hyperplanningConnected: !!p.hyperplanning_url,
+    onboarded: !!p.onboarded_at,
     settings: mergeSettings(p.settings),
   };
 }

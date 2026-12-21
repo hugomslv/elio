@@ -59,7 +59,8 @@ Après la connexion, l'app montre un écran « Elio t'envoie ta journée chaque 
 
 1. Une seule fois, dans `mobile/` : `npx eas-cli@latest login` (compte gratuit expo.dev) puis
    `npx eas-cli@latest init`. Cela écrit `extra.eas.projectId` dans `app.json` : sans lui, pas de jeton.
-2. Coller `server/supabase/migrations/008_expo_push.sql` dans Supabase.
+2. Coller `server/supabase/migrations/008_expo_push.sql` puis `011_reliability.sql` dans Supabase
+   (la 011 garde les tickets d'envoi pour lire les reçus d'Expo, fusionne les réglages en base et retient l'introduction par compte).
 3. Avec Expo Go sur iPhone, les notifications marchent ; sur Android, il faut une development build.
    Le simulateur iOS n'a pas de jeton : l'app continue simplement sans notifications.
 4. Pour l'App Store (licence Apple requise), `eas build` crée la clé APNs et la confie à Expo.
@@ -79,6 +80,9 @@ Pour chaque utilisateur connecté à Google, il lance la to-do du matin (et les 
 dès que l'heure choisie est passée dans son fuseau (`profiles.timezone`). Si un tick est manqué, la routine est
 rattrapée pendant 3 heures, jamais au-delà. La table `routine_runs` (migration `006_routine_runs.sql`) garantit
 un seul envoi par routine et par jour local, même si deux ticks se chevauchent.
+Les comptes sont lus par pages de 100 et servis 5 par 5 ; après 240 s, le tick s'arrête proprement entre deux groupes
+et le suivant reprend là où il en était (les comptes déjà servis n'ont plus rien de dû). Il lit ensuite les reçus
+des notifications envoyées il y a au moins 15 min et retire les appareils désinscrits (migration `011_reliability.sql`).
 
 Le plan Vercel **Hobby** n'accepte que des crons quotidiens (un `*/15` fait échouer le déploiement). Le tick est donc
 appelé gratuitement par GitHub Actions (`.github/workflows/tick.yml`) :

@@ -1,8 +1,8 @@
 // Fiche d'une personne : anniversaire, goûts, idées cadeaux, faits, relations et notes qui en parlent.
 
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Avatar } from "../../components/Avatar";
 import { NoteCard } from "../../components/NoteCard";
@@ -51,17 +51,20 @@ export default function PersonScreen() {
     if (!people) refresh();
   }, [people, refresh]);
 
-  // Les notes qui parlent de cette personne ; en cas d'échec la section reste simplement absente.
-  useEffect(() => {
-    let alive = true;
-    api
-      .person(id)
-      .then((d) => alive && setNotes(d.notes))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [id]);
+  // Les notes qui parlent de cette personne, relues à chaque retour sur la fiche (une note vient
+  // peut-être d'être écrite ou modifiée) ; en cas d'échec, on garde ce qui était affiché.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      api
+        .person(id)
+        .then((d) => alive && setNotes(d.notes))
+        .catch(() => {});
+      return () => {
+        alive = false;
+      };
+    }, [id]),
+  );
 
   if (!person) {
     return (

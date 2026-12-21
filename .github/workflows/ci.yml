@@ -35,6 +35,8 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      # supabase/all_migrations.sql doit refléter les migrations (sinon : npm run migrations:bundle).
+      - run: npm run migrations:check
       - run: npx tsc --noEmit
       - run: npx vitest run
       - run: npx next build

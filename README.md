@@ -3,12 +3,20 @@
 Ton assistant de la vie de tous les jours. Tu lui parles en vrac, il remplit et recale ton agenda,
 t'envoie ta to-do chaque matin, et se souvient de tout sur les gens de ta vie.
 
+## Mettre Elio en ligne
+
+Tout est dans **[docs/mise-en-route.md](docs/mise-en-route.md)** : guide pas à pas, de zéro à Elio sur ton iPhone
+(Supabase, Vercel, Claude, Google, Stripe, Expo, Apple), avec les coûts, les durées et une checklist.
+
+- `GET /api/health` (public) répond `{ ok, version, config }` : des booléens qui disent ce qui est branché, jamais une valeur.
+- `npm run check-env` dans `server/` dit en français quelle variable manque ou semble fausse (lit `.env.local`), sans rien afficher de secret.
+
 ## Ce qui est là
 
 | Dossier | Contenu |
 | --- | --- |
 | `server/` | Le cerveau d'Elio : API Next.js (Vercel), planificateur, Claude, Google Agenda, HyperPlanning, notifications, routines du matin et du soir |
-| `server/supabase/migrations/ (dans l'ordre)` | La base de données, multi-utilisateur |
+| `server/supabase/migrations/` | La base de données, multi-utilisateur (dans l'ordre ; `all_migrations.sql` les réunit pour un projet neuf) |
 | `server/tests/` | Tests du planificateur, des routines et du reste (`npm test`) |
 | `mobile/` | L'app iPhone (Expo, React Native) : connexion, introduction, Aujourd'hui, parler à Elio, Personnes, Notes et graphe |
 
@@ -30,7 +38,8 @@ npm run dev
 
 ## App mobile
 
-L'app se teste sur ton iPhone avec **Expo Go**, sans licence Apple ni câble.
+L'app se teste sur ton iPhone avec **Expo Go**, sans licence Apple ni câble (sans notifications : il faut pour ça la vraie
+app, voir [docs/mise-en-route.md](docs/mise-en-route.md), étape 9).
 
 1. Sur l'iPhone, installe **Expo Go** depuis l'App Store.
 2. Sur le Mac (même Wi-Fi que l'iPhone) :
@@ -39,7 +48,7 @@ L'app se teste sur ton iPhone avec **Expo Go**, sans licence Apple ni câble.
    cd mobile
    npm install
    cp .env.example .env   # puis remplir l'URL de l'API et les clés Supabase publiques
-   npx expo start
+   npx expo start --go
    ```
 
 3. Scanne le QR code affiché dans le terminal avec l'appareil photo de l'iPhone : l'app s'ouvre dans Expo Go.
@@ -47,7 +56,8 @@ L'app se teste sur ton iPhone avec **Expo Go**, sans licence Apple ni câble.
 
 Pour viser le serveur lancé en local (`npm run dev` dans `server/`), mets dans `EXPO_PUBLIC_API_URL`
 l'adresse IP du Mac sur le Wi-Fi (ex. `http://192.168.1.20:3000`), pas `localhost`.
-Si le réseau bloque la connexion, `npx expo start --tunnel` passe par Internet.
+Si le réseau bloque la connexion, `npx expo start --go --tunnel` passe par Internet. Sans `--go`, `expo start`
+vise le build de développement (`expo-dev-client`, profil `development` de `mobile/eas.json`).
 
 Commandes utiles dans `mobile/` : `npm test` (tests de la logique pure), `npm run typecheck`,
 `npm run icons` (régénère l'icône et le splash dans `assets/`).
@@ -59,19 +69,25 @@ Après la connexion, l'app montre un écran « Elio t'envoie ta journée chaque 
 
 1. Une seule fois, dans `mobile/` : `npx eas-cli@latest login` (compte gratuit expo.dev) puis
    `npx eas-cli@latest init`. Cela écrit `extra.eas.projectId` dans `app.json` : sans lui, pas de jeton.
-2. Coller `server/supabase/migrations/008_expo_push.sql` puis `011_reliability.sql` dans Supabase
+2. Coller les migrations dans Supabase (`all_migrations.sql` pour un projet neuf, sinon `008_expo_push.sql` puis `011_reliability.sql`)
    (la 011 garde les tickets d'envoi pour lire les reçus d'Expo, fusionne les réglages en base et retient l'introduction par compte).
 3. Avec Expo Go sur iPhone, les notifications marchent ; sur Android, il faut une development build.
    Le simulateur iOS n'a pas de jeton : l'app continue simplement sans notifications.
-4. Pour l'App Store (licence Apple requise), `eas build` crée la clé APNs et la confie à Expo.
+4. Au premier `eas build` (ou `npx testflight`, licence Apple requise), EAS crée la clé APNs et la confie à Expo.
    Si tu actives « Enhanced security for push notifications » sur expo.dev, ajoute `EXPO_ACCESS_TOKEN` sur Vercel.
 
-## Mise en ligne
+## Migrations de la base
 
-1. Supabase : créer un projet, coller `server/supabase/migrations/ (dans l'ordre)` dans SQL Editor, activer la connexion par e-mail (code à 6 chiffres).
-2. Vercel : importer le repo, dossier racine `server`, ajouter les variables de `.env.example`.
-3. Google Cloud : créer un client OAuth « Web application » avec l'URI de redirection `https://<domaine>/api/google/callback`, activer Google Calendar API.
-4. Routines : voir ci-dessous.
+Chaque changement de schéma est un nouveau fichier `server/supabase/migrations/NNN_nom.sql` (ne jamais modifier un fichier existant).
+Après en avoir ajouté un, régénère le fichier unique et commite-le :
+
+```bash
+cd server
+npm run migrations:bundle   # réécrit supabase/all_migrations.sql
+```
+
+La CI vérifie qu'il est à jour (`npm run migrations:check`). Projet Supabase neuf : colle `all_migrations.sql` en entier ;
+projet existant : colle seulement les nouvelles migrations.
 
 ## Routines du matin et du soir
 

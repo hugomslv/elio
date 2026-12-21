@@ -4,7 +4,9 @@
 # Secrets du repo à créer (Settings > Secrets and variables > Actions) :
 #   ELIO_API_URL : adresse du serveur, ex. https://elio.vercel.app (sans / final)
 #   CRON_SECRET  : la même valeur que la variable CRON_SECRET sur Vercel
-# Le repo est public, ses logs aussi : la route ne renvoie que des compteurs ({ ran, failed, incomplete, receipts }), jamais de données.
+# Les logs ne montrent que des compteurs ({ ran, failed, incomplete, receipts }), jamais de données, même si le repo redevient public.
+# ubuntu-slim (1 vCPU) : un tiers du prix d'un runner standard, pour que ~2 900 ticks par mois tiennent
+# dans les minutes gratuites d'un repo privé (voir docs/mise-en-route.md).
 name: Tick des routines
 
 on:
@@ -20,7 +22,7 @@ permissions: {}
 
 jobs:
   tick:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 6
     steps:
       - name: Appeler /api/cron/tick

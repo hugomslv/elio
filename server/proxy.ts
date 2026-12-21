@@ -4,8 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 /** Connexion Google depuis l'app : le navigateur système n'a pas la session, ces routes vérifient leur propre jeton. */
 const PUBLIC_API = new Set(["/api/google/start", "/api/google/callback"]);
 
-/** Site vitrine et webhook Stripe : accessibles sans compte. */
-const PUBLIC_PATHS = new Set(["/", "/prix", "/merci", "/mentions-legales", "/cgv", "/api/stripe/webhook"]);
+/** Site vitrine et webhooks (Stripe, Telegram : chacun vérifie sa signature ou son secret) : accessibles sans compte. */
+const PUBLIC_PATHS = new Set(["/", "/prix", "/merci", "/mentions-legales", "/cgv", "/api/stripe/webhook", "/api/telegram/webhook"]);
 
 /** Rafraîchit la session Supabase et renvoie vers /login si personne n'est connecté. */
 export async function proxy(req: NextRequest) {

@@ -9,6 +9,7 @@ import { ChatProvider } from "../lib/chat";
 import { PeopleProvider } from "../lib/people";
 import { SessionProvider, useSession } from "../lib/session";
 import { TodayProvider } from "../lib/today";
+import { usePushRegistration } from "../lib/usePushRegistration";
 import { dark, light } from "../theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -26,6 +27,7 @@ function UserData({ userId, children }: { userId: string; children: ReactNode })
 
 function Root() {
   const { session, ready } = useSession();
+  usePushRegistration(session?.user.id ?? null);
   const scheme = useColorScheme();
   const p = scheme === "dark" ? dark : light;
   const base = scheme === "dark" ? DarkTheme : DefaultTheme;
@@ -55,6 +57,7 @@ function Root() {
             headerStyle: { backgroundColor: p.bg },
           }}
         />
+        <Stack.Screen name="notifications" options={{ presentation: "modal" }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" />

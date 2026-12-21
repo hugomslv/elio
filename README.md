@@ -52,6 +52,19 @@ Si le réseau bloque la connexion, `npx expo start --tunnel` passe par Internet.
 Commandes utiles dans `mobile/` : `npm test` (tests de la logique pure), `npm run typecheck`,
 `npm run icons` (régénère l'icône et le splash dans `assets/`).
 
+### Notifications sur l'iPhone
+
+La to-do du matin, le bilan du soir et les anniversaires arrivent comme de vraies notifications.
+Après la connexion, l'app montre un écran « Elio t'envoie ta journée chaque matin » puis la demande d'iOS.
+
+1. Une seule fois, dans `mobile/` : `npx eas-cli@latest login` (compte gratuit expo.dev) puis
+   `npx eas-cli@latest init`. Cela écrit `extra.eas.projectId` dans `app.json` : sans lui, pas de jeton.
+2. Coller `server/supabase/migrations/008_expo_push.sql` dans Supabase.
+3. Avec Expo Go sur iPhone, les notifications marchent ; sur Android, il faut une development build.
+   Le simulateur iOS n'a pas de jeton : l'app continue simplement sans notifications.
+4. Pour l'App Store (licence Apple requise), `eas build` crée la clé APNs et la confie à Expo.
+   Si tu actives « Enhanced security for push notifications » sur expo.dev, ajoute `EXPO_ACCESS_TOKEN` sur Vercel.
+
 ## Mise en ligne
 
 1. Supabase : créer un projet, coller `server/supabase/migrations/ (dans l'ordre)` dans SQL Editor, activer la connexion par e-mail (code à 6 chiffres).

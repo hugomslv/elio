@@ -24,6 +24,8 @@ type ProfileState = {
   /** Enregistre des changements ; lève une ApiError avec le message du serveur en cas de refus. */
   save: (changes: ProfileChanges) => Promise<Profile>;
   disconnectGoogle: () => Promise<void>;
+  /** Coupe Gmail : Elio ne lit plus les mails et oublie ce qu'il en avait tiré. */
+  disconnectGmail: () => Promise<void>;
   /** Fin de l'introduction (terminée ou passée) : on ne la remontre plus sur cet appareil. */
   finishOnboarding: () => void;
   /** « Revoir l'introduction » depuis les réglages. */
@@ -81,7 +83,12 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
   const disconnectGoogle = useCallback(async () => {
     await api.googleDisconnect();
-    setProfile((p) => (p ? { ...p, googleConnected: false } : p));
+    setProfile((p) => (p ? { ...p, googleConnected: false, gmailConnected: false } : p));
+  }, []);
+
+  const disconnectGmail = useCallback(async () => {
+    await api.gmailDisconnect();
+    setProfile((p) => (p ? { ...p, gmailConnected: false } : p));
   }, []);
 
   const finishOnboarding = useCallback(() => {
@@ -109,8 +116,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [ready, decided, firstLaunch]);
 
   const value = useMemo(
-    () => ({ profile, error, ready, showOnboarding, refresh, save, disconnectGoogle, finishOnboarding, replayOnboarding }),
-    [profile, error, ready, showOnboarding, refresh, save, disconnectGoogle, finishOnboarding, replayOnboarding],
+    () => ({ profile, error, ready, showOnboarding, refresh, save, disconnectGoogle, disconnectGmail, finishOnboarding, replayOnboarding }),
+    [profile, error, ready, showOnboarding, refresh, save, disconnectGoogle, disconnectGmail, finishOnboarding, replayOnboarding],
   );
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }

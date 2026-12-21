@@ -8,8 +8,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ElioMark } from "../../components/ElioMark";
 import { Card, Header, SectionLabel } from "../../components/ui";
 import { useGoogleConnect } from "../../lib/google";
+import { signOutAndForgetDevice } from "../../lib/pushDevice";
 import { useSession } from "../../lib/session";
-import { supabase } from "../../lib/supabase";
 import { useToday } from "../../lib/today";
 import { type, useTheme } from "../../theme";
 
@@ -64,7 +64,7 @@ export default function SettingsScreen() {
   const signOut = () =>
     Alert.alert("Se déconnecter ?", "Tu pourras te reconnecter avec ton e-mail.", [
       { text: "Annuler", style: "cancel" },
-      { text: "Se déconnecter", style: "destructive", onPress: () => supabase.auth.signOut() },
+      { text: "Se déconnecter", style: "destructive", onPress: () => void signOutAndForgetDevice() },
     ]);
 
   return (

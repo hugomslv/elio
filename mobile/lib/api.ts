@@ -17,7 +17,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
+async function request<T>(path: string, init: { method?: "GET" | "POST" | "DELETE"; body?: unknown } = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new ApiError(401, "Tu n'es pas connecté.");
@@ -52,4 +52,7 @@ export const api = {
   people: () => request<Person[]>("/api/people"),
   /** Lien à usage unique pour connecter Google Agenda depuis le navigateur (ELIO-4). */
   googleLink: () => request<{ url: string }>("/api/google/link", { method: "POST" }),
+  /** Jeton Expo de cet appareil, pour les notifications (ELIO-11). */
+  registerPush: (token: string) => request<{ ok: true }>("/api/push/expo", { method: "POST", body: { token } }),
+  unregisterPush: (token: string) => request<{ ok: true }>("/api/push/expo", { method: "DELETE", body: { token } }),
 };

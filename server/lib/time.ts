@@ -6,6 +6,21 @@ export const TZ = process.env.APP_TIMEZONE ?? "Europe/Zurich";
 
 const MIN = 60_000;
 
+/** Vrai si `tz` est un fuseau IANA connu (ex. "Europe/Zurich", "America/New_York"). */
+export function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Fuseau de l'utilisateur, ou le fuseau par défaut s'il est vide ou inconnu. */
+export function userTimeZone(tz: string | null | undefined): string {
+  return tz && isValidTimeZone(tz) ? tz : TZ;
+}
+
 /** Décalage (en minutes) du fuseau `tz` par rapport à UTC à l'instant `ms`. */
 export function tzOffsetMinutes(ms: number, tz = TZ): number {
   const parts = new Intl.DateTimeFormat("en-US", {

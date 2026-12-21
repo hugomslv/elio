@@ -38,7 +38,7 @@ async function ensureChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync("default", {
     name: "Elio",
     importance: Notifications.AndroidImportance.DEFAULT,
-    lightColor: "#e8572f",
+    lightColor: "#3BE8FF",
   });
 }
 

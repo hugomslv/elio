@@ -11,6 +11,7 @@ import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ChatProvider } from "../lib/chat";
+import { MascotLookRoot } from "../lib/mascotLook";
 import { NotesProvider } from "../lib/notes";
 import { PeopleProvider } from "../lib/people";
 import { ProfileProvider, useProfile } from "../lib/profile";
@@ -130,11 +131,14 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <ShareIntentRoot>
-          <SessionProvider>
-            <Root />
-          </SessionProvider>
-        </ShareIntentRoot>
+        {/* Les yeux d'Elio suivent le dernier toucher, n'importe où dans l'app. */}
+        <MascotLookRoot>
+          <ShareIntentRoot>
+            <SessionProvider>
+              <Root />
+            </SessionProvider>
+          </ShareIntentRoot>
+        </MascotLookRoot>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

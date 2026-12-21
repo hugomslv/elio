@@ -4,7 +4,7 @@
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import {
   GestureDetector,
   usePanGesture,
@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, G, Line, Text as SvgText } from "react-native-svg";
 import { openLinked } from "../components/LinkedList";
 import { EmptyState, ErrorBanner, FilterChips, IconButton } from "../components/ui";
+import { ElioMascot } from "../components/ElioMascot";
 import { ApiError, api } from "../lib/api";
 import { initials } from "../lib/format";
 import { filterGraph, fitTransform, graphBounds, hitTest, layoutGraph, nodeRadius, zoomAt, type GraphFilter, type Transform } from "../lib/graphLayout";
@@ -257,7 +258,7 @@ export default function GraphScreen() {
 
       {!error && (!graph || (!positions && graph.nodes.length > 0)) ? (
         <View style={[styles.center, { alignItems: "center" }]} pointerEvents="none">
-          <ActivityIndicator color={p.ink3} />
+          <ElioMascot size={64} mood="reflechit" />
         </View>
       ) : null}
 

@@ -1,5 +1,7 @@
-// Parler à Elio (maquette v2) : un gros bouton Parler (l'orbe et le micro), et la conversation au-dessus.
+// Parler à Elio (maquette v2) : la mascotte en gros bouton Parler, et la conversation au-dessus.
 // La dictée passe par le micro du clavier iPhone : « Parler » ouvre la zone de saisie, prête à dicter.
+// Pendant que tu parles, Elio écoute (il tremble et danse au son de ta voix), réfléchit pendant l'appel,
+// est content à la réponse, et s'endort la nuit ou après une longue pause.
 // La reconnaissance vocale intégrée demandera un module natif (hors Expo Go).
 
 import { router } from "expo-router";
@@ -9,10 +11,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Composer } from "../components/Composer";
 import { Conversation } from "../components/Conversation";
 import { Icon } from "../components/Icon";
-import { Orb } from "../components/Orb";
+import { ElioMascot } from "../components/ElioMascot";
 import { Rise } from "../components/Rise";
 import { Button, Eyebrow, IconButton } from "../components/ui";
 import { useChat } from "../lib/chat";
+import { useTalkMood } from "../lib/useTalkMood";
+import { useVoiceLevel } from "../lib/useVoiceLevel";
 import { font, glass, type, useTheme } from "../theme";
 
 const EXAMPLES = [
@@ -24,11 +28,13 @@ const EXAMPLES = [
 export default function TalkScreen() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
-  const { messages, thinking, setDraft } = useChat();
+  const { messages, thinking, draft, setDraft } = useChat();
   /** null : le gros bouton ; "voice" : saisie ouverte pour dicter ; "text" : saisie au clavier. */
   const [mode, setMode] = useState<null | "voice" | "text">(null);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const mood = useTalkMood({ listening: mode !== null, thinking, messages, draft });
+  const level = useVoiceLevel(mode === "voice" && !thinking, draft);
 
   const open = (next: "voice" | "text") => {
     setMode(next);
@@ -90,6 +96,7 @@ export default function TalkScreen() {
 
       {mode ? (
         <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <ElioMascot size={72} mood={mood} level={level} style={styles.listening} />
           {mode === "voice" ? (
             <View style={styles.hint}>
               <Icon name="mic" size={15} color={p.accent} />
@@ -108,9 +115,7 @@ export default function TalkScreen() {
             accessibilityLabel="Parler"
             accessibilityHint="Ouvre la saisie : touche le micro du clavier pour dicter"
           >
-            <Orb size={88} breathe={thinking}>
-              <Icon name="mic" size={32} color={p.onAccent} strokeWidth={2} />
-            </Orb>
+            <ElioMascot size={96} mood={mood} />
             <Text style={[type.button, { color: p.ink }]}>Parler</Text>
           </Pressable>
           <Button label="Terminé" kind="glass" small onPress={close} style={styles.done} />
@@ -131,6 +136,7 @@ const styles = StyleSheet.create({
   composer: { paddingHorizontal: 16, paddingTop: 8, gap: 10 },
   hint: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 6 },
   bottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 8 },
-  talk: { alignItems: "center", gap: 10 },
+  talk: { alignItems: "center", gap: 14 },
+  listening: { alignSelf: "center", marginBottom: 6 },
   done: { minWidth: 96 },
 });

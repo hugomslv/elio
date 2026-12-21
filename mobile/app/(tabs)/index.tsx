@@ -11,7 +11,7 @@ import { CheckCircle } from "../../components/CheckCircle";
 import { useDockSpace } from "../../components/Dock";
 import { GoogleCard } from "../../components/GoogleCard";
 import { Icon } from "../../components/Icon";
-import { Orb } from "../../components/Orb";
+import { ElioMascot } from "../../components/ElioMascot";
 import { ProgressBar } from "../../components/ProgressBar";
 import { Rise } from "../../components/Rise";
 import { Skeleton } from "../../components/Skeleton";
@@ -191,7 +191,7 @@ export default function TodayScreen() {
 
       {/* Le dernier mot d'Elio ; un tap rouvre la conversation. */}
       <Card onPress={() => router.push("/talk")} style={styles.elio} accessibilityLabel="Parler à Elio">
-        <Orb size={30} breathe={thinking} glow={false} />
+        <ElioMascot size={30} mood={thinking ? "reflechit" : "repos"} />
         <Text style={[type.callout, { color: p.ink2, flex: 1 }]} numberOfLines={4}>
           {thinking ? "Elio réfléchit…" : lastElio ? lastElio.text : plan ? summary(plan.tasks.length, plan.events.length) : " "}
         </Text>

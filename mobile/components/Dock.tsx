@@ -1,5 +1,5 @@
-// Barre d'onglets flottante en verre (maquette v2) : Aujourd'hui, Agenda, [orbe Parler], Personnes, Notes.
-// L'orbe au centre ouvre l'écran Parler. La barre se pose au-dessus du contenu : les écrans gardent
+// Barre d'onglets flottante en verre (maquette v2) : Aujourd'hui, Agenda, [Elio : Parler], Personnes, Notes.
+// La mascotte au centre ouvre l'écran Parler. La barre se pose au-dessus du contenu : les écrans gardent
 // de la place en bas avec useDockSpace(). Elle s'efface quand le clavier est ouvert.
 
 import { LinearGradient } from "expo-linear-gradient";
@@ -11,7 +11,7 @@ import { useKeyboardHeight } from "../lib/useKeyboardHeight";
 import { font, useTheme } from "../theme";
 import { Glass } from "./Glass";
 import { Icon, type IconName } from "./Icon";
-import { Orb } from "./Orb";
+import { ElioMascot } from "./ElioMascot";
 
 /** Icône de chaque onglet, par nom de route. */
 const ICONS: Record<string, IconName> = { index: "sun", agenda: "cal", people: "people", notes: "note" };
@@ -24,9 +24,8 @@ export function useDockSpace(): number {
   return BAR + Math.max(insets.bottom, 14) + 40;
 }
 
-/** Le gros bouton central : l'orbe et le micro. */
+/** Le gros bouton central : la mascotte Elio, qui suit ton doigt des yeux. */
 function TalkButton() {
-  const p = useTheme();
   return (
     <Pressable
       onPress={() => router.push("/talk")}
@@ -34,9 +33,7 @@ function TalkButton() {
       accessibilityRole="button"
       accessibilityLabel="Parler à Elio"
     >
-      <Orb size={60}>
-        <Icon name="mic" size={24} color={p.onAccent} strokeWidth={2} />
-      </Orb>
+      <ElioMascot size={60} />
     </Pressable>
   );
 }

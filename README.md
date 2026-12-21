@@ -11,6 +11,8 @@ Tout est dans **[docs/mise-en-route.md](docs/mise-en-route.md)** : guide pas à 
 - `GET /api/health` (public) répond `{ ok, version, config }` : des booléens qui disent ce qui est branché, jamais une valeur.
 - `npm run check-env` dans `server/` dit en français quelle variable manque ou semble fausse (lit `.env.local`), sans rien afficher de secret.
 
+Page d'accueil (mesure d'audience, test A/B, liste d'attente, référencement) : **[docs/landing.md](docs/landing.md)**.
+
 ## Ce qui est là
 
 | Dossier | Contenu |

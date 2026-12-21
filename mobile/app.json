@@ -11,7 +11,6 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "ch.elio.app",
-      "buildNumber": "1",
       "config": {
         "usesNonExemptEncryption": false
       },

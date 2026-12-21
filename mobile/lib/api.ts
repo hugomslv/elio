@@ -8,6 +8,8 @@ import { supabase } from "./supabase";
 import type { Agenda } from "./agenda";
 import type { ShareBody, ShareResult } from "./shareLogic";
 import type {
+  CalendarProvider,
+  CalendarsStatus,
   Graph,
   MailDraft,
   MailOverview,
@@ -144,4 +146,12 @@ export const api = {
   telegramLink: () => request<{ url: string; expiresAt: string }>("/api/telegram/link", { method: "POST" }),
   telegramNotify: (notify: boolean) => request<TelegramStatus>("/api/telegram", { method: "PATCH", body: { notify } }),
   telegramUnlink: () => request<TelegramStatus>("/api/telegram", { method: "DELETE" }),
+  /** Autres agendas (ELIO-26) : état, agenda principal, iCloud (mot de passe pour app), Outlook (lien à usage unique). */
+  calendars: () => request<CalendarsStatus>("/api/calendars"),
+  setPrimaryCalendar: (primary: CalendarProvider) => request<CalendarsStatus>("/api/calendars", { method: "PATCH", body: { primary } }),
+  linkIcloud: (appleId: string, appPassword: string) =>
+    request<CalendarsStatus>("/api/calendars/icloud", { method: "POST", body: { appleId, appPassword } }),
+  unlinkIcloud: () => request<CalendarsStatus>("/api/calendars/icloud", { method: "DELETE" }),
+  outlookLink: () => request<{ url: string; expiresAt: string }>("/api/microsoft/link", { method: "POST" }),
+  unlinkOutlook: () => request<CalendarsStatus>("/api/microsoft", { method: "DELETE" }),
 };

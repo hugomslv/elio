@@ -242,6 +242,28 @@ par Claude Haiku, qui trouve le titre, relie les personnes et notes **existantes
 la note est ensuite créée comme les autres (liens recalculés). Comme un message : abonnement requis, plafonds appliqués,
 coût compté (`usage.kind = 'note'`, migration 012). Si Claude ne rend rien d'utilisable, le texte dicté est gardé tel quel.
 
+## Autres agendas : iCloud et Outlook (ELIO-26)
+
+Elio lit tous les agendas reliés (Google, iCloud, Outlook, plus HyperPlanning) pour trouver les créneaux libres et prévenir des conflits,
+et crée ses rendez-vous et tâches dans un seul : l'**agenda principal** (Réglages > Agenda ; sans choix, Google s'il est relié).
+
+- **Code** : `server/lib/calendars/` : une interface commune (`listBusy`, `createEvent`, `updateEvent`, `deleteEvent`) et un fichier par
+  fournisseur (`google.ts` = l'ancien code de `gcal.ts`, `caldav.ts` pour iCloud, `outlook.ts` pour Microsoft Graph), `ics.ts`
+  (lecture et écriture iCalendar, heures en UTC), `secret.ts` (chiffrement), `index.ts` (agenda principal, union des créneaux).
+  Un agenda secondaire en panne est ignoré ; si l'agenda principal ne répond pas, Elio le dit, comme avant avec Google.
+- **iCloud** : CalDAV sur `https://caldav.icloud.com` avec l'identifiant Apple et un **mot de passe pour app** (account.apple.com >
+  Connexion et sécurité > Mots de passe pour app). `POST /api/calendars/icloud` vérifie auprès d'iCloud avant d'enregistrer,
+  `DELETE` délie. Les identifiants ne partent que vers `*.icloud.com` en https, redirections comprises.
+- **Outlook / Microsoft 365** : OAuth Microsoft (point d'accès `common` : comptes d'école, d'entreprise et personnels), scopes
+  `Calendars.ReadWrite offline_access openid email`. Même schéma que Google : `POST /api/microsoft/link` (lien à usage unique),
+  `/api/microsoft/start` (page de confirmation), `/api/microsoft/callback` (state à usage unique + cookie), `DELETE /api/microsoft`.
+- **Agenda principal** : `GET /api/calendars` (état, jamais de secret), `PATCH /api/calendars` `{ "primary": "icloud" }`.
+  Une tâche dont l'événement est dans l'ancien agenda principal y est retirée et recréée dans le nouveau au prochain déplacement.
+- **Secrets** : mot de passe pour app et refresh token Microsoft chiffrés en AES-256-GCM avec `CALENDAR_SECRET_KEY`
+  (`openssl rand -hex 32`, à ne plus changer), jamais renvoyés aux apps ni écrits dans les logs.
+- **Base** : `server/supabase/migrations/013_calendars.sql` (table `calendar_accounts`, colonne `tasks.calendar_provider`).
+- **Mise en place** : [docs/mise-en-route.md](docs/mise-en-route.md), étape 11 (clé, App Registration Microsoft, mot de passe pour app Apple).
+
 ## Abonnements
 
 Elio se vend sur le site (pas via l'App Store pour l'instant) : essai gratuit de 7 jours sans carte, puis abonnement Stripe.

@@ -2,7 +2,8 @@
 // Chaque requête filtre sur owner. La mise en forme, elle, est dans memory.ts (logique pure).
 
 import { db, unwrap, type Person } from "./db";
-import { listBusy } from "./gcal";
+import { listAllBusy } from "./calendars";
+import { calendarsOf } from "./orchestrator";
 import { listSchool } from "./hyperplanning";
 import type { LinkRow } from "./links";
 import type { ParcelDbRow } from "./mail-views";
@@ -46,7 +47,7 @@ async function loadTasks(ctx: Ctx, sinceIso: string): Promise<MemoryTask[]> {
 /** Rendez-vous et cours ; un agenda injoignable donne un avertissement, jamais une erreur. */
 async function loadEvents(ctx: Ctx, fromMs: number, toMs: number): Promise<{ events: MemoryEvent[]; agendaError: string | null }> {
   const [cal, school] = await Promise.allSettled([
-    ctx.google ? listBusy(ctx.google, fromMs, toMs) : Promise.resolve([]),
+    calendarsOf(ctx).then((cals) => listAllBusy(cals, fromMs, toMs)),
     listSchool(ctx.profile.hyperplanning_url, fromMs, toMs),
   ]);
   const events = [...(cal.status === "fulfilled" ? cal.value : []), ...(school.status === "fulfilled" ? school.value : [])];

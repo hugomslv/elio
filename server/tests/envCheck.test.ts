@@ -22,6 +22,9 @@ const FULL = {
   VAPID_SUBJECT: "mailto:joe@example.ch",
   TELEGRAM_BOT_TOKEN: "123456:TOPSECRETTELEGRAM",
   TELEGRAM_WEBHOOK_SECRET: "t".repeat(64),
+  CALENDAR_SECRET_KEY: "a1".repeat(32),
+  MICROSOFT_CLIENT_ID: "11111111-2222-3333-4444-555555555555",
+  MICROSOFT_CLIENT_SECRET: "Abc8Q~TOPSECRETMICROSOFT",
 };
 
 describe("checkEnv", () => {
@@ -67,6 +70,22 @@ describe("checkEnv", () => {
       "STRIPE_SECRET_KEY",
       "STRIPE_PRICE_YEARLY",
     ]);
+  });
+
+  it("autres agendas : facultatifs, clé de 32 octets, Secret ID Microsoft refusé à la place de la Value", () => {
+    expect(checkEnv(SECRETS).ok).toBe(true);
+    const calendars = (env: Record<string, string>) => checkEnv({ ...SECRETS, ...env }).groups.find((g) => g.id === "calendars")!;
+    expect(calendars({}).level).toBe("facultatif");
+    expect(calendars({}).ok).toBe(false);
+    expect(calendars({ CALENDAR_SECRET_KEY: "a1".repeat(32) }).ok).toBe(true);
+    expect(calendars({ CALENDAR_SECRET_KEY: "trop-courte" }).vars[0]).toMatchObject({ state: "invalide" });
+    const bad = calendars({
+      CALENDAR_SECRET_KEY: "a1".repeat(32),
+      MICROSOFT_CLIENT_ID: "pas-un-guid",
+      MICROSOFT_CLIENT_SECRET: "11111111-2222-3333-4444-555555555555",
+    });
+    expect(bad.vars.filter((v) => v.state === "invalide").map((v) => v.name)).toEqual(["MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET"]);
+    expect(JSON.stringify(bad)).not.toContain("11111111");
   });
 
   it("couvre toutes les variables de .env.example", async () => {

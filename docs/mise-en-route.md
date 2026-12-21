@@ -339,6 +339,56 @@ Commence en **mode test** (interrupteur en haut du Dashboard), refais les mêmes
    l'entreprise et sa forme juridique), l'adresse complète (rue, numéro, NPA, ville) et un e-mail ou téléphone de contact.
    Tant que TWINT n'est pas approuvé, le paiement propose la carte seule ; ensuite carte + TWINT, sans changer le code.
 
+## 11. Autres agendas : iCloud et Outlook (facultatif, 20 min, gratuit)
+
+Elio lit **tous** les agendas reliés pour éviter les conflits (Google, iCloud, Outlook, plus HyperPlanning) et écrit dans un seul,
+l'**agenda principal**, choisi dans l'app (Réglages > Agenda). Sans choix, c'est Google s'il est relié : rien ne change pour
+qui n'utilise que Google.
+
+### 11.1 La clé de chiffrement (obligatoire pour iCloud et Outlook)
+
+Le mot de passe iCloud et le jeton Outlook sont chiffrés en base (AES-256-GCM).
+
+1. Dans le Terminal : `openssl rand -hex 32`. Copie la valeur dans Vercel : `CALENDAR_SECRET_KEY`.
+2. **Ne la change plus ensuite** : sinon chacun doit relier iCloud et Outlook à nouveau.
+3. Supabase > SQL Editor : colle `server/supabase/migrations/013_calendars.sql` > **Run** (projet neuf : `all_migrations.sql` suffit).
+4. **Redeploy**. `/api/health` doit montrer `"calendars": true`. La ligne iCloud apparaît dans les réglages de l'app.
+
+### 11.2 iCloud : rien à configurer côté serveur
+
+Apple n'a pas de connexion « OAuth » pour l'agenda : chaque utilisateur crée un **mot de passe pour app** et le colle dans Elio
+(Réglages > Agenda > iCloud > Relier). Elio le vérifie tout de suite auprès d'iCloud (CalDAV, `caldav.icloud.com`).
+
+1. Le compte Apple doit avoir la **double authentification** (c'est le cas de presque tous).
+2. account.apple.com > **Connexion et sécurité** (Sign-In and Security) > **Mots de passe pour app** (App-Specific Passwords) >
+   **Générer** > nom `Elio`. Apple montre un code `xxxx-xxxx-xxxx-xxxx` une seule fois : c'est lui qu'on colle dans Elio.
+3. Pour couper l'accès : délier iCloud dans Elio **et** révoquer le mot de passe sur account.apple.com (jusqu'à 25 actifs).
+   Changer le mot de passe principal Apple révoque aussi tous les mots de passe pour app : il faut alors relier iCloud à nouveau.
+
+Elio écrit dans le premier agenda iCloud modifiable (souvent « Domicile » / « Home ») et lit tous les agendas d'événements du compte.
+
+### 11.3 Outlook / Microsoft 365 : enregistrer l'app chez Microsoft
+
+Il faut un compte Microsoft avec un annuaire Entra ID (un compte Azure gratuit en crée un).
+
+1. entra.microsoft.com (ou portal.azure.com) > **Entra ID** > **App registrations** > **New registration** :
+   - Name : `Elio` ;
+   - Supported account types : **Any Entra ID Tenant + Personal Microsoft accounts** (comptes d'école ou d'entreprise **et**
+     comptes personnels outlook.com / hotmail) ;
+   - Redirect URI : plateforme **Web**, `https://<ton-adresse-vercel>/api/microsoft/callback` > **Register**.
+2. Page **Overview** : copie **Application (client) ID** dans Vercel : `MICROSOFT_CLIENT_ID`.
+3. **Certificates & secrets** > **Client secrets** > **New client secret** (durée : 24 mois au plus) > copie la colonne **Value**
+   (pas le Secret ID, et elle n'est montrée qu'une fois) : `MICROSOFT_CLIENT_SECRET`. Note la date d'expiration : il faudra
+   en créer un nouveau avant, sinon Outlook s'arrête pour tout le monde.
+4. **API permissions** > **Add a permission** > **Microsoft Graph** > **Delegated permissions** : `Calendars.ReadWrite`,
+   `offline_access`, `openid`, `email` > **Add permissions**. Pas besoin de consentement administrateur pour les comptes personnels.
+5. **Redeploy**. La ligne Outlook apparaît dans les réglages de l'app.
+
+Bon à savoir : certaines écoles ou entreprises interdisent aux élèves d'autoriser une app externe ; Microsoft affiche alors
+« Approbation de l'administrateur requise ». Seul le service informatique peut l'accorder (ou il faut vérifier l'éditeur,
+« Publisher verification », dans **Branding & properties**). Les comptes personnels ne sont pas concernés.
+Pour retirer l'accès : délier Outlook dans Elio, puis account.microsoft.com > **Confidentialité** > **Applications et services**.
+
 ## Checklist
 
 - [ ] Node.js LTS installé, repo cloné
@@ -359,4 +409,5 @@ Commence en **mode test** (interrupteur en haut du Dashboard), refais les mêmes
 - [ ] Voie B : `npx testflight` terminé, Elio installé depuis TestFlight, notifications acceptées
 - [ ] Stripe (mode test) : produit 8 CHF/mois et 80 CHF/an, clé, webhook (5 événements), portail client, variables sur Vercel
 - [ ] Stripe : demande TWINT envoyée
+- [ ] Autres agendas (facultatif) : `CALENDAR_SECRET_KEY`, migration 013, app Microsoft (client ID, Value du secret, URI `/api/microsoft/callback`)
 - [ ] Avant de vendre : Vercel Pro, Stripe en mode réel, domaine vérifié dans Resend, app Google publiée

@@ -2,7 +2,8 @@
 // Même forme que la journée de GET /api/tasks (todayPlan), un objet par jour.
 
 import { db, unwrap, type TaskRow } from "./db";
-import { listBusy } from "./gcal";
+import { listAllBusy } from "./calendars";
+import { calendarsOf } from "./orchestrator";
 import { listSchool } from "./hyperplanning";
 import { HttpError } from "./api";
 import type { Ctx } from "./orchestrator";
@@ -78,7 +79,7 @@ export async function agenda(ctx: Ctx, start: string, days: number): Promise<{ g
   const from = localToMs(start, "00:00", tz);
   const to = localToMs(addDays(start, days), "00:00", tz);
   const [cal, school, tasks] = await Promise.all([
-    ctx.google ? orEmpty("Google", listBusy(ctx.google, from, to)) : Promise.resolve([]),
+    orEmpty("Agendas", calendarsOf(ctx).then((cals) => listAllBusy(cals, from, to))),
     orEmpty("HyperPlanning", listSchool(ctx.profile.hyperplanning_url, from, to)),
     db()
       .from("tasks")

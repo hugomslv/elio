@@ -39,6 +39,10 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 | Ticket | Sujet |
 | --- | --- |
 | ELIO-20 | Nouvelle direction artistique (noir, futuriste, néon) une fois les maquettes validées par joe |
+| ELIO-25 | **Demande joe** : widget to-do sur l'écran d'accueil iPhone (cocher depuis le widget si possible) |
+| ELIO-26 | **Demande joe** : autres agendas en plus de Google (iCloud via CalDAV, Outlook), tout synchronisé dans les deux sens |
+| ELIO-27 | **Demande joe** : fiches personnes avec photos, souvenirs et liens (TikTok, inspi), liens cliquables vers d'autres personnes ; idées cadeaux moins détaillées |
+| ELIO-28 | **Demande joe** : notes dictées à la voix, titre trouvé seul, liens automatiques vers personnes et notes ; graphe avec titres et tri |
 | ELIO-21 | Premier vrai test sur l'iPhone de joe : corriger tout ce qui coince (comptes créés, build EAS) |
 | ELIO-22 | Mails : validation demandée pour un rendez-vous venant d'un expéditeur inconnu ; Gmail en push (Pub/Sub) au lieu de 15 min |
 | ELIO-23 | Telegram : file de travail pour ne perdre aucun message, confirmation avant liaison, limite de débit |

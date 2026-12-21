@@ -5,6 +5,7 @@ import { API_URL } from "./env";
 import { errorMessage } from "./errors";
 import { forgetDevice, once } from "./forgetDevice";
 import { supabase } from "./supabase";
+import type { ShareBody, ShareResult } from "./shareLogic";
 import type { Graph, Note, NoteDetail, NotePatch, Person, PersonDetail, Profile, ProfilePatch, TelegramStatus, TodayPlan } from "./types";
 
 /** Erreur HTTP de l'API, avec le statut pour réagir (402 abonnement, 429 limite…). */
@@ -84,6 +85,8 @@ export const api = {
   today: () => request<TodayPlan>("/api/tasks"),
   setTaskDone: (id: string, done: boolean) => request<{ ok: true }>("/api/tasks", { method: "POST", body: { id, done } }),
   send: (text: string) => request<{ reply: string }>("/api/message", { method: "POST", body: { text } }),
+  /** Message, capture ou lien partagé depuis iOS (ELIO-19). */
+  share: (body: ShareBody) => request<ShareResult>("/api/share", { method: "POST", body }),
   people: () => request<Person[]>("/api/people"),
   person: (id: string) => request<PersonDetail>(`/api/people/${encodeURIComponent(id)}`),
   notes: () => request<Note[]>("/api/notes"),

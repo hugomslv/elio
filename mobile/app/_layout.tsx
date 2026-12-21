@@ -11,6 +11,7 @@ import { NotesProvider } from "../lib/notes";
 import { PeopleProvider } from "../lib/people";
 import { ProfileProvider, useProfile } from "../lib/profile";
 import { SessionProvider, useSession } from "../lib/session";
+import { PendingShareProvider, ShareIntentRoot, useShareCapture } from "../lib/share";
 import { TodayProvider } from "../lib/today";
 import { usePushRegistration } from "../lib/usePushRegistration";
 import { dark, light, useTheme } from "../theme";
@@ -36,6 +37,7 @@ function AppStack({ signedIn, onboarding }: { signedIn: boolean; onboarding: boo
         <Stack.Screen name="note/[id]" options={{ ...detailHeader, headerBackTitle: "Notes" }} />
         <Stack.Screen name="graph" options={{ animation: "fade_from_bottom" }} />
         <Stack.Screen name="notifications" options={{ presentation: "modal" }} />
+        <Stack.Screen name="share" options={{ presentation: "modal" }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && onboarding}>
         <Stack.Screen name="onboarding" options={{ animation: "fade" }} />
@@ -54,6 +56,8 @@ function SignedIn() {
   const p = useTheme();
   // Notifications proposées seulement une fois l'introduction terminée (l'écran est hors de sa pile).
   usePushRegistration(ready && !showOnboarding ? (session?.user.id ?? null) : null);
+  // Contenu reçu par le bouton Partager d'iOS : ouvert une fois connecté et l'introduction faite.
+  useShareCapture(ready && !showOnboarding);
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
@@ -68,7 +72,9 @@ function UserData({ userId, children }: { userId: string; children: ReactNode })
       <TodayProvider>
         <PeopleProvider>
           <NotesProvider>
-            <ChatProvider>{children}</ChatProvider>
+            <ChatProvider>
+              <PendingShareProvider>{children}</PendingShareProvider>
+            </ChatProvider>
           </NotesProvider>
         </PeopleProvider>
       </TodayProvider>
@@ -110,9 +116,11 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <SessionProvider>
-          <Root />
-        </SessionProvider>
+        <ShareIntentRoot>
+          <SessionProvider>
+            <Root />
+          </SessionProvider>
+        </ShareIntentRoot>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

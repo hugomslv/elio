@@ -115,12 +115,22 @@ export async function birthdayCheck(ctx: Ctx, now = Date.now(), today = todayLoc
   return sent;
 }
 
-/** Une routine due : to-do du matin (avec les anniversaires) ou bilan du soir, pour le jour local donné. */
-async function runRoutine(ctx: Ctx, routine: RoutineName, localDate: string, now: number): Promise<string> {
-  if (routine === "evening") return eveningRollover(ctx, now, localDate);
-  const brief = await morningBrief(ctx, now, localDate);
-  const birthdays = await birthdayCheck(ctx, now, localDate);
-  return birthdays.length ? `${brief}\nAnniversaires : ${birthdays.join(", ")}` : brief;
+/**
+ * Une routine due : to-do du matin (avec les anniversaires) ou bilan du soir, pour le jour local donné.
+ * Une fois la to-do envoyée, un échec des anniversaires ne fait pas échouer la routine :
+ * sinon le tick suivant renverrait la to-do une deuxième fois.
+ */
+async function runRoutine(ctx: Ctx, routine: RoutineName, localDate: string, now: number): Promise<void> {
+  if (routine === "evening") {
+    await eveningRollover(ctx, now, localDate);
+    return;
+  }
+  await morningBrief(ctx, now, localDate);
+  try {
+    await birthdayCheck(ctx, now, localDate);
+  } catch (err) {
+    console.error("birthday check failed", ctx.userId, localDate, err);
+  }
 }
 
 /** Réserve la routine pour ce jour local. Faux si elle est déjà réservée (autre tick, ou déjà lancée). */
@@ -131,12 +141,25 @@ async function reserve(owner: string, routine: RoutineName, localDate: string): 
   throw new Error(error.message);
 }
 
+/** Retire la réservation après un échec, pour que le tick suivant réessaie (dans la fenêtre de rattrapage). */
+async function release(owner: string, routine: RoutineName, localDate: string): Promise<void> {
+  try {
+    unwrap(await db().from("routine_runs").delete().eq("owner", owner).eq("routine", routine).eq("local_date", localDate));
+  } catch (err) {
+    // La routine ne sera pas réessayée aujourd'hui : on le signale sans bloquer les autres utilisateurs.
+    console.error("routine release failed", owner, routine, localDate, err);
+  }
+}
+
+/** Bilan d'un tick. Que des compteurs : la réponse finit dans les logs publics de GitHub Actions. */
+export type TickReport = { ran: number; failed: number };
+
 /**
  * Tick (toutes les 15 min) : pour chaque utilisateur connecté à Google, lance les routines dont
  * l'heure locale vient de passer. La ligne de routine_runs est insérée avant de lancer : jamais deux fois
  * le même jour. Si la routine échoue, la réservation est retirée pour que le tick suivant réessaie.
  */
-export async function tick(now = Date.now()): Promise<Record<string, string>> {
+export async function tick(now = Date.now()): Promise<TickReport> {
   const profiles = await connectedProfiles();
   // Les jours locaux concernés vont au plus d'avant-hier à demain (UTC), quel que soit le fuseau.
   const since = addDays(new Date(now).toISOString().slice(0, 10), -2);
@@ -149,25 +172,25 @@ export async function tick(now = Date.now()): Promise<Record<string, string>> {
     ran.get(r.owner)!.add(runKey(r.routine, r.local_date));
   }
 
-  const out: Record<string, string> = {};
+  const report: TickReport = { ran: 0, failed: 0 };
   for (const p of profiles) {
     for (const { routine, localDate } of dueRoutines(now, p, ran.get(p.user_id) ?? new Set())) {
-      const key = `${p.user_id}:${runKey(routine, localDate)}`;
       try {
         if (!(await reserve(p.user_id, routine, localDate))) continue;
       } catch (err) {
-        console.error("routine reservation failed", key, err);
-        out[key] = `erreur : ${(err as Error).message}`;
+        console.error("routine reservation failed", p.user_id, routine, localDate, err);
+        report.failed++;
         continue;
       }
       try {
-        out[key] = await runRoutine(await loadCtx(p.user_id, p), routine, localDate, now);
+        await runRoutine(await loadCtx(p.user_id, p), routine, localDate, now);
+        report.ran++;
       } catch (err) {
-        console.error("routine failed", key, err);
-        out[key] = `erreur : ${(err as Error).message}`;
-        await db().from("routine_runs").delete().eq("owner", p.user_id).eq("routine", routine).eq("local_date", localDate);
+        console.error("routine failed", p.user_id, routine, localDate, err);
+        report.failed++;
+        await release(p.user_id, routine, localDate);
       }
     }
   }
-  return out;
+  return report;
 }

@@ -485,6 +485,14 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .status-ok .status-dot { background: var(--task); box-shadow: 0 0 0 4px var(--task-soft); }
 .status-warn .status-dot { background: #d99a2b; box-shadow: 0 0 0 4px rgba(217, 154, 43, 0.16); }
 .account-actions { display: grid; gap: 12px; justify-items: center; margin-top: 24px; max-width: 380px; }
+.ai-access { margin-top: 48px; display: grid; gap: 14px; max-width: 560px; }
+.ai-access h2, .ai-access h3, .ai-access p { margin: 0; }
+.ai-access p { color: var(--ink-2); font-size: 15px; }
+.ai-access code { word-break: break-all; font-size: 13px; }
+.ai-tokens { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.ai-tokens li { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: 15px; }
+.ai-new { display: flex; gap: 10px; }
+.ai-new input { flex: 1; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); }
 
 .thanks-mark { display: inline-block; margin-bottom: 18px; animation: pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 @keyframes pop { from { opacity: 0; transform: scale(0.6) rotate(-8deg); } to { opacity: 1; transform: none; } }

@@ -5,6 +5,7 @@ import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from 
 import { createEvent as gCreate, listBusy, moveEvent as gMove, type GoogleAccount } from "./gcal";
 import { listSchool } from "./hyperplanning";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
+import { createNote, escapeLike, notesLinkedTo } from "./notes";
 import { DEFAULT_SETTINGS, findSlot, overlaps, resolveConflicts, type Busy, type FlexTask, type Move, type Settings } from "./planner";
 import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
 
@@ -159,7 +160,7 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       return null;
     }
     case "note": {
-      await db().from("notes").insert({ owner: ctx.userId, text: a.text, tags: a.tags });
+      await createNote(ctx, a.text, a.tags);
       return null;
     }
     case "search": {
@@ -260,6 +261,13 @@ async function search(ctx: Ctx, query: string, names: string[]): Promise<string>
   }
   const words = query.split(/\s+/).filter((w) => w.length > 3).slice(0, 5);
   const notes: { text: string; created_at: string }[] = [];
+  // Les notes reliées aux personnes cherchées (liens [[...]] ou simples mentions).
+  const linked = await notesLinkedTo(ctx, people.map((p) => p.id));
+  if (linked.length) {
+    notes.push(...unwrap<{ text: string; created_at: string }[]>(
+      await db().from("notes").select("text, created_at").eq("owner", ctx.userId).in("id", linked).order("updated_at", { ascending: false }).limit(20),
+    ));
+  }
   for (const w of words) {
     notes.push(...unwrap<{ text: string; created_at: string }[]>(
       await db().from("notes").select("text, created_at").eq("owner", ctx.userId).ilike("text", `%${escapeLike(w)}%`).limit(10),
@@ -268,7 +276,7 @@ async function search(ctx: Ctx, query: string, names: string[]): Promise<string>
   if (!people.length && !notes.length) return "Je n'ai rien trouvé là-dessus dans tes fiches ni tes notes.";
   const material = [
     ...people.map((p) => `Fiche ${p.name} : ${JSON.stringify(p)}`),
-    ...notes.map((n) => `Note du ${n.created_at.slice(0, 10)} : ${n.text}`),
+    ...[...new Map(notes.map((n) => [n.text, n])).values()].map((n) => `Note du ${n.created_at.slice(0, 10)} : ${n.text}`),
   ].join("\n");
   return await answerFromNotes(ctx.userId, query, material);
 }
@@ -290,11 +298,6 @@ function buildContext(ctx: Ctx, now: number, tasks: TaskRow[], people: { name: s
   ]
     .filter(Boolean)
     .join("\n\n");
-}
-
-/** Les % et _ de ilike sont des jokers : on les neutralise dans ce qui vient de l'utilisateur. */
-function escapeLike(s: string): string {
-  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 function describe(a: Action): string {

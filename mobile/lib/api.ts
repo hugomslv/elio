@@ -3,7 +3,7 @@
 import { API_URL } from "./env";
 import { errorMessage } from "./errors";
 import { supabase } from "./supabase";
-import type { Person, TodayPlan } from "./types";
+import type { Person, Profile, ProfilePatch, TodayPlan } from "./types";
 
 /** Erreur HTTP de l'API, avec le statut pour réagir (402 abonnement, 429 limite…). */
 export class ApiError extends Error {
@@ -17,7 +17,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: { method?: "GET" | "POST" | "DELETE"; body?: unknown } = {}): Promise<T> {
+async function request<T>(path: string, init: { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown } = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new ApiError(401, "Tu n'es pas connecté.");
@@ -55,4 +55,9 @@ export const api = {
   /** Jeton Expo de cet appareil, pour les notifications (ELIO-11). */
   registerPush: (token: string) => request<{ ok: true }>("/api/push/expo", { method: "POST", body: { token } }),
   unregisterPush: (token: string) => request<{ ok: true }>("/api/push/expo", { method: "DELETE", body: { token } }),
+  /** Déconnecte Google Agenda (révocation côté Google). */
+  googleDisconnect: () => request<{ googleConnected: false }>("/api/google", { method: "DELETE" }),
+  profile: () => request<Profile>("/api/profile"),
+  /** Prénom, lien HyperPlanning ou réglages ; renvoie le profil à jour. */
+  updateProfile: (patch: ProfilePatch) => request<Profile>("/api/profile", { method: "PATCH", body: patch }),
 };

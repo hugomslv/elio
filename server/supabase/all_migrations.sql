@@ -1,0 +1,353 @@
+-- Fichier généré par `npm run migrations:bundle` (server/scripts/bundle-migrations.ts) : ne pas modifier à la main.
+-- Toutes les migrations d'Elio dans l'ordre, pour un projet Supabase neuf :
+-- colle tout ce fichier dans Supabase > SQL Editor > New query, puis Run.
+-- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql
+
+-- ===== 001_init.sql =====
+
+-- Base de données d'Elio (Supabase / Postgres).
+-- À coller une fois dans Supabase > SQL Editor > New query > Run.
+-- Chaque ligne appartient à un compte (owner = auth.users.id) : Elio est multi-utilisateur dès le départ.
+
+create extension if not exists pg_trgm;
+
+-- Réglages et connexions de chaque utilisateur.
+create table if not exists profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  first_name text,
+  timezone text not null default 'Europe/Zurich',
+  google_refresh_token text,          -- lu uniquement par le serveur (service role)
+  google_calendar_id text not null default 'primary',
+  hyperplanning_url text,
+  settings jsonb not null default '{}', -- surcharge de DEFAULT_SETTINGS (heures, repas, marge...)
+  created_at timestamptz not null default now()
+);
+
+create table if not exists people (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  birthday text,                -- "YYYY-MM-DD" ou "MM-DD"
+  grp text,                     -- Ami, Famille, Couple, Collègue...
+  facts text[] not null default '{}',
+  interests text[] not null default '{}',
+  gift_ideas text[] not null default '{}',
+  relations jsonb not null default '[]', -- [{ "name": "Maya", "type": "en couple avec" }]
+  updated_at timestamptz not null default now(),
+  unique (owner, name)
+);
+
+create table if not exists notes (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  text text not null,
+  tags text[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists tasks (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  duration_min int not null default 30,
+  deadline date,
+  earliest date,
+  priority int not null default 1,
+  status text not null default 'todo' check (status in ('todo', 'done', 'dropped')),
+  school_ok boolean not null default false,
+  postpone_count int not null default 0,
+  scheduled_start timestamptz,
+  scheduled_end timestamptz,
+  gcal_event_id text,
+  created_at timestamptz not null default now(),
+  done_at timestamptz
+);
+
+create table if not exists messages (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('user', 'assistant')),
+  text text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists push_subscriptions (
+  endpoint text primary key,
+  owner uuid not null references auth.users(id) on delete cascade,
+  subscription jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists notes_owner_text_trgm on notes using gin (text gin_trgm_ops);
+create index if not exists people_owner on people (owner);
+create index if not exists tasks_owner_status on tasks (owner, status, scheduled_start);
+create index if not exists messages_owner_created on messages (owner, created_at desc);
+
+-- Un profil est créé automatiquement à l'inscription.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (user_id) values (new.id) on conflict do nothing;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Toutes les lectures et écritures passent par le serveur (clé service role), qui filtre par owner.
+-- RLS activé sans politique = aucun accès direct depuis le navigateur.
+alter table profiles enable row level security;
+alter table people enable row level security;
+alter table notes enable row level security;
+alter table tasks enable row level security;
+alter table messages enable row level security;
+alter table push_subscriptions enable row level security;
+
+-- ===== 002_billing.sql =====
+
+-- Abonnements Elio (Stripe) : état de l'abonnement sur chaque profil + journal des événements Stripe.
+-- À coller dans Supabase > SQL Editor après 001_init.sql.
+
+alter table profiles
+  add column if not exists stripe_customer_id text unique,
+  add column if not exists stripe_subscription_id text,
+  add column if not exists subscription_status text not null default 'none'
+    check (subscription_status in ('trialing', 'active', 'past_due', 'canceled', 'none')),
+  add column if not exists subscription_plan text check (subscription_plan in ('monthly', 'yearly')),
+  add column if not exists current_period_end timestamptz,
+  add column if not exists past_due_since timestamptz, -- premier échec de paiement : point de départ du délai de grâce
+  add column if not exists trial_ends_at timestamptz default now() + interval '7 days';
+
+-- Les comptes déjà inscrits reçoivent eux aussi 7 jours d'essai à partir d'aujourd'hui.
+update profiles set trial_ends_at = now() + interval '7 days' where trial_ends_at is null;
+
+-- Le profil créé à l'inscription démarre l'essai gratuit de 7 jours.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (user_id, trial_ends_at) values (new.id, now() + interval '7 days') on conflict do nothing;
+  return new;
+end $$;
+
+-- Événements Stripe déjà traités : un même événement renvoyé par Stripe n'est appliqué qu'une fois.
+create table if not exists stripe_events (
+  id text primary key,
+  type text not null,
+  processed_at timestamptz not null default now()
+);
+
+alter table stripe_events enable row level security;
+
+-- ===== 003_notes_links.sql =====
+
+-- Notes façon Obsidian : titre, date de modification et liens entre notes et personnes.
+-- À coller dans Supabase > SQL Editor après les migrations précédentes.
+
+-- Titre facultatif : s'il est vide, l'app affiche la première ligne du texte.
+alter table notes add column if not exists title text;
+alter table notes add column if not exists updated_at timestamptz not null default now();
+update notes set updated_at = created_at where updated_at > created_at;
+
+create index if not exists notes_owner_updated on notes (owner, updated_at desc);
+create index if not exists notes_owner_title on notes (owner, lower(title));
+
+-- Les liens matérialisés : [[Cible]] dans une note, ou mention d'une personne connue.
+-- Recalculés à chaque création ou modification de la note source.
+create table if not exists links (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  from_type text not null check (from_type in ('note', 'person')),
+  from_id uuid not null,
+  to_type text not null check (to_type in ('note', 'person')),
+  to_id uuid not null,
+  created_at timestamptz not null default now(),
+  unique (owner, from_type, from_id, to_type, to_id)
+);
+
+-- Rétroliens : « qui pointe vers moi ? »
+create index if not exists links_owner_to on links (owner, to_type, to_id);
+-- (owner, from_type, from_id) est déjà couvert par l'index de la contrainte unique.
+
+-- Comme les autres tables : accès uniquement par le serveur (service role), filtré par owner.
+alter table links enable row level security;
+
+-- ===== 004_usage.sql =====
+
+-- Suivi du coût de Claude, appel par appel (ELIO-5).
+-- Sert aux plafonds par utilisateur et au tableau de bord admin (GET /api/admin/usage).
+
+create table if not exists usage (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  model text not null,                 -- modèle réellement utilisé (response.model)
+  input_tokens int not null default 0, -- hors cache
+  output_tokens int not null default 0,
+  cache_read_tokens int not null default 0,
+  cache_write_tokens int not null default 0,
+  cost_usd numeric(12, 6) not null default 0,
+  kind text not null check (kind in ('interpret', 'answer'))
+);
+
+create index if not exists usage_owner_created on usage (owner, created_at desc);
+create index if not exists usage_created on usage (created_at);
+
+alter table usage enable row level security;
+-- Aucune policy : seul le serveur (service role) lit et écrit. On retire aussi les droits par défaut de Supabase.
+revoke all on table usage from anon, authenticated;
+
+-- Coût cumulé d'un utilisateur depuis une date (plafond mensuel).
+-- Calculé en base : pas de limite de 1000 lignes de l'API, pas de transfert inutile.
+create or replace function public.usage_cost_since(p_owner uuid, p_since timestamptz)
+returns numeric
+language sql stable
+set search_path = ''
+as $$
+  select coalesce(sum(cost_usd), 0) from public.usage where owner = p_owner and created_at >= p_since;
+$$;
+
+-- Résumé par utilisateur et par modèle depuis une date (tableau de bord admin).
+-- security definer pour lire l'e-mail dans auth.users ; réservé à la clé service role.
+create or replace function public.usage_summary(p_since timestamptz)
+returns table (
+  owner uuid,
+  email text,
+  model text,
+  calls bigint,
+  messages bigint,
+  input_tokens bigint,
+  output_tokens bigint,
+  cache_read_tokens bigint,
+  cache_write_tokens bigint,
+  cost_usd numeric
+)
+language sql stable security definer
+set search_path = ''
+as $$
+  select u.owner, a.email::text, u.model,
+         count(*),
+         count(*) filter (where u.kind = 'interpret'),
+         sum(u.input_tokens), sum(u.output_tokens),
+         sum(u.cache_read_tokens), sum(u.cache_write_tokens),
+         sum(u.cost_usd)
+  from public.usage u
+  left join auth.users a on a.id = u.owner
+  where u.created_at >= p_since
+  group by u.owner, a.email, u.model;
+$$;
+
+revoke all on function public.usage_cost_since(uuid, timestamptz) from public, anon, authenticated;
+revoke all on function public.usage_summary(timestamptz) from public, anon, authenticated;
+grant execute on function public.usage_cost_since(uuid, timestamptz) to service_role;
+grant execute on function public.usage_summary(timestamptz) to service_role;
+
+-- ===== 005_settings.sql =====
+
+-- ELIO-4 : déplacements en attente de confirmation et connexion Google depuis l'app mobile.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+-- Mode « demander avant de déplacer » : Elio propose, l'utilisateur répond « oui » ou « non ».
+create table if not exists pending_moves (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  task_id uuid not null references tasks(id) on delete cascade,
+  title text not null,
+  new_start timestamptz not null,
+  new_end timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists pending_moves_owner on pending_moves (owner, created_at);
+
+-- Jetons à usage unique et courte durée (10 min) pour connecter Google hors du site :
+--  link = lien ouvert par l'app dans le navigateur ; web / app = « state » OAuth, selon l'endroit où revenir.
+-- On ne stocke que le hachage SHA-256 du jeton.
+create table if not exists google_link_tokens (
+  token_hash text primary key,
+  owner uuid not null references auth.users(id) on delete cascade,
+  purpose text not null check (purpose in ('link', 'web', 'app')),
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists google_link_tokens_expires on google_link_tokens (expires_at);
+
+-- Accès uniquement par le serveur (service role), comme le reste.
+alter table pending_moves enable row level security;
+alter table google_link_tokens enable row level security;
+
+-- ===== 006_routine_runs.sql =====
+
+-- ELIO-7 : routines (to-do du matin, bilan du soir) à l'heure choisie par chaque utilisateur.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+-- Une ligne par routine lancée et par jour local de l'utilisateur.
+-- Le tick insère d'abord la ligne pour « réserver » la routine : la contrainte unique garantit
+-- qu'elle ne part qu'une fois par jour, même si deux ticks se chevauchent.
+create table if not exists routine_runs (
+  owner uuid not null references auth.users(id) on delete cascade,
+  routine text not null check (routine in ('morning', 'evening')),
+  local_date date not null,
+  ran_at timestamptz not null default now(),
+  unique (owner, routine, local_date)
+);
+create index if not exists routine_runs_local_date on routine_runs (local_date);
+
+alter table routine_runs enable row level security;
+-- Aucune policy : seul le serveur (service role) lit et écrit.
+revoke all on table routine_runs from anon, authenticated;
+
+-- ===== 007_notes_title_backfill.sql =====
+
+-- ELIO-9 : le titre déduit du texte est maintenant stocké dans notes.title à la création et à la modification,
+-- pour que la résolution des liens et le graphe ne chargent plus le texte complet de toutes les notes.
+-- Ce script remplit le titre des anciennes notes avec la même règle que deducedTitle (lib/links.ts) :
+-- première ligne non vide, sans # au début, [[Cible|alias]] -> alias, [[Cible]] -> Cible, 80 caractères au plus.
+-- À coller dans Supabase > SQL Editor après les migrations précédentes. Sans effet si on le relance.
+
+with first_line as (
+  select n.id,
+    (select regexp_replace(l, '^\s+|\s+$', '', 'g')
+       from unnest(string_to_array(n.text, E'\n')) with ordinality as t(l, i)
+      where l ~ '\S'
+      order by i
+      limit 1) as line
+  from notes n
+  where n.title is null or n.title !~ '\S'
+),
+cleaned as (
+  select id,
+    regexp_replace(
+      regexp_replace(
+        regexp_replace(
+          regexp_replace(line, '^#+\s*', ''),
+          '\[\[([^]|]+)\|([^]]+)\]\]', '\2', 'g'),
+        '\[\[([^]]+)\]\]', '\1', 'g'),
+      '^\s+|\s+$', '', 'g') as title
+  from first_line
+  where line is not null
+)
+update notes n
+set title = case
+  when char_length(c.title) > 80 then regexp_replace(left(c.title, 79), '\s+$', '') || '…'
+  else c.title
+end
+from cleaned c
+where n.id = c.id and c.title <> '';
+
+-- ===== 008_expo_push.sql =====
+
+-- ELIO-11 : notifications natives de l'app mobile (service push d'Expo).
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+-- Un jeton par appareil. Il est unique : si un autre compte se connecte sur le même téléphone, le jeton change de propriétaire.
+create table if not exists expo_push_tokens (
+  token text primary key,
+  owner uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  -- Dernière fois que l'app a confirmé le jeton (à chaque ouverture avec les notifications autorisées).
+  last_used_at timestamptz not null default now()
+);
+create index if not exists expo_push_tokens_owner on expo_push_tokens (owner);
+
+-- Accès uniquement par le serveur (service role), comme le reste.
+alter table expo_push_tokens enable row level security;

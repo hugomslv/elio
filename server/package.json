@@ -10,7 +10,10 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "check": "npm run lint && npm test"
+    "check": "npm run lint && npm test",
+    "check-env": "node --env-file-if-exists=.env.local scripts/check-env.ts",
+    "migrations:bundle": "node scripts/bundle-migrations.ts",
+    "migrations:check": "node scripts/bundle-migrations.ts --check"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

@@ -10,6 +10,7 @@ t'envoie ta to-do chaque matin, et se souvient de tout sur les gens de ta vie.
 | `server/` | Le cerveau d'Elio : API Next.js (Vercel), planificateur, Claude, Google Agenda, HyperPlanning, notifications, routines du matin et du soir |
 | `server/supabase/migrations/ (dans l'ordre)` | La base de données, multi-utilisateur |
 | `server/tests/` | Tests du planificateur (`npm test`) |
+| `mobile/` | L'app iPhone (Expo, React Native) : connexion, Aujourd'hui, parler à Elio, Personnes |
 
 ## Comment Elio décide
 
@@ -26,6 +27,30 @@ cp .env.example .env.local   # puis remplir les valeurs
 npm test
 npm run dev
 ```
+
+## App mobile
+
+L'app se teste sur ton iPhone avec **Expo Go**, sans licence Apple ni câble.
+
+1. Sur l'iPhone, installe **Expo Go** depuis l'App Store.
+2. Sur le Mac (même Wi-Fi que l'iPhone) :
+
+   ```bash
+   cd mobile
+   npm install
+   cp .env.example .env   # puis remplir l'URL de l'API et les clés Supabase publiques
+   npx expo start
+   ```
+
+3. Scanne le QR code affiché dans le terminal avec l'appareil photo de l'iPhone : l'app s'ouvre dans Expo Go.
+   Chaque sauvegarde de code se recharge instantanément sur le téléphone.
+
+Pour viser le serveur lancé en local (`npm run dev` dans `server/`), mets dans `EXPO_PUBLIC_API_URL`
+l'adresse IP du Mac sur le Wi-Fi (ex. `http://192.168.1.20:3000`), pas `localhost`.
+Si le réseau bloque la connexion, `npx expo start --tunnel` passe par Internet.
+
+Commandes utiles dans `mobile/` : `npm test` (tests de la logique pure), `npm run typecheck`,
+`npm run icons` (régénère l'icône et le splash dans `assets/`).
 
 ## Mise en ligne
 

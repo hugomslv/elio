@@ -1,0 +1,69 @@
+// La journée (GET /api/tasks) : chargement, rafraîchissement et cochage optimiste.
+
+import * as Haptics from "expo-haptics";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AppState } from "react-native";
+import { api, ApiError } from "./api";
+import { withTaskDone } from "./timeline";
+import type { TodayPlan } from "./types";
+
+type TodayState = {
+  plan: TodayPlan | null;
+  error: string | null;
+  refreshing: boolean;
+  /** Recharge la journée. `pull` affiche le spinner du tirer-pour-rafraîchir. */
+  refresh: (pull?: boolean) => Promise<void>;
+  toggle: (id: string, done: boolean) => void;
+};
+
+const TodayContext = createContext<TodayState | null>(null);
+
+export function TodayProvider({ children }: { children: ReactNode }) {
+  const [plan, setPlan] = useState<TodayPlan | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const planRef = useRef<TodayPlan | null>(null);
+  planRef.current = plan;
+
+  const refresh = useCallback(async (pull = false) => {
+    if (pull) setRefreshing(true);
+    try {
+      setPlan(await api.today());
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Impossible de charger ta journée.");
+    } finally {
+      if (pull) setRefreshing(false);
+    }
+  }, []);
+
+  const toggle = useCallback((id: string, done: boolean) => {
+    const before = planRef.current;
+    if (!before) return;
+    setPlan(withTaskDone(before, id, done));
+    if (done) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    else Haptics.selectionAsync();
+    api.setTaskDone(id, done).catch(() => {
+      // Échec : on remet la case dans son état d'origine.
+      setPlan((p) => (p ? withTaskDone(p, id, !done) : p));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setError("La tâche n'a pas pu être mise à jour. Réessaie.");
+    });
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    // Retour au premier plan : la journée a pu changer (routines, autre appareil).
+    const sub = AppState.addEventListener("change", (s) => s === "active" && refresh());
+    return () => sub.remove();
+  }, [refresh]);
+
+  const value = useMemo(() => ({ plan, error, refreshing, refresh, toggle }), [plan, error, refreshing, refresh, toggle]);
+  return <TodayContext.Provider value={value}>{children}</TodayContext.Provider>;
+}
+
+export function useToday(): TodayState {
+  const ctx = useContext(TodayContext);
+  if (!ctx) throw new Error("useToday doit être utilisé sous <TodayProvider>");
+  return ctx;
+}

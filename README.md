@@ -114,6 +114,21 @@ Les relations et les `[[Nom]]` d'une fiche ouvrent la fiche liée. On peut aussi
 3. L'aperçu d'un lien est lu par le serveur (https public uniquement, 5 s, 256 Ko au plus) ; seuls le titre et
    l'adresse de l'image sont gardés.
 
+### Widget « To-do du jour » (iPhone)
+
+Sur l'écran d'accueil (petit, moyen, grand) et l'écran verrouillé : les tâches à faire (cyan), les cours (violet) et
+les rendez-vous de la journée, les colis attendus, « Tout est fait » quand il ne reste rien. Toucher le widget ouvre Aujourd'hui ;
+toucher une case coche la tâche (iOS 17+).
+
+- Construit avec `expo-widgets` (module officiel d'Expo) : la mise en page est en JSX dans `mobile/widgets/TodayWidget.tsx`
+  (composants `@expo/ui/swift-ui`), déclarée dans le plugin `expo-widgets` d'`app.json`.
+- L'app écrit la journée dans l'App Group `group.ch.elio.app` à chaque chargement et à chaque case cochée (`mobile/lib/widget.ts`,
+  logique pure et testée dans `mobile/lib/widgetData.ts`). À minuit, le widget se vide (« Ouvre Elio ») pour ne pas montrer la veille.
+- Une case cochée dans le widget change tout de suite à l'écran et part dans une file ; l'app l'envoie au serveur
+  (`POST /api/tasks`) à sa prochaine ouverture, avant de recharger la journée. Aucun jeton n'est donné au widget.
+- **Il ne marche pas dans Expo Go** (l'app y fonctionne normalement, sans widget) : il faut un build EAS
+  (voir [docs/mise-en-route.md](docs/mise-en-route.md), 9.6). EAS crée l'identifiant `ch.elio.app.widgets` chez Apple.
+
 ## Migrations de la base
 
 Chaque changement de schéma est un nouveau fichier `server/supabase/migrations/NNN_nom.sql` (ne jamais modifier un fichier existant).

@@ -283,6 +283,10 @@ et l'envoie sur TestFlight pour les testeurs internes. Réponds aux questions :
 - création du certificat et du profil : oui ;
 - **notifications push** : oui (EAS crée la clé APNs et la confie à Expo).
 
+L'app contient deux extensions en plus de l'app : le partage « Ranger avec Elio » (`ch.elio.app.share-extension`) et le widget
+« To-do du jour » (`ch.elio.app.widgets`). EAS crée seul leurs identifiants chez Apple, avec l'App Group `group.ch.elio.app`
+qu'elles partagent avec l'app : accepte quand il propose de les créer ou de synchroniser les capacités. Voir 9.6.
+
 Variante équivalente : `npx eas-cli@latest build --platform ios --profile production --auto-submit`.
 
 Le build gratuit attend dans une file lente (souvent 10 à 30 minutes), puis Apple traite l'envoi (5 à 10 minutes en général,
@@ -315,6 +319,22 @@ notifications et modules natifs.
 
 Le profil `preview` produit la même app que TestFlight, installable par lien (appareils enregistrés comme au point 1,
 100 iPhone par an au maximum) : `npx eas-cli@latest build --platform ios --profile preview`.
+
+### 9.6 Le widget « To-do du jour » (écran d'accueil et écran verrouillé)
+
+Le widget a besoin de la vraie app (voie B) : **il n'existe pas dans Expo Go**, où l'app marche normalement sans lui.
+Il arrive avec le premier build qui le contient (`npx testflight`, ou un build de développement 9.5).
+
+1. Si un build a déjà été fait avant le widget : au prochain `npx testflight`, EAS voit la nouvelle cible
+   `ExpoWidgetsTarget` (identifiant `ch.elio.app.widgets`) et propose de créer son identifiant et son profil chez Apple : oui.
+   Si Apple refuse l'App Group : developer.apple.com > **Certificates, Identifiers & Profiles** > **Identifiers** >
+   `ch.elio.app.widgets` > coche **App Groups** > **Configure** > `group.ch.elio.app` > **Save**, puis relance le build.
+2. Sur l'iPhone, ouvre Elio une fois et connecte-toi (c'est l'app qui remplit le widget).
+3. Appui long sur l'écran d'accueil > **Modifier** > **Ajouter un widget** > **Elio** > « To-do du jour » : petit (3 lignes),
+   moyen (4 lignes) ou grand (6 lignes, avec les colis du jour). Pour l'écran verrouillé : appui long dessus > **Personnaliser** >
+   **Écran verrouillé** > zone des widgets > **Elio**.
+4. Toucher une case coche la tâche tout de suite (iOS 17 ou plus) ; Elio l'envoie au serveur à la prochaine ouverture de
+   l'app (ou tout de suite si elle tourne). Toucher le reste du widget ouvre Aujourd'hui.
 
 ## 10. Stripe : les abonnements (30 min, frais par paiement seulement)
 
@@ -407,6 +427,7 @@ Pour retirer l'accès : délier Outlook dans Elio, puis account.microsoft.com > 
 - [ ] Voie B : Apple Developer Program validé
 - [ ] Voie B : `eas init` fait et `app.json` commité, variables poussées sur EAS
 - [ ] Voie B : `npx testflight` terminé, Elio installé depuis TestFlight, notifications acceptées
+- [ ] Voie B : widget « To-do du jour » ajouté sur l'écran d'accueil, une case cochée depuis le widget visible dans l'app
 - [ ] Stripe (mode test) : produit 8 CHF/mois et 80 CHF/an, clé, webhook (5 événements), portail client, variables sur Vercel
 - [ ] Stripe : demande TWINT envoyée
 - [ ] Autres agendas (facultatif) : `CALENDAR_SECRET_KEY`, migration 013, app Microsoft (client ID, Value du secret, URI `/api/microsoft/callback`)

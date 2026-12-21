@@ -59,6 +59,29 @@
         }
       ],
       [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "ch.elio.app.widgets",
+          "groupIdentifier": "group.ch.elio.app",
+          "widgets": [
+            {
+              "name": "TodayWidget",
+              "displayName": "To-do du jour",
+              "description": "Ta to-do du jour, à cocher sans ouvrir Elio.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge",
+                  "accessoryRectangular"
+                ],
+                "initialLayout": "./widgets/TodayWidget.tsx"
+              }
+            }
+          ]
+        }
+      ],
+      [
         "expo-share-intent",
         {
           "iosActivationRules": {

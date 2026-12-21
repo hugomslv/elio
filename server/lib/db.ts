@@ -82,3 +82,13 @@ export async function getProfile(userId: string): Promise<Profile> {
 export async function connectedProfiles(): Promise<Profile[]> {
   return unwrap<Profile[]>(await db().from("profiles").select("*").not("google_refresh_token", "is", null));
 }
+
+/**
+ * Une page de comptes connectés à Google, triés par user_id, après `after` (pagination par curseur) :
+ * le tick ne charge jamais tous les comptes d'un coup (ELIO-17).
+ */
+export async function connectedProfilesPage(after: string | null, limit: number): Promise<Profile[]> {
+  let q = db().from("profiles").select("*").not("google_refresh_token", "is", null);
+  if (after) q = q.gt("user_id", after);
+  return unwrap<Profile[]>(await q.order("user_id").limit(limit));
+}

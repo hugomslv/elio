@@ -10,7 +10,14 @@
     "backgroundColor": "#f5f2ec",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "ch.elio.app"
+      "bundleIdentifier": "ch.elio.app",
+      "buildNumber": "1",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "fr"
+      }
     },
     "android": {
       "package": "ch.elio.app",

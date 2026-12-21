@@ -4,6 +4,7 @@
 # Secrets du repo à créer (Settings > Secrets and variables > Actions) :
 #   ELIO_API_URL : adresse du serveur, ex. https://elio.vercel.app (sans / final)
 #   CRON_SECRET  : la même valeur que la variable CRON_SECRET sur Vercel
+# Le repo est public, ses logs aussi : la route ne renvoie que des compteurs ({ ran, failed }), jamais de données.
 name: Tick des routines
 
 on:
@@ -33,4 +34,4 @@ jobs:
           fi
           curl --fail-with-body --silent --show-error --max-time 300 --retry 2 --retry-delay 10 \
             -H "Authorization: Bearer $CRON_SECRET" \
-            "$ELIO_API_URL/api/cron/tick"
+            "${ELIO_API_URL%/}/api/cron/tick"

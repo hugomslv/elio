@@ -76,7 +76,8 @@ appelé gratuitement par GitHub Actions (`.github/workflows/tick.yml`) :
 3. Onglet Actions > « Tick des routines » > Run workflow pour tester tout de suite.
 
 GitHub ne garantit pas l'heure exacte des workflows planifiés (souvent quelques minutes de retard, parfois plus) :
-c'est la raison de la fenêtre de rattrapage. Sur le plan Vercel Pro, on peut remplacer le workflow par
+c'est la raison de la fenêtre de rattrapage. Sur un repo public, GitHub met aussi en pause les workflows planifiés
+après 60 jours sans activité dans le repo : il suffit alors de les réactiver dans l'onglet Actions. Sur le plan Vercel Pro, on peut remplacer le workflow par
 `"crons": [{ "path": "/api/cron/tick", "schedule": "*/15 * * * *" }]` dans `server/vercel.json`.
 
 Les anciennes routes `/api/cron/morning`, `/api/cron/evening` et `/api/cron/birthdays` (même secret) lancent

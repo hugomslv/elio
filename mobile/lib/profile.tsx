@@ -1,10 +1,11 @@
-// Profil et réglages (GET/PATCH /api/profile), et état de l'introduction (drapeau local).
+// Profil et réglages (GET/PATCH /api/profile), et état de l'introduction (drapeau local et drapeau du compte).
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError } from "./api";
 import {
   ONBOARDING_DONE_KEY,
+  onboardingSync,
   PROFILE_FIRST_LOAD_MS,
   profilePatch,
   shouldShowOnboarding,
@@ -24,7 +25,7 @@ type ProfileState = {
   /** Enregistre des changements ; lève une ApiError avec le message du serveur en cas de refus. */
   save: (changes: ProfileChanges) => Promise<Profile>;
   disconnectGoogle: () => Promise<void>;
-  /** Fin de l'introduction (terminée ou passée) : on ne la remontre plus sur cet appareil. */
+  /** Fin de l'introduction (terminée ou passée) : on ne la remontre plus, sur aucun appareil du compte. */
   finishOnboarding: () => void;
   /** « Revoir l'introduction » depuis les réglages. */
   replayOnboarding: () => void;
@@ -84,13 +85,29 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     setProfile((p) => (p ? { ...p, googleConnected: false } : p));
   }, []);
 
-  const finishOnboarding = useCallback(() => {
+  const rememberLocally = useCallback(() => {
     setDone(true);
-    setActive(false);
     AsyncStorage.setItem(ONBOARDING_DONE_KEY, "1").catch(() => {
       // Pas grave : au pire, l'introduction se proposera de nouveau tant que le prénom manque.
     });
   }, []);
+
+  const finishOnboarding = useCallback(() => {
+    rememberLocally();
+    setActive(false);
+    // Le compte s'en souvient pour les autres appareils ; hors ligne, ce sera fait au prochain lancement.
+    save({ onboarded: true }).catch(() => undefined);
+  }, [rememberLocally, save]);
+
+  // Une fois le profil lu, on accorde le drapeau local et celui du compte (une seule fois par lancement).
+  const synced = useRef(false);
+  useEffect(() => {
+    if (!profile || done === null || synced.current) return;
+    synced.current = true;
+    const step = onboardingSync(done, profile.onboarded);
+    if (step === "remember") rememberLocally();
+    else if (step === "upload") save({ onboarded: true }).catch(() => undefined);
+  }, [profile, done, rememberLocally, save]);
 
   const replayOnboarding = useCallback(() => setActive(true), []);
 
@@ -99,6 +116,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     profileLoaded: ready && profile !== null,
     firstName: profile?.firstName,
     done: done ?? false,
+    onboarded: profile?.onboarded,
   });
   const showOnboarding = active || firstLaunch;
 

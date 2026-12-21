@@ -52,6 +52,8 @@ export type Profile = {
   email: string | null;
   googleConnected: boolean;
   hyperplanningConnected: boolean;
+  /** Introduction terminée ou passée sur un appareil du compte (absent d'un ancien serveur). */
+  onboarded?: boolean;
   settings: Settings;
 };
 
@@ -60,6 +62,7 @@ export type ProfilePatch = {
   first_name?: string | null;
   hyperplanning_url?: string | null;
   settings?: Partial<Pick<Settings, "dayStart" | "dayEnd" | "morningTime" | "moveMode">>;
+  onboarded?: true;
 };
 
 /** Une note (GET /api/notes, voir server/lib/notes.ts). */

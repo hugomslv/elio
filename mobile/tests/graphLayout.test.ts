@@ -4,6 +4,7 @@ import {
   graphBounds,
   hitTest,
   layoutGraph,
+  layoutIterations,
   MAX_ZOOM,
   MIN_ZOOM,
   nodeRadius,
@@ -115,5 +116,28 @@ describe("cadrage, zoom et toucher", () => {
     const p = pos.get("lea")!;
     expect(hitTest(nodes, pos, t, { x: 100 + 2 * p.x + 3, y: 100 + 2 * p.y })).toBe("lea");
     expect(hitTest(nodes, pos, t, { x: 100000, y: 100000 })).toBeNull();
+  });
+});
+
+describe("layoutIterations", () => {
+  it("300 tours pour un petit graphe, moins quand il grossit, jamais moins de 30", () => {
+    expect(layoutIterations(0)).toBe(300);
+    expect(layoutIterations(50)).toBe(300);
+    expect(layoutIterations(400)).toBeLessThan(100);
+    expect(layoutIterations(2000)).toBe(30);
+  });
+  it("un gros graphe reste sans chevauchement avec le budget réduit", () => {
+    const nodes = Array.from({ length: 500 }, (_, i) => ({ id: `n${i}`, type: (i % 6 ? "note" : "person") as "note" | "person", weight: i % 4 }));
+    const edges = nodes.slice(1).map((n, i) => ({ from: n.id, to: nodes[Math.floor(i / 3)].id }));
+    const pos = layoutGraph(nodes, edges);
+    let overlaps = 0;
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = pos.get(nodes[i].id)!;
+        const b = pos.get(nodes[j].id)!;
+        if (Math.hypot(a.x - b.x, a.y - b.y) < nodeRadius(nodes[i]) + nodeRadius(nodes[j])) overlaps++;
+      }
+    }
+    expect(overlaps).toBe(0);
   });
 });

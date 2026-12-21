@@ -31,6 +31,21 @@ export function seededRandom(seed: number): () => number {
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
+/** Budget de calcul de la simulation, en paires de nœuds comparées (la répulsion est en O(n²) par tour). */
+const PAIR_BUDGET = 6_000_000;
+const MAX_ITERATIONS = 300;
+const MIN_ITERATIONS = 30;
+
+/**
+ * Nombre de tours de simulation pour n nœuds : 300 pour un petit graphe, moins quand il grossit,
+ * pour que le calcul reste court sur un téléphone (il bloque le fil JavaScript).
+ */
+export function layoutIterations(n: number): number {
+  const pairs = (n * (n - 1)) / 2;
+  if (pairs <= 0) return MAX_ITERATIONS;
+  return Math.round(Math.min(MAX_ITERATIONS, Math.max(MIN_ITERATIONS, PAIR_BUDGET / pairs)));
+}
+
 /**
  * Disposition par forces, écrite à la main :
  * - les nœuds se repoussent (plus fort pour les gros),
@@ -42,7 +57,7 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 export function layoutGraph(
   nodes: LayoutNode[],
   edges: LayoutEdge[],
-  { iterations = 300, seed = 42 }: { iterations?: number; seed?: number } = {},
+  { iterations = layoutIterations(nodes.length), seed = 42 }: { iterations?: number; seed?: number } = {},
 ): Map<string, Point> {
   const n = nodes.length;
   const rand = seededRandom(seed);
@@ -106,8 +121,9 @@ export function layoutGraph(
     }
   }
 
-  // Quelques passes anti-chevauchement : un peu d'air entre chaque nœud.
-  for (let pass = 0; pass < 6; pass++) {
+  // Passes anti-chevauchement, jusqu'à ce qu'il n'y en ait plus : un peu d'air entre chaque nœud.
+  for (let pass = 0, moved = true; moved && pass < 120; pass++) {
+    moved = false;
     for (let i = 0; i < n; i++) {
       for (let j = i + 1; j < n; j++) {
         const dx = xs[j] - xs[i];
@@ -115,6 +131,7 @@ export function layoutGraph(
         const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
         const min = radii[i] + radii[j] + 8;
         if (d >= min) continue;
+        moved = true;
         const push = (min - d) / 2;
         xs[i] -= (dx / d) * push;
         ys[i] -= (dy / d) * push;

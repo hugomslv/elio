@@ -172,7 +172,14 @@ export default function GraphScreen() {
     load();
   }, [load]);
 
-  const positions = useMemo(() => (graph ? layoutGraph(graph.nodes, graph.edges) : null), [graph]);
+  // La disposition est calculée juste après l'affichage (le chargement reste visible pendant le calcul),
+  // et pas pendant le rendu : sur un gros graphe elle prend quelques centaines de millisecondes.
+  const [positions, setPositions] = useState<ReturnType<typeof layoutGraph> | null>(null);
+  useEffect(() => {
+    if (!graph) return;
+    const timer = setTimeout(() => setPositions(layoutGraph(graph.nodes, graph.edges)), 16);
+    return () => clearTimeout(timer);
+  }, [graph]);
 
   const fit = useCallback(() => {
     if (!graph || !positions || !size) return;
@@ -201,6 +208,8 @@ export default function GraphScreen() {
   });
   const tap = useTapGesture({
     runOnJS: true,
+    // Un glissement qui commence sur un nœud déplace la vue, il ne l'ouvre pas.
+    maxDistance: 10,
     onActivate: (e) => {
       const { graph: g, positions: pos, t: tr } = live.current;
       if (!g || !pos || !tr) return;
@@ -253,7 +262,7 @@ export default function GraphScreen() {
         <FloatingButton icon="scan-outline" label="Recentrer" onPress={fit} />
       </View>
 
-      {!graph && !error ? (
+      {!error && (!graph || (!positions && graph.nodes.length > 0)) ? (
         <View style={[styles.center, { alignItems: "center" }]} pointerEvents="none">
           <ActivityIndicator color={p.ink3} />
         </View>

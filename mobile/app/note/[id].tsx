@@ -10,14 +10,17 @@ import { LinkedList, openLinked } from "../../components/LinkedList";
 import { Avatar } from "../../components/Avatar";
 import { EmptyState, ErrorBanner, SectionLabel } from "../../components/ui";
 import { ApiError, api } from "../../lib/api";
-import { activeLinkQuery, completeLink, resolveLink, splitSegments, suggestLinks } from "../../lib/noteText";
+import { activeLinkQuery, completeLink, editorTitle, isEmptyNote, resolveLink, splitSegments, suggestLinks } from "../../lib/noteText";
 import { useNotes } from "../../lib/notes";
 import { usePeople } from "../../lib/people";
+import { serialize } from "../../lib/serial";
 import type { LinkedItem, NoteDetail } from "../../lib/types";
 import { useKeyboardHeight } from "../../lib/useKeyboardHeight";
 import { type, useTheme } from "../../theme";
 
 const SAVE_DELAY = 700;
+/** Nouvel essai après un échec réseau ou serveur, tant que l'écran est ouvert. */
+const RETRY_DELAY = 4000;
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 type Links = Pick<NoteDetail, "outgoing" | "backlinks">;
@@ -105,18 +108,22 @@ export default function NoteScreen() {
   const bodyRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Dernières valeurs, lues par l'enregistrement différé et à la sortie de l'écran.
-  const latest = useRef({ title, text });
-  latest.current = { title, text };
+  const latest = useRef({ title, text, tags });
+  latest.current = { title, text, tags };
   const dirty = useRef(false);
   const deleted = useRef(false);
-  const saveSeq = useRef(0);
+  const mounted = useRef(true);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const loadedRef = useRef(false);
   loadedRef.current = loaded;
+  const knownNotes = useRef(notes);
+  knownNotes.current = notes;
 
   const load = useCallback(async () => {
     try {
       const note = await api.note(id);
-      setTitle(note.title ?? "");
+      // Le serveur stocke la première ligne comme titre quand aucun n'est choisi : on ne l'affiche pas deux fois.
+      setTitle(editorTitle(note));
       setText(note.text);
       setTags(note.tags);
       setLinks({ outgoing: note.outgoing, backlinks: note.backlinks });
@@ -135,49 +142,63 @@ export default function NoteScreen() {
     // Personnes et notes servent aux suggestions et à l'ouverture des liens : chargées si besoin, une fois.
   }, [load]);
 
-  const save = useCallback(async () => {
+  /** Un enregistrement : lit les dernières valeurs au moment où il part, jamais en même temps qu'un autre (voir save). */
+  const saveOnce = async () => {
     if (!dirty.current || deleted.current) return;
+    clearTimeout(retryTimer.current);
     dirty.current = false;
-    const seq = ++saveSeq.current;
-    setSaveState("saving");
+    if (mounted.current) setSaveState("saving");
     try {
       const { title: t, text: body } = latest.current;
       const note = await api.updateNote(id, { title: t.trim() || null, text: body });
+      if (deleted.current) return;
       upsert(note);
+      if (!mounted.current) return;
       // Le serveur recalcule les liens à l'enregistrement : on relit ceux de la note.
       const detail = await api.note(id);
-      if (seq !== saveSeq.current) return;
+      if (!mounted.current || deleted.current) return;
       setLinks({ outgoing: detail.outgoing, backlinks: detail.backlinks });
-      setSaveState("saved");
-      // Les notes créées par un lien apparaissent dans la liste.
-      refreshNotes();
-    } catch {
+      setSaveState(dirty.current ? "saving" : "saved");
+      // Un lien vers une note inconnue l'a créée sur le serveur : elle doit apparaître dans la liste.
+      const known = new Set((knownNotes.current ?? []).map((n) => n.id));
+      if (detail.outgoing.some((l) => l.type === "note" && !known.has(l.id))) refreshNotes();
+    } catch (err) {
       dirty.current = true;
-      if (seq === saveSeq.current) setSaveState("error");
+      if (!mounted.current) return;
+      setSaveState("error");
+      // Réseau coupé, serveur indisponible ou limite atteinte : on réessaie tout seul.
+      const status = err instanceof ApiError ? err.status : 0;
+      if (status === 0 || status === 429 || status >= 500) retryTimer.current = setTimeout(() => void save(), RETRY_DELAY);
     }
-  }, [id, upsert, refreshNotes]);
+  };
+  const saveOnceRef = useRef(saveOnce);
+  saveOnceRef.current = saveOnce;
+  // Les enregistrements passent un par un : deux PATCH ne se croisent jamais, le dernier texte gagne toujours.
+  const save = useRef(serialize(() => saveOnceRef.current())).current;
 
   // Enregistrement automatique, un court instant après la dernière frappe.
   useEffect(() => {
     if (!dirty.current) return;
-    const t = setTimeout(save, SAVE_DELAY);
+    const t = setTimeout(() => void save(), SAVE_DELAY);
     return () => clearTimeout(t);
   }, [title, text, save]);
 
-  // En quittant l'écran : on enregistre sans attendre le délai, ou on jette une note restée vide et sans titre.
-  useEffect(
-    () => () => {
-      const { title: t, text: body } = latest.current;
-      if (loadedRef.current && !deleted.current && !t.trim() && !body.trim()) {
+  // En quittant l'écran : on enregistre sans attendre le délai, ou on jette une note restée vide
+  // (ni titre, ni texte, ni tags). Une note qui a du contenu n'est jamais supprimée ici.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimeout(retryTimer.current);
+      if (loadedRef.current && !deleted.current && isEmptyNote(latest.current)) {
         deleted.current = true;
         remove(id);
         api.deleteNote(id).catch(() => {});
       } else {
         void save();
       }
-    },
-    [save, remove, id],
-  );
+    };
+  }, [save, remove, id]);
 
   const edit = (setter: (v: string) => void) => (v: string) => {
     dirty.current = true;
@@ -202,7 +223,8 @@ export default function NoteScreen() {
   };
 
   const openTarget = async (target: string) => {
-    save();
+    // Le texte est enregistré d'abord : le serveur crée alors lui-même les notes manquantes, sans doublon.
+    await save().catch(() => {});
     const found = resolveLink(target, people ?? [], notes ?? []);
     if (found) return openLinked(found);
     try {

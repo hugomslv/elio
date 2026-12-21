@@ -18,12 +18,38 @@ function unlink(s: string): string {
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
+/**
+ * Titre déduit du texte : la première ligne non vide, sans # ni crochets, coupée à 80 caractères ; null si rien.
+ * Même règle que deducedTitle côté serveur, qui stocke ce titre quand aucun n'a été choisi.
+ */
+export function deducedTitle(text: string): string | null {
+  const line = text.split("\n").map((l) => l.trim()).find(Boolean);
+  if (!line) return null;
+  return clip(unlink(line.replace(/^#+\s*/, "")).trim(), TITLE_MAX) || null;
+}
+
+/** Vrai si le titre n'apporte rien de plus que la première ligne du texte (absent, ou déduit de celle-ci). */
+export function titleIsDeduced(n: { title: string | null; text: string }): boolean {
+  const title = n.title?.trim();
+  return !title || title === deducedTitle(n.text);
+}
+
 /** Titre affiché : le titre s'il existe, sinon la première ligne non vide (sans # ni crochets). */
 export function noteTitle(n: { title: string | null; text: string }): string {
-  if (n.title?.trim()) return n.title.trim();
-  const line = n.text.split("\n").map((l) => l.trim()).find(Boolean);
-  if (!line) return "Sans titre";
-  return clip(unlink(line.replace(/^#+\s*/, "")).trim(), TITLE_MAX) || "Sans titre";
+  return n.title?.trim() || deducedTitle(n.text) || "Sans titre";
+}
+
+/**
+ * Titre à mettre dans le champ Titre de l'éditeur : vide quand il n'est que la première ligne du texte,
+ * pour ne pas l'afficher deux fois. Le champ vide renvoie null au serveur, qui redéduit le titre.
+ */
+export function editorTitle(n: { title: string | null; text: string }): string {
+  return titleIsDeduced(n) ? "" : (n.title ?? "").trim();
+}
+
+/** Une note sans titre, sans texte et sans tags : rien à garder. */
+export function isEmptyNote(n: { title: string; text: string; tags: string[] }): boolean {
+  return !n.title.trim() && !n.text.trim() && !n.tags.length;
 }
 
 /**
@@ -32,7 +58,7 @@ export function noteTitle(n: { title: string | null; text: string }): string {
  */
 export function noteExcerpt(n: { title: string | null; text: string }): string {
   const lines = n.text.split("\n").map((l) => l.trim()).filter(Boolean);
-  const body = n.title?.trim() ? lines : lines.slice(1);
+  const body = titleIsDeduced(n) ? lines.slice(1) : lines;
   const flat = unlink(body.map((l) => l.replace(/^#+\s*|^[-*]\s+/, "")).join(" ")).replace(/\s+/g, " ").trim();
   return clip(flat, EXCERPT_MAX);
 }

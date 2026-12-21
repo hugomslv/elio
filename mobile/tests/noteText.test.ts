@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   activeLinkQuery,
   completeLink,
+  deducedTitle,
+  editorTitle,
+  isEmptyNote,
   matchesNote,
   noteExcerpt,
   noteTitle,
@@ -21,6 +24,35 @@ describe("noteTitle et noteExcerpt", () => {
     expect(noteExcerpt({ title: "T", text: "première ligne" })).toBe("première ligne");
     expect(noteExcerpt({ title: null, text: "seule" })).toBe("");
     expect(noteExcerpt({ title: "T", text: "x".repeat(300) }).length).toBe(140);
+  });
+  it("titre stocké par le serveur égal à la première ligne : l'extrait ne la répète pas", () => {
+    expect(noteExcerpt({ title: "Courses", text: "Courses\nlait" })).toBe("lait");
+    expect(noteExcerpt({ title: "Repas avec Tom", text: "## Repas avec [[Tom]]\nsuite" })).toBe("suite");
+  });
+});
+
+describe("deducedTitle et editorTitle", () => {
+  it("même règle que le serveur", () => {
+    expect(deducedTitle("\n\n## Repas avec [[Tom]] et [[Élodie Martin|Élo]]\nsuite")).toBe("Repas avec Tom et Élo");
+    expect(deducedTitle("a".repeat(120))).toBe(`${"a".repeat(79)}…`);
+    expect(deducedTitle(" \n\t\n")).toBeNull();
+    expect(deducedTitle("#\n")).toBeNull();
+  });
+  it("le champ Titre reste vide quand le titre n'est que la première ligne", () => {
+    expect(editorTitle({ title: "Courses", text: "Courses\nlait" })).toBe("");
+    expect(editorTitle({ title: null, text: "Courses" })).toBe("");
+    expect(editorTitle({ title: "Liste du samedi", text: "Courses\nlait" })).toBe("Liste du samedi");
+    // Note créée par un lien [[Pierre]] : vide, son titre doit rester visible.
+    expect(editorTitle({ title: "Pierre", text: "" })).toBe("Pierre");
+  });
+});
+
+describe("isEmptyNote", () => {
+  it("vide seulement sans titre, sans texte et sans tags", () => {
+    expect(isEmptyNote({ title: " ", text: "\n ", tags: [] })).toBe(true);
+    expect(isEmptyNote({ title: "", text: "x", tags: [] })).toBe(false);
+    expect(isEmptyNote({ title: "T", text: "", tags: [] })).toBe(false);
+    expect(isEmptyNote({ title: "", text: "", tags: ["école"] })).toBe(false);
   });
 });
 

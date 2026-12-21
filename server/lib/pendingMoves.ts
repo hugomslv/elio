@@ -36,17 +36,14 @@ export async function proposeMoves(ctx: Ctx, moves: Move[], state: State): Promi
  */
 export async function answerPendingMoves(ctx: Ctx, text: string, now: number): Promise<string | null> {
   const answer = parseConsent(text);
-  const rows = answer
-    ? unwrap<PendingRow[]>(
-        await db()
-          .from("pending_moves")
-          .select("id, task_id, title, new_start, new_end")
-          .eq("owner", ctx.userId)
-          .gte("created_at", new Date(now - PENDING_TTL_MS).toISOString())
-          .order("created_at"),
-      )
-    : [];
-  unwrap(await db().from("pending_moves").delete().eq("owner", ctx.userId).select("id"));
+  let rows: PendingRow[];
+  try {
+    rows = await takePending(ctx, answer !== null, now);
+  } catch (err) {
+    // Table absente (migration 005 pas encore appliquée) ou base indisponible : le chat doit continuer à marcher.
+    console.error("pending_moves", err);
+    return null;
+  }
   if (!answer || !rows.length) return null;
 
   if (answer === "no") {
@@ -67,4 +64,20 @@ export async function answerPendingMoves(ctx: Ctx, text: string, now: number): P
     out.push(...(await applyMoves(ctx, [{ kind: "moved", taskId: task.id, title: row.title, from: null, to }], state)));
   }
   return out.join("\n") || "Ces tâches ne sont plus à faire : rien à déplacer.";
+}
+
+/** Retire toutes les propositions de l'utilisateur et renvoie celles encore valables si on en a besoin. */
+async function takePending(ctx: Ctx, wanted: boolean, now: number): Promise<PendingRow[]> {
+  const rows = wanted
+    ? unwrap<PendingRow[]>(
+        await db()
+          .from("pending_moves")
+          .select("id, task_id, title, new_start, new_end")
+          .eq("owner", ctx.userId)
+          .gte("created_at", new Date(now - PENDING_TTL_MS).toISOString())
+          .order("created_at"),
+      )
+    : [];
+  unwrap(await db().from("pending_moves").delete().eq("owner", ctx.userId).select("id"));
+  return rows;
 }

@@ -33,7 +33,7 @@ export default function Terms() {
 
       <h2>4. Paiement et renouvellement</h2>
       <p>
-        Le paiement s&apos;effectue d&apos;avance, par carte ou TWINT, via notre prestataire Stripe. L&apos;abonnement se renouvelle
+        Le paiement s&apos;effectue d&apos;avance, par carte bancaire ou un autre moyen proposé lors du paiement, via notre prestataire Stripe. L&apos;abonnement se renouvelle
         automatiquement à la fin de chaque période. En cas de paiement refusé, le service reste disponible {GRACE_DAYS} jours, puis est
         suspendu jusqu&apos;à régularisation.
       </p>

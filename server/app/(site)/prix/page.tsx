@@ -58,7 +58,7 @@ export default function Pricing() {
       </ul>
 
       <p className="fine">
-        Paiement sécurisé par Stripe, par carte ou TWINT. Si tu t&apos;abonnes pendant ton essai, le premier paiement n&apos;a lieu
+        Paiement sécurisé par Stripe, par carte (TWINT bientôt). Si tu t&apos;abonnes pendant ton essai, le premier paiement n&apos;a lieu
         qu&apos;à la fin de l&apos;essai. En cas de paiement refusé, Elio reste disponible {GRACE_DAYS} jours, le temps de corriger.
       </p>
     </section>

@@ -94,7 +94,11 @@ export type GraphEdge = { from: string; to: string; kind: "link" | "relation" };
 export type Graph = { nodes: GraphNode[]; edges: GraphEdge[] };
 
 /** GET /api/people/[id] : la fiche, avec les notes qui en parlent. */
-export type PersonDetail = Person & { notes: (Note & { displayTitle: string })[] };
+export type PersonDetail = Person & {
+  notes: (Note & { displayTitle: string })[];
+  /** Relations qui ont une fiche, pour ouvrir la fiche liée (ELIO-27). */
+  related?: { id: string; name: string; type: string }[];
+};
 
 /** Un colis repéré dans les mails (server/lib/mail-views.ts, parcelView). */
 export type ParcelStatus = "ordered" | "shipped" | "out_for_delivery" | "delivered";

@@ -1,11 +1,18 @@
-// Fiche d'une personne : anniversaire, goûts, idées cadeaux, faits, relations et notes qui en parlent.
+// Fiche d'une personne : photo, anniversaire, goûts, idées, faits, souvenirs, liens, relations et notes qui en parlent.
 
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { Avatar } from "../../components/Avatar";
 import { NoteCard } from "../../components/NoteCard";
+import { Ideas } from "../../components/person/Ideas";
+import { Links } from "../../components/person/Links";
+import { Memories } from "../../components/person/Memories";
+import { MentionText } from "../../components/person/MentionText";
+import { PersonAvatar } from "../../components/person/PersonAvatar";
+import { Photos } from "../../components/person/Photos";
+import { Relations } from "../../components/person/Relations";
+import { usePersonPhotos } from "../../components/person/usePersonPhotos";
 import { Badge, Card, Chip, EmptyState, SectionLabel } from "../../components/ui";
 import { birthdayBadge, frenchDayMonth, localIsoDate } from "../../lib/format";
 import { api } from "../../lib/api";
@@ -22,17 +29,22 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Rows({ rows, icon }: { rows: { key: string; title: string; detail?: string }[]; icon: ComponentProps<typeof Ionicons>["name"] }) {
+function Rows({
+  rows,
+  icon,
+  people,
+}: {
+  rows: { key: string; title: string }[];
+  icon: ComponentProps<typeof Ionicons>["name"];
+  people: { id: string; name: string }[];
+}) {
   const p = useTheme();
   return (
     <Card style={styles.rows}>
       {rows.map((r, i) => (
         <View key={r.key} style={[styles.row, i > 0 && { borderTopColor: p.line, borderTopWidth: StyleSheet.hairlineWidth }]}>
           <Ionicons name={icon} size={16} color={p.ink3} style={{ marginTop: 2 }} />
-          <Text style={[type.callout, { color: p.ink, flex: 1 }]}>
-            {r.title}
-            {r.detail ? <Text style={{ color: p.ink2 }}>{`  ${r.detail}`}</Text> : null}
-          </Text>
+          <MentionText text={r.title} people={people} style={[type.callout, { color: p.ink, flex: 1 }]} />
         </View>
       ))}
     </Card>
@@ -45,6 +57,8 @@ export default function PersonScreen() {
   const { people, refresh } = usePeople();
   const person = people?.find((x) => x.id === id);
   const [notes, setNotes] = useState<PersonDetail["notes"]>([]);
+  const [related, setRelated] = useState<NonNullable<PersonDetail["related"]>>([]);
+  const photos = usePersonPhotos(id);
 
   // Ouverte depuis une note, la fiche peut arriver avant la liste des personnes.
   useEffect(() => {
@@ -58,7 +72,11 @@ export default function PersonScreen() {
       let alive = true;
       api
         .person(id)
-        .then((d) => alive && setNotes(d.notes))
+        .then((d) => {
+          if (!alive) return;
+          setNotes(d.notes);
+          setRelated(d.related ?? []);
+        })
         .catch(() => {});
       return () => {
         alive = false;
@@ -75,14 +93,12 @@ export default function PersonScreen() {
   }
 
   const badge = birthdayBadge(person.birthday, localIsoDate());
-  const empty =
-    !person.interests.length && !person.gift_ideas.length && !person.facts.length && !person.relations.length && !notes.length;
   const firstName = person.name.trim().split(/\s+/)[0];
 
   return (
     <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
       <View style={styles.hero}>
-        <Avatar name={person.name} size={88} />
+        <PersonAvatar name={person.name} size={88} state={photos} />
         <Text style={[type.largeTitle, { color: p.ink, marginTop: 14, textAlign: "center" }]}>{person.name}</Text>
         {person.grp ? <Text style={[type.callout, { color: p.ink2, marginTop: 2 }]}>{person.grp}</Text> : null}
         {person.birthday ? (
@@ -94,14 +110,6 @@ export default function PersonScreen() {
         ) : null}
       </View>
 
-      {empty ? (
-        <EmptyState
-          icon="chatbubble-ellipses-outline"
-          title="Encore rien à retenir"
-          body={`Raconte à Elio ce que ${person.name} aime, il s'en souviendra.`}
-        />
-      ) : null}
-
       {person.interests.length ? (
         <Section label="Centres d'intérêt">
           <View style={styles.chips}>
@@ -112,28 +120,21 @@ export default function PersonScreen() {
         </Section>
       ) : null}
 
-      {person.gift_ideas.length ? (
-        <Section label="Idées cadeaux">
-          <View style={styles.chips}>
-            {person.gift_ideas.map((g) => (
-              <Chip key={g} label={g} tone="gift" icon="gift-outline" />
-            ))}
-          </View>
-        </Section>
-      ) : null}
+      <Ideas personId={person.id} ideas={person.gift_ideas} onSaved={() => refresh()} />
+
+      <Photos state={photos} />
+      <Memories personId={person.id} people={people ?? []} />
+      <Links personId={person.id} />
 
       {person.facts.length ? (
         <Section label="À retenir">
-          <Rows icon="sparkles-outline" rows={person.facts.map((f, i) => ({ key: `${i}-${f}`, title: f }))} />
+          <Rows icon="sparkles-outline" people={people ?? []} rows={person.facts.map((f, i) => ({ key: `${i}-${f}`, title: f }))} />
         </Section>
       ) : null}
 
       {person.relations.length ? (
         <Section label="Relations">
-          <Rows
-            icon="people-outline"
-            rows={person.relations.map((r, i) => ({ key: `${i}-${r.name}`, title: r.name, detail: r.type }))}
-          />
+          <Relations relations={person.relations} related={related} people={people ?? []} />
         </Section>
       ) : null}
 

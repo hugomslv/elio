@@ -76,7 +76,7 @@ const signOutAfter401 = once(() =>
   }),
 );
 
-async function request<T>(path: string, init: Init = {}): Promise<T> {
+export async function request<T>(path: string, init: Init = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new ApiError(401, "Tu n'es pas connecté.");

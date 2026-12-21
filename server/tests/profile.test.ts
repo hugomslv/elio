@@ -45,6 +45,12 @@ describe("PATCH /api/profile : validation", () => {
     expect(error({ hyperplanning_url: "https://example.com/cal.ics" })).toBeNull();
   });
 
+  it("onboarded n'accepte que true", () => {
+    expect(ProfilePatch.parse({ onboarded: true })).toEqual({ onboarded: true });
+    expect(error({ onboarded: false })).toMatch(/onboarded/);
+    expect(error({ onboarded_at: "2026-12-21" })).toMatch(/Champ inconnu/);
+  });
+
   it("refuse les champs inconnus (dont le refresh token Google)", () => {
     expect(error({ google_refresh_token: "x" })).toMatch(/Champ inconnu/);
     expect(error({ settings: { horizonDays: 30 } })).toMatch(/Champ inconnu/);
@@ -66,6 +72,7 @@ describe("GET /api/profile", () => {
     google_calendar_id: "primary",
     hyperplanning_url: null,
     settings: { bufferMin: 5 },
+    onboarded_at: null,
     stripe_customer_id: null,
     stripe_subscription_id: null,
     subscription_status: "none",
@@ -77,7 +84,14 @@ describe("GET /api/profile", () => {
 
   it("fusionne les réglages avec les défauts et ne renvoie jamais le refresh token", () => {
     const view = profileView(profile, "joe@example.com");
-    expect(view).toMatchObject({ firstName: "Joe", email: "joe@example.com", googleConnected: true, hyperplanningConnected: false });
+    expect(view).toMatchObject({
+      firstName: "Joe",
+      email: "joe@example.com",
+      googleConnected: true,
+      hyperplanningConnected: false,
+      onboarded: false,
+    });
+    expect(profileView({ ...profile, onboarded_at: "2026-12-21T08:00:00Z" }, null).onboarded).toBe(true);
     expect(view.settings).toEqual({ ...DEFAULT_SETTINGS, bufferMin: 5 });
     expect(view.settings).toMatchObject({ morningTime: "07:00", eveningTime: "21:00", moveMode: "auto", schoolTasks: "none" });
     expect(JSON.stringify(view)).not.toContain("secret-refresh");

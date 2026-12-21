@@ -24,6 +24,8 @@ export type Profile = {
   google_calendar_id: string;
   hyperplanning_url: string | null;
   settings: Record<string, unknown>;
+  /** Introduction terminée ou passée, sur n'importe quel appareil (migration 011). */
+  onboarded_at: string | null;
 } & Billing;
 
 /** État de l'abonnement, tenu à jour par le webhook Stripe (migration 002). */

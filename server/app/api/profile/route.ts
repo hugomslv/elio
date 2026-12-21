@@ -1,7 +1,8 @@
 import { HttpError, route } from "@/lib/api";
-import { db, unwrap, type Profile } from "@/lib/db";
+import { db } from "@/lib/db";
 import { checkIcalUrl } from "@/lib/hyperplanning";
 import { checkSettings, firstIssue, mergeSettings, ProfilePatch, profileView } from "@/lib/profile";
+import { saveProfile, type ProfileFields } from "@/lib/profileStore";
 
 async function email(userId: string): Promise<string | null> {
   const { data } = await db().auth.admin.getUserById(userId);
@@ -11,7 +12,7 @@ async function email(userId: string): Promise<string | null> {
 /** Profil et réglages effectifs (défauts compris). */
 export const GET = route(async (ctx) => profileView(ctx.profile, await email(ctx.userId)));
 
-/** Change le prénom, le lien HyperPlanning ou une partie des réglages. */
+/** Change le prénom, le lien HyperPlanning, une partie des réglages ou marque l'introduction comme faite. */
 export const PATCH = route(async (ctx, req) => {
   const body = await req.json().catch(() => {
     throw new HttpError(400, "Corps de requête JSON attendu");
@@ -20,24 +21,24 @@ export const PATCH = route(async (ctx, req) => {
   if (!parsed.success) throw new HttpError(400, firstIssue(parsed.error));
   const patch = parsed.data;
 
-  const update: Partial<Pick<Profile, "first_name" | "hyperplanning_url" | "settings">> = {};
-  if (patch.first_name !== undefined) update.first_name = patch.first_name;
+  const fields: ProfileFields = {};
+  if (patch.first_name !== undefined) fields.first_name = patch.first_name;
   if (patch.hyperplanning_url !== undefined) {
     if (patch.hyperplanning_url) {
       const problem = await checkIcalUrl(patch.hyperplanning_url);
       if (problem) throw new HttpError(400, problem);
     }
-    update.hyperplanning_url = patch.hyperplanning_url;
+    fields.hyperplanning_url = patch.hyperplanning_url;
   }
+  // On garde la date de la première fois.
+  if (patch.onboarded && !ctx.profile.onboarded_at) fields.onboarded_at = new Date().toISOString();
   if (patch.settings) {
+    // Refus rapide sur ce qu'on a lu ; la base revérifie après la fusion (autre appareil entre-temps).
     const problem = checkSettings(mergeSettings(ctx.profile.settings, patch.settings));
     if (problem) throw new HttpError(400, problem);
-    // On n'enregistre que ce que l'utilisateur a changé : les défauts peuvent évoluer pour les autres.
-    update.settings = { ...ctx.profile.settings, ...patch.settings };
   }
 
-  const saved = Object.keys(update).length
-    ? unwrap<Profile>(await db().from("profiles").update(update).eq("user_id", ctx.userId).select().single())
-    : ctx.profile;
+  // On n'enregistre que ce que l'utilisateur a changé : les défauts peuvent évoluer pour les autres.
+  const saved = await saveProfile(ctx.userId, ctx.profile, fields, patch.settings);
   return profileView(saved, await email(ctx.userId));
 });

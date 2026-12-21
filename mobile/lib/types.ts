@@ -88,6 +88,9 @@ export type NoteDetail = Note & { displayTitle: string; backlinks: LinkedItem[];
 
 export type NotePatch = { title?: string | null; text?: string; tags?: string[] };
 
+/** POST /api/notes/voice : le texte dicté, 10 000 caractères au plus. La réponse est la note créée (NoteDetail). */
+export type VoiceNoteBody = { text: string };
+
 /** GET /api/graph */
 export type GraphNode = { id: string; type: "note" | "person"; label: string; weight: number };
 export type GraphEdge = { from: string; to: string; kind: "link" | "relation" };

@@ -20,6 +20,7 @@ import type {
   ProfilePatch,
   TelegramStatus,
   TodayPlan,
+  VoiceNoteBody,
 } from "./types";
 
 /** Erreur HTTP de l'API, avec le statut pour réagir (402 abonnement, 429 limite…). */
@@ -109,6 +110,8 @@ export const api = {
   updateNote: (id: string, patch: NotePatch) =>
     request<Note>(`/api/notes/${encodeURIComponent(id)}`, { method: "PATCH", body: patch }),
   deleteNote: (id: string) => request<{ ok: true }>(`/api/notes/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  /** Note dictée (ELIO-28) : Elio la remet au propre, trouve le titre, les liens et les tags. */
+  voiceNote: (text: string) => request<NoteDetail>("/api/notes/voice", { method: "POST", body: { text } satisfies VoiceNoteBody }),
   graph: () => request<Graph>("/api/graph"),
   /** Lien à usage unique pour connecter Google Agenda depuis le navigateur (ELIO-4). */
   googleLink: (opts: { gmail?: boolean } = {}) =>

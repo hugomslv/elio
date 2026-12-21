@@ -62,7 +62,7 @@ export function costUsd(model: string, usage: TokenUsage): number {
   return total / 1_000_000;
 }
 
-export type UsageKind = "interpret" | "answer" | "mail";
+export type UsageKind = "interpret" | "answer" | "mail" | "note";
 
 /** Enregistre un appel. Ne lève jamais : un souci de comptabilité ne doit pas casser la réponse. */
 export async function recordUsage(userId: string, model: string, usage: TokenUsage, kind: UsageKind): Promise<void> {

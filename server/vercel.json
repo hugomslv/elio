@@ -1,8 +1,3 @@
 {
-  "$comment": "Heures en UTC. 6 h UTC = 7 h à Zurich en hiver (8 h en été). Une version par fuseau viendra avec les premiers utilisateurs hors de Suisse.",
-  "crons": [
-    { "path": "/api/cron/morning", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/evening", "schedule": "0 20 * * *" },
-    { "path": "/api/cron/birthdays", "schedule": "30 7 * * *" }
-  ]
+  "$comment": "Pas de cron Vercel : le plan Hobby n'autorise qu'un cron par jour. Les routines sont lancées toutes les 15 min par .github/workflows/tick.yml, qui appelle /api/cron/tick. Sur le plan Pro, on peut remplacer le workflow par : \"crons\": [{ \"path\": \"/api/cron/tick\", \"schedule\": \"*/15 * * * *\" }]."
 }

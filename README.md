@@ -9,14 +9,14 @@ t'envoie ta to-do chaque matin, et se souvient de tout sur les gens de ta vie.
 | --- | --- |
 | `server/` | Le cerveau d'Elio : API Next.js (Vercel), planificateur, Claude, Google Agenda, HyperPlanning, notifications, routines du matin et du soir |
 | `server/supabase/migrations/ (dans l'ordre)` | La base de données, multi-utilisateur |
-| `server/tests/` | Tests du planificateur (`npm test`) |
+| `server/tests/` | Tests du planificateur, des routines et du reste (`npm test`) |
 | `mobile/` | L'app iPhone (Expo, React Native) : connexion, Aujourd'hui, parler à Elio, Personnes |
 
 ## Comment Elio décide
 
 1. **Claude** lit ton message et le transforme en actions précises (rendez-vous, tâche, info sur une personne, note, question). Modèle par défaut : Claude Haiku 5.5, environ 0,1 centime par message.
 2. **Le planificateur** (`server/lib/planner.ts`, sans IA) calcule les créneaux libres et déplace les tâches flexibles. Les éléments fixes (cours, gym, rendez-vous) ne bougent jamais.
-3. **Les routines** tournent seules : to-do à 7 h, bilan et report à 21 h, rappels d'anniversaire à J-14 et le jour J.
+3. **Les routines** tournent seules, à l'heure choisie par chacun dans son fuseau (`morningTime`, `eveningTime`, 7 h et 21 h par défaut) : to-do du matin avec les rappels d'anniversaire (J-14 et jour J), bilan et report le soir.
 
 ## Lancer en local
 
@@ -57,6 +57,30 @@ Commandes utiles dans `mobile/` : `npm test` (tests de la logique pure), `npm ru
 1. Supabase : créer un projet, coller `server/supabase/migrations/ (dans l'ordre)` dans SQL Editor, activer la connexion par e-mail (code à 6 chiffres).
 2. Vercel : importer le repo, dossier racine `server`, ajouter les variables de `.env.example`.
 3. Google Cloud : créer un client OAuth « Web application » avec l'URI de redirection `https://<domaine>/api/google/callback`, activer Google Calendar API.
+4. Routines : voir ci-dessous.
+
+## Routines du matin et du soir
+
+Un « tick » passe toutes les 15 minutes : `GET /api/cron/tick` avec l'en-tête `Authorization: Bearer <CRON_SECRET>`.
+Pour chaque utilisateur connecté à Google, il lance la to-do du matin (et les anniversaires) et le bilan du soir
+dès que l'heure choisie est passée dans son fuseau (`profiles.timezone`). Si un tick est manqué, la routine est
+rattrapée pendant 3 heures, jamais au-delà. La table `routine_runs` (migration `006_routine_runs.sql`) garantit
+un seul envoi par routine et par jour local, même si deux ticks se chevauchent.
+
+Le plan Vercel **Hobby** n'accepte que des crons quotidiens (un `*/15` fait échouer le déploiement). Le tick est donc
+appelé gratuitement par GitHub Actions (`.github/workflows/tick.yml`) :
+
+1. Choisis une longue valeur aléatoire (`openssl rand -hex 32`) et mets-la dans `CRON_SECRET` sur Vercel.
+2. Sur GitHub : Settings > Secrets and variables > Actions > New repository secret :
+   `ELIO_API_URL` (ex. `https://elio.vercel.app`, sans `/` final) et `CRON_SECRET` (la même valeur).
+3. Onglet Actions > « Tick des routines » > Run workflow pour tester tout de suite.
+
+GitHub ne garantit pas l'heure exacte des workflows planifiés (souvent quelques minutes de retard, parfois plus) :
+c'est la raison de la fenêtre de rattrapage. Sur le plan Vercel Pro, on peut remplacer le workflow par
+`"crons": [{ "path": "/api/cron/tick", "schedule": "*/15 * * * *" }]` dans `server/vercel.json`.
+
+Les anciennes routes `/api/cron/morning`, `/api/cron/evening` et `/api/cron/birthdays` (même secret) lancent
+une routine tout de suite pour tout le monde, à la main, sans tenir compte de l'heure choisie.
 
 ## Abonnements
 

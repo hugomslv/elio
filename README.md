@@ -8,7 +8,7 @@ t'envoie ta to-do chaque matin, et se souvient de tout sur les gens de ta vie.
 | Dossier | Contenu |
 | --- | --- |
 | `server/` | Le cerveau d'Elio : API Next.js (Vercel), planificateur, Claude, Google Agenda, HyperPlanning, notifications, routines du matin et du soir |
-| `server/supabase/schema.sql` | La base de données, multi-utilisateur |
+| `server/supabase/migrations/ (dans l'ordre)` | La base de données, multi-utilisateur |
 | `server/tests/` | Tests du planificateur (`npm test`) |
 
 ## Comment Elio décide
@@ -29,6 +29,6 @@ npm run dev
 
 ## Mise en ligne
 
-1. Supabase : créer un projet, coller `server/supabase/schema.sql` dans SQL Editor, activer la connexion par e-mail (code à 6 chiffres).
+1. Supabase : créer un projet, coller `server/supabase/migrations/ (dans l'ordre)` dans SQL Editor, activer la connexion par e-mail (code à 6 chiffres).
 2. Vercel : importer le repo, dossier racine `server`, ajouter les variables de `.env.example`.
 3. Google Cloud : créer un client OAuth « Web application » avec l'URI de redirection `https://<domaine>/api/google/callback`, activer Google Calendar API.

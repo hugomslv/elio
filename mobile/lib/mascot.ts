@@ -1,4 +1,4 @@
-// Logique pure de la mascotte Elio (sans React Native) : humeur selon l'état, niveau du micro,
+// Logique pure de la mascotte Elio (sans React Native) : humeur selon l'état, lissage du niveau de voix,
 // direction du regard. Les fonctions marquées 'worklet' tournent aussi sur le fil d'animation (Reanimated).
 
 export type Mood = "repos" | "ecoute" | "reflechit" | "content" | "dort";
@@ -37,18 +37,6 @@ export function pickMood(s: {
   if (s.lastReplyAt !== null && s.now - s.lastReplyAt >= 0 && s.now - s.lastReplyAt < CONTENT_MS) return "content";
   if (isNight(s.hour) || s.now - s.lastActivityAt >= IDLE_MS) return "dort";
   return "repos";
-}
-
-/** Bornes du micro en dBFS : en dessous, le silence ; au-dessus, une voix forte. */
-const DB_FLOOR = -55;
-const DB_CEIL = -12;
-
-/** Niveau du micro (metering iOS en dBFS, de -160 à 0) ramené entre 0 et 1, plus sensible aux voix douces. */
-export function meteringToLevel(db: number | null | undefined): number {
-  if (db === null || db === undefined || !Number.isFinite(db)) return 0;
-  const t = (db - DB_FLOOR) / (DB_CEIL - DB_FLOOR);
-  const clamped = Math.min(1, Math.max(0, t));
-  return Math.sqrt(clamped);
 }
 
 /**

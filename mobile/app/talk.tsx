@@ -1,6 +1,6 @@
 // Parler à Elio (maquette v2) : la mascotte en gros bouton Parler, et la conversation au-dessus.
 // La dictée passe par le micro du clavier iPhone : « Parler » ouvre la zone de saisie, prête à dicter.
-// Pendant que tu parles, Elio écoute (il tremble et danse au son de ta voix), réfléchit pendant l'appel,
+// Pendant que tu parles, Elio écoute (il tremble et sautille à chaque mot dicté), réfléchit pendant l'appel,
 // est content à la réponse, et s'endort la nuit ou après une longue pause.
 // La reconnaissance vocale intégrée demandera un module natif (hors Expo Go).
 

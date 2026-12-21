@@ -6,7 +6,6 @@ import {
   gazeToward,
   IDLE_MS,
   isNight,
-  meteringToLevel,
   nextBlinkDelay,
   pickMood,
   smoothLevel,
@@ -42,25 +41,6 @@ describe("pickMood", () => {
   });
   it("isNight couvre 23 h à 5 h 59", () => {
     expect([22, 23, 0, 5, 6].map(isNight)).toEqual([false, true, true, true, false]);
-  });
-});
-
-describe("meteringToLevel", () => {
-  it("vaut 0 pour le silence ou une valeur absente", () => {
-    expect(meteringToLevel(-160)).toBe(0);
-    expect(meteringToLevel(undefined)).toBe(0);
-    expect(meteringToLevel(Number.NaN)).toBe(0);
-  });
-  it("vaut 1 pour une voix forte, sans dépasser", () => {
-    expect(meteringToLevel(-12)).toBe(1);
-    expect(meteringToLevel(0)).toBe(1);
-  });
-  it("monte avec le volume", () => {
-    const a = meteringToLevel(-45);
-    const b = meteringToLevel(-30);
-    expect(a).toBeGreaterThan(0);
-    expect(b).toBeGreaterThan(a);
-    expect(b).toBeLessThan(1);
   });
 });
 

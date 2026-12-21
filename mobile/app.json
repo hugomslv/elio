@@ -69,15 +69,6 @@
           ]
         }
       ],
-      [
-        "expo-audio",
-        {
-          "microphonePermission": "Elio écoute le volume de ta voix pendant que tu lui parles, pour s'animer. Le son n'est jamais envoyé.",
-          "recordAudioAndroid": true,
-          "enableBackgroundPlayback": false,
-          "enableBackgroundRecording": false
-        }
-      ],
       "expo-font"
     ],
     "experiments": {

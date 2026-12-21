@@ -65,9 +65,9 @@ Commandes utiles dans `mobile/` : `npm test` (tests de la logique pure), `npm ru
 ### La mascotte Elio
 
 Le logo est un petit personnage (`mobile/components/ElioMascot.tsx`) : il cligne, flotte, suit des yeux ton doigt
-et l'inclinaison du téléphone. Sur l'écran Parler, il écoute (et danse au volume de ta voix : iOS demande l'accès
-au micro la première fois), réfléchit pendant la réponse, est content quand c'est fait et dort la nuit.
-Le micro sert seulement à mesurer le volume ; la dictée reste celle du clavier iPhone.
+et l'inclinaison du téléphone. Sur l'écran Parler, il écoute (il tremble et sautille à chaque mot dicté), réfléchit pendant la réponse,
+est content quand c'est fait et dort la nuit. L'app n'utilise pas le micro elle-même : la dictée reste
+celle du clavier iPhone, sans autorisation à donner.
 Avec « Réduire les animations » (Réglages iOS > Accessibilité), il reste immobile.
 
 ### Notifications sur l'iPhone

@@ -21,7 +21,8 @@ export type AgendaDay = {
 export function parseAgendaQuery(url: string, today: string): { start: string; days: number } {
   const params = new URL(url).searchParams;
   const start = params.get("start") ?? today;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(Date.parse(start))) throw new HttpError(400, "Date de début invalide.");
+  // addDays(start, 0) === start écarte aussi les dates impossibles (2026-02-31), que Date.parse accepte.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(Date.parse(start)) || addDays(start, 0) !== start) throw new HttpError(400, "Date de début invalide.");
   const raw = params.get("days");
   const days = raw === null ? 7 : Number(raw);
   if (!Number.isInteger(days) || days < 1 || days > MAX_AGENDA_DAYS) throw new HttpError(400, `Entre 1 et ${MAX_AGENDA_DAYS} jours.`);

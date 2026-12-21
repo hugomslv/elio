@@ -65,6 +65,7 @@ describe("parseAgendaQuery", () => {
   });
   it("refuse une date ou une durée invalide", () => {
     expect(() => parseAgendaQuery(url("?start=demain"), "2027-01-11")).toThrow("Date de début invalide.");
+    expect(() => parseAgendaQuery(url("?start=2027-02-31"), "2027-01-11")).toThrow("Date de début invalide.");
     expect(() => parseAgendaQuery(url("?days=30"), "2027-01-11")).toThrow();
     expect(() => parseAgendaQuery(url("?days=0"), "2027-01-11")).toThrow();
   });

@@ -4,6 +4,7 @@ import {
   cleanText,
   cleanUrl,
   ideasInput,
+  isJpeg,
   linkInput,
   linkKind,
   memoryInput,
@@ -11,6 +12,7 @@ import {
   parseOembed,
   parseOpenGraph,
   pathBelongsTo,
+  photoMetaOk,
   photoInput,
   photoPath,
   readBody,
@@ -36,6 +38,19 @@ describe("chemins Storage", () => {
     expect(pathBelongsTo(`${U}/${F}/${F}.jpg`, U, P)).toBe(false);
     expect(pathBelongsTo(`${U}/${P}/x/${F}.jpg`, U, P)).toBe(false);
     expect(pathBelongsTo(`${U}/${P}/${F}.png`, U, P)).toBe(false);
+  });
+  it("isJpeg lit la signature FF D8 FF", () => {
+    expect(isJpeg(new Uint8Array([0xff, 0xd8, 0xff, 0xdb]))).toBe(true);
+    expect(isJpeg(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe(false);
+    expect(isJpeg(new Uint8Array([0xff, 0xd8]))).toBe(false);
+  });
+  it("photoMetaOk exige image/jpeg, une taille non nulle et 5 Mo au plus", () => {
+    expect(photoMetaOk({ size: 300_000, contentType: "image/jpeg" })).toBe(true);
+    expect(photoMetaOk({ size: 5 * 1024 * 1024 + 1, contentType: "image/jpeg" })).toBe(false);
+    expect(photoMetaOk({ size: 0, contentType: "image/jpeg" })).toBe(false);
+    expect(photoMetaOk({ contentType: "image/jpeg" })).toBe(false);
+    expect(photoMetaOk({ size: 300_000 })).toBe(false);
+    expect(photoMetaOk({ size: 300_000, contentType: "image/svg+xml" })).toBe(false);
   });
   it("uuidSegments lit les identifiants d'une route imbriquée dans l'ordre", () => {
     expect(uuidSegments(new Request(`http://x/api/people/${P}/photos/${F}`))).toEqual([P, F]);

@@ -7,10 +7,11 @@ import { db, unwrap } from "./db";
 import { fetchPreview, type Fetcher } from "./linkPreview";
 import {
   cleanUrl,
-  MAX_PHOTO_BYTES,
+  isJpeg,
   MAX_PHOTOS_PER_PERSON,
   pathBelongsTo,
   PEOPLE_BUCKET,
+  photoMetaOk,
   photoPath,
   READ_URL_TTL_S,
   type LinkInput,
@@ -91,6 +92,13 @@ async function readyPhotos(ctx: Ctx, personId: string): Promise<PhotoRow[]> {
       .eq("status", "ready")
       .order("created_at", { ascending: false }),
   );
+}
+
+/** Lit l'objet (5 Mo au plus, déjà vérifié) et contrôle sa signature JPEG. */
+async function objectIsJpeg(path: string): Promise<boolean> {
+  const { data, error } = await bucket().download(path);
+  if (error || !data) return false;
+  return isJpeg(new Uint8Array(await data.slice(0, 3).arrayBuffer()));
 }
 
 /** Supprime les objets Storage puis les lignes (seulement des chemins qui appartiennent à ce compte et cette fiche). */
@@ -286,9 +294,8 @@ export async function confirmPhoto(ctx: Ctx, personId: string, photoId: string):
   if (photo.status === "pending") {
     const { data: info, error } = await bucket().info(photo.path);
     if (error || !info) throw new PhotoRefused("La photo n'est pas encore arrivée : réessaie l'envoi.");
-    const size = Number(info.size ?? 0);
-    const type = String(info.contentType ?? "");
-    if (size > MAX_PHOTO_BYTES || (type && type !== "image/jpeg")) {
+    // Type déclaré, taille, puis vraie signature JPEG lue dans l'objet (le type déclaré vient de l'app).
+    if (!photoMetaOk(info) || !(await objectIsJpeg(photo.path))) {
       await removePhotos(ctx, personId, [photo]);
       throw new PhotoRefused("Photo refusée : JPEG de 5 Mo au plus.");
     }

@@ -7,10 +7,12 @@ const OTHER = "bbbbbbbb-0000-4000-8000-000000000002";
 const LEA = "11111111-0000-4000-8000-000000000001";
 const TOM = "22222222-0000-4000-8000-000000000002"; // fiche d'un autre compte
 
-type Obj = { size: number; contentType: string };
+type Obj = { size: number; contentType: string; bytes?: number[] };
 const state = vi.hoisted(() => ({ db: null as unknown as FakeDb, objects: new Map<string, Obj>(), signedUploads: [] as string[] }));
 
-/** Storage simulé : URL signées, info, suppression. */
+const JPEG = [0xff, 0xd8, 0xff, 0xe0];
+
+/** Storage simulé : URL signées, info, lecture, suppression. */
 const storage = {
   from: (bucket: string) => ({
     createSignedUploadUrl: async (path: string) => {
@@ -24,6 +26,10 @@ const storage = {
     info: async (path: string) => {
       const o = state.objects.get(path);
       return o ? { data: o, error: null } : { data: null, error: { message: "not found" } };
+    },
+    download: async (path: string) => {
+      const o = state.objects.get(path);
+      return o ? { data: new Blob([new Uint8Array(o.bytes ?? JPEG)]), error: null } : { data: null, error: { message: "not found" } };
     },
     remove: async (paths: string[]) => {
       for (const p of paths) state.objects.delete(p);
@@ -103,6 +109,20 @@ describe("photos", () => {
     upload(start.body.path, { size: 6 * 1024 * 1024, contentType: "image/jpeg" });
     expect((await call(photo.POST, `${LEA}/photos/${start.body.photoId}`, "POST")).status).toBe(400);
     expect(state.objects.has(start.body.path)).toBe(false);
+    expect(state.db.tables.person_photos).toEqual([]);
+  });
+
+  it("type déclaré absent, objet vide ou faux JPEG : refusé et supprimé", async () => {
+    for (const obj of [
+      { size: 300_000, contentType: "" },
+      { size: 0, contentType: "image/jpeg" },
+      { size: 300_000, contentType: "image/jpeg", bytes: [0x3c, 0x73, 0x76, 0x67] }, // « <svg » déguisé en JPEG
+    ]) {
+      const start = await call(photos.POST, `${LEA}/photos`, "POST", { kind: "gallery" });
+      upload(start.body.path, obj);
+      expect((await call(photo.POST, `${LEA}/photos/${start.body.photoId}`, "POST")).status).toBe(400);
+      expect(state.objects.has(start.body.path)).toBe(false);
+    }
     expect(state.db.tables.person_photos).toEqual([]);
   });
 

@@ -37,6 +37,17 @@ export function pathBelongsTo(path: string, owner: string, personId: string): bo
   return !rest.length && o === owner && p === personId && /^[0-9a-f-]{36}\.jpg$/i.test(file ?? "");
 }
 
+/** Vrai si les octets commencent par la signature d'un JPEG (FF D8 FF) : le type déclaré à l'envoi ne suffit pas. */
+export function isJpeg(bytes: Uint8Array): boolean {
+  return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
+/** Vrai si les métadonnées Storage d'un envoi sont acceptables : JPEG déclaré, non vide, 5 Mo au plus. */
+export function photoMetaOk(info: { size?: unknown; contentType?: unknown }): boolean {
+  const size = Number(info.size);
+  return info.contentType === "image/jpeg" && Number.isFinite(size) && size > 0 && size <= MAX_PHOTO_BYTES;
+}
+
 // ---------- Validation des corps de requête ----------
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date AAAA-MM-JJ");

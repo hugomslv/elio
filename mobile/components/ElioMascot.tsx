@@ -4,9 +4,11 @@
 //
 // Tout bouge sur le fil d'animation (Reanimated) : clignements au hasard, flottement lent, lune en orbite,
 // yeux qui suivent le doigt et l'inclinaison du téléphone, tremblement et danse quand on lui parle,
-// halo discret qui suit le volume du micro (`level`). Aucun rendu React par image.
-// « Réduire les animations » donne une mascotte immobile.
+// halo discret qui suit le niveau de voix (`level`). Aucun rendu React par image.
+// « Réduire les animations » donne une mascotte immobile. Hors de l'écran visible (écran recouvert,
+// autre onglet), tout s'arrête : capteur, minuteurs et animations.
 
+import { useIsFocused } from "expo-router";
 import { memo, useEffect, useId } from "react";
 import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
@@ -215,7 +217,7 @@ export function ElioMascot({
 }: {
   mood?: Mood;
   size?: number;
-  /** Volume du micro, de 0 à 1 : un nombre, ou une valeur partagée mise à jour hors de React. */
+  /** Niveau de voix, de 0 à 1 : un nombre, ou une valeur partagée mise à jour hors de React. */
   level?: number | SharedValue<number>;
   /** L'anneau et sa lune (masqués par défaut sous 40 points, comme sur la planche). */
   ring?: boolean;
@@ -223,7 +225,10 @@ export function ElioMascot({
   follow?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const animate = !useReducedMotion();
+  const reduceMotion = useReducedMotion();
+  const focused = useIsFocused();
+  /** Anime seulement si l'écran est visible et que « Réduire les animations » est éteint. */
+  const animate = !reduceMotion && focused;
   const ref = useAnimatedRef<Animated.View>();
   const levelIn = useSharedValue(0);
   const source = isSharedValue<number>(level) ? level : levelIn;
@@ -400,7 +405,7 @@ export function ElioMascot({
         <Body size={size} />
         <Animated.View style={[StyleSheet.absoluteFill, eyesStyle]}>
           <Animated.View style={[StyleSheet.absoluteFill, styles.blink, blinkStyle]}>
-            <Animated.View key={mood} entering={animate ? FadeIn.duration(180) : undefined} style={StyleSheet.absoluteFill}>
+            <Animated.View key={mood} entering={!reduceMotion ? FadeIn.duration(180) : undefined} style={StyleSheet.absoluteFill}>
               <Svg width={size} height={size} viewBox="0 0 100 100">
                 <Face mood={mood} />
               </Svg>

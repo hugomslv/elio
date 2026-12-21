@@ -1,7 +1,9 @@
 // Client typé de l'API Elio (dossier server/). Chaque appel porte le jeton Supabase.
 
+import { clearDeviceToken, readDeviceToken } from "./deviceToken";
 import { API_URL } from "./env";
 import { errorMessage } from "./errors";
+import { forgetDevice, once } from "./forgetDevice";
 import { supabase } from "./supabase";
 import type { Graph, Note, NoteDetail, NotePatch, Person, PersonDetail, Profile, ProfilePatch, TodayPlan } from "./types";
 
@@ -17,22 +19,56 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown } = {}): Promise<T> {
+type Init = { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown };
+
+function call(path: string, init: Init, accessToken: string): Promise<Response> {
+  return fetch(`${API_URL}${path}`, {
+    method: init.method ?? "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: "application/json",
+      ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+    },
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+  });
+}
+
+/** Retire le jeton de notification côté serveur, sans la gestion du 401 (on est déjà en train de se déconnecter). */
+async function unregisterWith(pushToken: string, accessToken: string): Promise<void> {
+  const res = await call("/api/push/expo", { method: "DELETE", body: { token: pushToken } }, accessToken);
+  if (!res.ok) throw new ApiError(res.status, errorMessage(res.status, {}));
+}
+
+/**
+ * Déconnexion de cet appareil : le serveur oublie d'abord son jeton de notification (sinon le téléphone
+ * recevrait encore les notifications du compte), ou à défaut l'app l'oublie localement ; puis la session
+ * est fermée. `accessToken` donne le jeton d'accès à utiliser pour prévenir le serveur.
+ */
+export async function forgetDeviceAndSignOut(accessToken: () => Promise<string | null>): Promise<void> {
+  await forgetDevice({ readToken: readDeviceToken, clearToken: clearDeviceToken, accessToken, unregister: unregisterWith });
+  await supabase.auth.signOut();
+}
+
+/**
+ * Réponse 401 : session expirée ou révoquée. On tente une dernière fois de rafraîchir la session,
+ * juste pour retirer le jeton côté serveur, puis on déconnecte : l'app revient à l'écran de connexion.
+ * Plusieurs requêtes en 401 en même temps ne déclenchent qu'une déconnexion.
+ */
+const signOutAfter401 = once(() =>
+  forgetDeviceAndSignOut(async () => {
+    const { data } = await supabase.auth.refreshSession();
+    return data.session?.access_token ?? null;
+  }),
+);
+
+async function request<T>(path: string, init: Init = {}): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new ApiError(401, "Tu n'es pas connecté.");
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
-      method: init.method ?? "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json",
-        ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
-      },
-      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-    });
+    res = await call(path, init, token);
   } catch {
     throw new ApiError(0, errorMessage(0, {}));
   }
@@ -40,8 +76,7 @@ async function request<T>(path: string, init: { method?: "GET" | "POST" | "PATCH
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (res.ok) return json as T;
 
-  // Session expirée ou révoquée : on déconnecte, l'app revient à l'écran de connexion.
-  if (res.status === 401) await supabase.auth.signOut();
+  if (res.status === 401) await signOutAfter401();
   throw new ApiError(res.status, errorMessage(res.status, json), json);
 }
 
@@ -62,7 +97,6 @@ export const api = {
   googleLink: () => request<{ url: string }>("/api/google/link", { method: "POST" }),
   /** Jeton Expo de cet appareil, pour les notifications (ELIO-11). */
   registerPush: (token: string) => request<{ ok: true }>("/api/push/expo", { method: "POST", body: { token } }),
-  unregisterPush: (token: string) => request<{ ok: true }>("/api/push/expo", { method: "DELETE", body: { token } }),
   /** Déconnecte Google Agenda (révocation côté Google). */
   googleDisconnect: () => request<{ googleConnected: false }>("/api/google", { method: "DELETE" }),
   profile: () => request<Profile>("/api/profile"),

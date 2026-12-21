@@ -7,7 +7,8 @@ import { AppState } from "react-native";
 import { api, ApiError } from "./api";
 import { withTaskDone } from "./timeline";
 import type { TodayPlan } from "./types";
-import { clearWidget, flushWidgetToggles, onWidgetPress, refreshWidgetParcels, writeWidget } from "./widget";
+import { useProfile } from "./profile";
+import { clearWidget, dropWidgetToggle, flushWidgetToggles, onWidgetPress, refreshWidgetParcels, writeWidget } from "./widget";
 
 type TodayState = {
   plan: TodayPlan | null;
@@ -46,6 +47,7 @@ export function TodayProvider({ children }: { children: ReactNode }) {
     const before = planRef.current;
     if (!before) return;
     setPlan(withTaskDone(before, id, done));
+    void dropWidgetToggle(id);
     if (done) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     else Haptics.selectionAsync();
     api.setTaskDone(id, done).catch(() => {
@@ -69,9 +71,11 @@ export function TodayProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   // Le widget suit la journée affichée (chargement, cochage, annulation d'un cochage raté).
+  // Minuit se compte dans le fuseau du profil, comme la journée du serveur.
+  const timezone = useProfile().profile?.timezone ?? null;
   useEffect(() => {
-    if (plan) writeWidget(plan);
-  }, [plan]);
+    if (plan) void writeWidget(plan, timezone);
+  }, [plan, timezone]);
 
   // Déconnexion ou changement de compte : le widget ne montre plus les tâches de ce compte.
   useEffect(() => clearWidget, []);

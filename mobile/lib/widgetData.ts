@@ -109,22 +109,90 @@ export function withoutSent(pending: WidgetToggle[], sent: WidgetToggle[]): Widg
   return pending.filter((t) => !done.has(`${t.id}:${t.done}`));
 }
 
-/** Prochain minuit local après `now` : la journée affichée n'est plus valable. */
-export function nextMidnight(now: Date): Date {
-  const d = new Date(now);
-  d.setHours(24, 0, 0, 0);
-  return d;
+/** Date et heure murales de `t` dans le fuseau `tz`, lues comme si c'était de l'UTC (en ms). */
+function wallClockMs(t: Date, tz: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(t);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Jour "AAAA-MM-JJ" et heure "HH:MM" de `now` dans le fuseau de l'utilisateur (profil), celui du serveur
+ * pour la journée. Sans fuseau, ou si l'appareil ne le connaît pas, on prend celui de l'appareil.
+ */
+export function zonedClock(now: Date, tz?: string | null): { date: string; time: string } {
+  let d: Date;
+  try {
+    d = tz ? new Date(wallClockMs(now, tz)) : new Date(NaN);
+  } catch {
+    d = new Date(NaN);
+  }
+  if (Number.isNaN(d.getTime())) {
+    return {
+      date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+      time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    };
+  }
+  return {
+    date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
+    time: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`,
+  };
+}
+
+/** Prochain minuit après `now` dans le fuseau `tz` (changements d'heure compris) ; à défaut, minuit de l'appareil. */
+export function nextMidnight(now: Date, tz?: string | null): Date {
+  const deviceMidnight = () => {
+    const d = new Date(now);
+    d.setHours(24, 0, 0, 0);
+    return d;
+  };
+  if (!tz) return deviceMidnight();
+  try {
+    const [y, m, d] = zonedClock(now, tz).date.split("-").map(Number);
+    const wall = Date.UTC(y, m - 1, d + 1);
+    // Décalage du fuseau à cet instant ; deux passes suffisent autour d'un changement d'heure.
+    let t = wall - (wallClockMs(new Date(wall), tz) - wall);
+    t = wall - (wallClockMs(new Date(t), tz) - t);
+    return Number.isNaN(t) || t <= now.getTime() ? deviceMidnight() : new Date(t);
+  } catch {
+    return deviceMidnight();
+  }
 }
 
 /**
  * Entrées de la timeline du widget : la journée maintenant, puis un widget vide à minuit (« Ouvre Elio »),
- * pour ne jamais montrer la to-do d'hier.
+ * pour ne jamais montrer la to-do d'hier. Une journée qui n'est plus celle d'aujourd'hui dans le fuseau de
+ * l'utilisateur (app restée ouverte après minuit) n'est pas affichée. Les cases en file sont toujours gardées.
  */
-export function widgetTimeline(props: WidgetProps, now: Date): { date: Date; props: WidgetProps }[] {
+export function widgetTimeline(
+  plan: TodayPlan,
+  parcels: Parcel[],
+  pending: WidgetToggle[],
+  now: Date,
+  tz?: string | null,
+): { date: Date; props: WidgetProps }[] {
+  const clock = zonedClock(now, tz);
+  const props = plan.date === clock.date ? buildWidgetProps(plan, parcels, clock.time, pending) : { ...EMPTY_WIDGET, pending };
   return [
     { date: now, props },
-    { date: nextMidnight(now), props: EMPTY_WIDGET },
+    { date: nextMidnight(now, tz), props: EMPTY_WIDGET },
   ];
+}
+
+/** Retire de la file les cases d'une tâche : cochée ou décochée dans l'app, c'est ce geste-là qui compte. */
+export function withoutTask(pending: WidgetToggle[], id: string): WidgetToggle[] {
+  return pending.filter((t) => t.id !== id);
 }
 
 /**

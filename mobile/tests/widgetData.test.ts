@@ -12,6 +12,8 @@ import {
   selectWidgetItems,
   widgetTimeline,
   withoutSent,
+  withoutTask,
+  zonedClock,
   type WidgetProps,
 } from "../lib/widgetData";
 
@@ -199,14 +201,48 @@ describe("flushPending", () => {
 describe("widgetTimeline", () => {
   it("montre la journée maintenant puis un widget vide à minuit", () => {
     const now = new Date(2026, 11, 21, 9, 30);
-    const props: WidgetProps = buildWidgetProps(plan, [], "09:30");
-    const [first, second] = widgetTimeline(props, now);
-    expect(first).toEqual({ date: now, props });
+    const [first, second] = widgetTimeline(plan, [], [], now);
+    expect(first).toEqual({ date: now, props: buildWidgetProps(plan, [], "09:30") });
     expect(second.date).toEqual(new Date(2026, 11, 22, 0, 0));
     expect(second.props).toEqual(EMPTY_WIDGET);
   });
 
-  it("passe au mois suivant", () => {
-    expect(nextMidnight(new Date(2026, 11, 31, 23, 59))).toEqual(new Date(2027, 0, 1));
+  it("compte l'heure et minuit dans le fuseau de l'utilisateur", () => {
+    // 22 h 30 UTC le 20 = 23 h 30 à Zurich le 20 : la journée du 21 n'est pas encore là.
+    const now = new Date(Date.UTC(2026, 11, 20, 22, 30));
+    expect(zonedClock(now, "Europe/Zurich")).toEqual({ date: "2026-12-20", time: "23:30" });
+    expect(nextMidnight(now, "Europe/Zurich")).toEqual(new Date(Date.UTC(2026, 11, 20, 23, 0)));
+    // À 23 h 05 UTC, il est 0 h 05 le 21 à Zurich.
+    const after = new Date(Date.UTC(2026, 11, 20, 23, 5));
+    const [first, second] = widgetTimeline(plan, [], [], after, "Europe/Zurich");
+    expect(first.props.items.length).toBeGreaterThan(0);
+    expect(second.date).toEqual(new Date(Date.UTC(2026, 11, 21, 23, 0)));
+  });
+
+  it("gère les changements d'heure", () => {
+    // Nuit du 28 au 29 mars 2026 à Zurich (passage à l'heure d'été) : minuit du 29 = 23 h UTC le 28.
+    expect(nextMidnight(new Date(Date.UTC(2026, 2, 28, 12)), "Europe/Zurich")).toEqual(new Date(Date.UTC(2026, 2, 28, 23)));
+    // Le 29 dure 23 heures : minuit du 30 = 22 h UTC le 29.
+    expect(nextMidnight(new Date(Date.UTC(2026, 2, 29, 12)), "Europe/Zurich")).toEqual(new Date(Date.UTC(2026, 2, 29, 22)));
+    expect(nextMidnight(new Date(Date.UTC(2026, 10, 1, 12)), "America/New_York")).toEqual(new Date(Date.UTC(2026, 10, 2, 5)));
+  });
+
+  it("n'affiche pas une journée qui n'est plus celle d'aujourd'hui, mais garde la file", () => {
+    const pending = [{ id: "a", done: true }];
+    const [first] = widgetTimeline(plan, [], pending, new Date(Date.UTC(2026, 11, 22, 8)), "Europe/Zurich");
+    expect(first.props).toEqual({ ...EMPTY_WIDGET, pending });
+  });
+
+  it("prend le fuseau de l'appareil si celui du profil est inconnu", () => {
+    const now = new Date(2026, 11, 31, 23, 59);
+    expect(nextMidnight(now, "Pas/UnFuseau")).toEqual(new Date(2027, 0, 1));
+    expect(nextMidnight(now)).toEqual(new Date(2027, 0, 1));
+    expect(zonedClock(now, "Pas/UnFuseau")).toEqual({ date: "2026-12-31", time: "23:59" });
+  });
+});
+
+describe("withoutTask", () => {
+  it("oublie la touche du widget quand l'app change la tâche", () => {
+    expect(withoutTask([{ id: "a", done: true }, { id: "b", done: false }], "a")).toEqual([{ id: "b", done: false }]);
   });
 });

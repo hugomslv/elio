@@ -13,24 +13,34 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 | ELIO-4 | Réglages utilisateur + connexion Google depuis le mobile | Fait |
 | ELIO-5 | Suivi du coût IA par utilisateur, limites, CI GitHub Actions | Fait |
 
-## Sprint 2 (proposé)
+## Sprint 2 (21.12.2026)
+
+| Ticket | Sujet | PR | État |
+| --- | --- | --- | --- |
+| ELIO-6 | Écran Notes dans l'app : liste, éditeur avec liens [[...]], rétroliens, graphe interactif | #10 | Fait |
+| ELIO-7 | Routines à l'heure locale de chaque utilisateur (tick toutes les 15 min, jamais de double envoi) | #6 | Fait |
+| ELIO-8 | Page de confirmation avant de relier Google | #8 | Fait |
+| ELIO-9 | Recalcul des liens quand une personne est créée après coup | #8 | Fait |
+| ELIO-10 | Introduction au premier lancement + réglages du rythme | #9 | Fait |
+| ELIO-11 | Notifications push natives dans l'app (Expo) | #7 | Fait |
+
+## Sprint 3 (proposé)
 
 | Ticket | Sujet |
 | --- | --- |
-| ELIO-6 | Écran Notes dans l'app : liste, éditeur avec liens [[...]], rétroliens, graphe interactif |
-| ELIO-7 | Routines à l'heure choisie par chaque utilisateur (cron horaire + morningTime/eveningTime) |
-| ELIO-8 | Page de confirmation avant de relier Google (« Tu connectes Google au compte x@… ») |
-| ELIO-9 | Recalcul des liens quand une personne est créée après coup |
-| ELIO-10 | Onboarding : prénom, lien HyperPlanning, Google, notifications, en 4 écrans |
-| ELIO-11 | Notifications push natives dans l'app (Expo Notifications) |
+| ELIO-12 | Bouton Partager d'iOS vers Elio (texte, captures de WhatsApp) |
+| ELIO-13 | Mise en ligne de test : Vercel + Supabase + build EAS sur l'iPhone de joe (dès que les comptes existent) |
+| ELIO-14 | Fiabilité notifications : reçus Expo, retrait du jeton à la déconnexion forcée (401) |
+| ELIO-15 | Réglages atomiques côté serveur (`jsonb ||`) et drapeau « introduction faite » lié au compte |
+| ELIO-16 | Notes : brouillon local, rechargement de la fiche personne, nettoyage des notes vides orphelines |
+| ELIO-17 | Tick par lots quand il y aura beaucoup d'utilisateurs ; comparaison du secret cron en temps constant |
 
 ## Plus tard
 
 - V2 : mails Gmail (lecture, tri, brouillons validés d'un tap)
 - V3 : partage d'agenda entre amis, vacances à plusieurs
-- Bouton Partager d'iOS vers Elio (messages WhatsApp, captures)
 - Publication App Store (licence Apple)
-- Fuseaux horaires par utilisateur pour les routines
+- Graphe des notes avec Reanimated si le déplacement n'est pas fluide sur iPhone
 
 ## Règles
 

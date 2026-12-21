@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import { describe, expect, it } from "vitest";
 import {
+  canApply,
   describeAccess,
   GRACE_DAYS,
   hasAccess,
@@ -182,6 +183,37 @@ describe("processEvent", () => {
     const { deps, applied } = fakeDeps(sub());
     expect(await processEvent(event("evt_x", "customer.created", {}), deps)).toBe("ignored");
     expect(applied).toHaveLength(0);
+  });
+});
+
+describe("canApply", () => {
+  const patch = (p: Partial<BillingPatch> = {}): BillingPatch => ({
+    stripe_customer_id: "cus_1",
+    stripe_subscription_id: "sub_new",
+    subscription_status: "active",
+    subscription_plan: "monthly",
+    current_period_end: null,
+    ...p,
+  });
+
+  it("écrit l'abonnement sur un profil sans client ou du même client", () => {
+    expect(canApply({ stripe_customer_id: null, stripe_subscription_id: null }, patch())).toBe("ok");
+    expect(canApply({ stripe_customer_id: "cus_1", stripe_subscription_id: "sub_new" }, patch({ subscription_status: "canceled" }))).toBe("ok");
+  });
+
+  it("refuse d'écrire l'abonnement d'un autre client Stripe sur un profil", () => {
+    expect(canApply({ stripe_customer_id: "cus_victime", stripe_subscription_id: null }, patch())).toBe("other_customer");
+  });
+
+  it("n'écrase pas l'abonnement en cours avec un ancien abonnement terminé", () => {
+    const current = { stripe_customer_id: "cus_1", stripe_subscription_id: "sub_new" };
+    expect(canApply(current, patch({ stripe_subscription_id: "sub_old", subscription_status: "canceled" }))).toBe("stale");
+    expect(canApply(current, patch({ stripe_subscription_id: "sub_old", subscription_status: "none" }))).toBe("stale");
+  });
+
+  it("laisse un nouvel abonnement actif remplacer l'ancien", () => {
+    const current = { stripe_customer_id: "cus_1", stripe_subscription_id: "sub_old" };
+    expect(canApply(current, patch())).toBe("ok");
   });
 });
 

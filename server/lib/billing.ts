@@ -2,7 +2,7 @@
 
 import Stripe from "stripe";
 import { HttpError } from "./api";
-import { hasAccess, paywall, processEvent, withPastDueSince, type BillingPatch, type Plan, type Target, TRIAL_DAYS } from "./billing-core";
+import { canApply, hasAccess, paywall, processEvent, withPastDueSince, type BillingPatch, type CurrentBilling, type Plan, type Target, TRIAL_DAYS } from "./billing-core";
 import { db, unwrap, type Profile } from "./db";
 import type { Ctx } from "./orchestrator";
 
@@ -66,7 +66,8 @@ async function customerFor(ctx: Ctx): Promise<string> {
 /** URL de la page de paiement Stripe. Déjà abonné : on renvoie vers le portail. */
 export async function createCheckout(ctx: Ctx, plan: Plan, req: Request, now = Date.now()): Promise<string> {
   const base = siteUrl(req);
-  if (ctx.profile.subscription_status === "active" || ctx.profile.subscription_status === "trialing") return createPortal(ctx, req);
+  // Déjà abonné (ou paiement en retard) : un second Checkout créerait un deuxième abonnement.
+  if (["active", "trialing", "past_due"].includes(ctx.profile.subscription_status) && ctx.profile.stripe_customer_id) return createPortal(ctx, req);
   const customer = await customerFor(ctx);
 
   // Abonné pendant l'essai gratuit : le premier paiement tombe à la fin de l'essai (Stripe exige au moins 48 h).
@@ -115,14 +116,36 @@ export function verifyEvent(rawBody: string, signature: string | null): Stripe.E
   }
 }
 
+type CurrentProfile = CurrentBilling & { user_id: string; past_due_since: string | null };
+
+/**
+ * Écrit l'abonnement sur le profil de son client Stripe. Le client est relié au profil par notre serveur
+ * (customerFor) avant tout paiement : on cherche donc d'abord par client, et l'identifiant Elio des
+ * métadonnées ne sert qu'en secours, pour un profil encore sans client.
+ */
 async function applyPatch(target: Target, patch: BillingPatch): Promise<void> {
-  const where = target.userId ? { col: "user_id", val: target.userId } : { col: "stripe_customer_id", val: target.customerId };
-  if (!where.val) throw new Error("événement Stripe sans utilisateur ni client");
-  const current = unwrap<{ past_due_since: string | null } | null>(
-    await db().from("profiles").select("past_due_since").eq(where.col, where.val).maybeSingle(),
+  const cols = "user_id, stripe_customer_id, stripe_subscription_id, past_due_since";
+  const byCustomer = target.customerId
+    ? unwrap<CurrentProfile | null>(await db().from("profiles").select(cols).eq("stripe_customer_id", target.customerId).maybeSingle())
+    : null;
+  const current =
+    byCustomer ??
+    (target.userId ? unwrap<CurrentProfile | null>(await db().from("profiles").select(cols).eq("user_id", target.userId).maybeSingle()) : null);
+  if (!current) throw new Error(`aucun profil pour le client Stripe ${target.customerId ?? "?"}`);
+
+  const verdict = canApply(current, patch);
+  if (verdict !== "ok") {
+    // Rien à réessayer : on journalise et on marque l'événement comme traité.
+    console.warn("stripe webhook ignoré", verdict, { user: current.user_id, subscription: patch.stripe_subscription_id });
+    return;
+  }
+  unwrap(
+    await db()
+      .from("profiles")
+      .update(withPastDueSince(patch, current.past_due_since, Date.now()))
+      .eq("user_id", current.user_id)
+      .select("user_id"),
   );
-  if (!current) throw new Error(`aucun profil pour ${where.col}=${where.val}`);
-  unwrap(await db().from("profiles").update(withPastDueSince(patch, current.past_due_since, Date.now())).eq(where.col, where.val).select("user_id"));
 }
 
 export function handleEvent(event: Stripe.Event) {

@@ -84,6 +84,21 @@ export function withPastDueSince(patch: BillingPatch, known: string | null, now:
   return { ...patch, past_due_since: known ?? new Date(now).toISOString() };
 }
 
+/** Ce que le webhook relit sur le profil avant d'y écrire un abonnement. */
+export type CurrentBilling = Pick<Billing, "stripe_customer_id" | "stripe_subscription_id">;
+
+/**
+ * Un abonnement Stripe ne s'écrit que sur le profil de son propre client Stripe :
+ * - un profil déjà relié à un autre client n'est jamais modifié (pas de détournement d'abonnement) ;
+ * - un ancien abonnement terminé ne doit pas écraser l'abonnement en cours (réabonnement après résiliation).
+ */
+export function canApply(current: CurrentBilling, patch: BillingPatch): "ok" | "other_customer" | "stale" {
+  if (current.stripe_customer_id && current.stripe_customer_id !== patch.stripe_customer_id) return "other_customer";
+  const live = patch.subscription_status === "active" || patch.subscription_status === "trialing" || patch.subscription_status === "past_due";
+  if (current.stripe_subscription_id && current.stripe_subscription_id !== patch.stripe_subscription_id && !live) return "stale";
+  return "ok";
+}
+
 /** Qui est concerné par l'événement : l'utilisateur Elio s'il est connu, sinon le client Stripe. */
 export type Target = { userId: string | null; customerId: string | null };
 

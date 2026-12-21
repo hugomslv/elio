@@ -17,9 +17,9 @@ SplashScreen.preventAutoHideAsync();
 function UserData({ userId, children }: { userId: string; children: ReactNode }) {
   return (
     <TodayProvider key={userId}>
-      <ChatProvider>
-        <PeopleProvider>{children}</PeopleProvider>
-      </ChatProvider>
+      <PeopleProvider>
+        <ChatProvider>{children}</ChatProvider>
+      </PeopleProvider>
     </TodayProvider>
   );
 }

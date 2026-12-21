@@ -1,6 +1,7 @@
 // Client typé de l'API Elio (dossier server/). Chaque appel porte le jeton Supabase.
 
 import { API_URL } from "./env";
+import { errorMessage } from "./errors";
 import { supabase } from "./supabase";
 import type { Person, TodayPlan } from "./types";
 
@@ -33,7 +34,7 @@ async function request<T>(path: string, init: { method?: "GET" | "POST"; body?: 
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
   } catch {
-    throw new ApiError(0, "Pas de connexion. Vérifie ton réseau et réessaie.");
+    throw new ApiError(0, errorMessage(0, {}));
   }
 
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -41,8 +42,7 @@ async function request<T>(path: string, init: { method?: "GET" | "POST"; body?: 
 
   // Session expirée ou révoquée : on déconnecte, l'app revient à l'écran de connexion.
   if (res.status === 401) await supabase.auth.signOut();
-  const message = typeof json.error === "string" ? json.error : `Erreur ${res.status}`;
-  throw new ApiError(res.status, message, json);
+  throw new ApiError(res.status, errorMessage(res.status, json), json);
 }
 
 export const api = {
@@ -50,4 +50,6 @@ export const api = {
   setTaskDone: (id: string, done: boolean) => request<{ ok: true }>("/api/tasks", { method: "POST", body: { id, done } }),
   send: (text: string) => request<{ reply: string }>("/api/message", { method: "POST", body: { text } }),
   people: () => request<Person[]>("/api/people"),
+  /** Lien à usage unique pour connecter Google Agenda depuis le navigateur (ELIO-4). */
+  googleLink: () => request<{ url: string }>("/api/google/link", { method: "POST" }),
 };

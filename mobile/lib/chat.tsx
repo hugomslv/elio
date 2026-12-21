@@ -1,9 +1,20 @@
 // Conversation avec Elio (POST /api/message), gardée en mémoire le temps de la session.
 
 import * as Haptics from "expo-haptics";
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { api, ApiError } from "./api";
 import { SITE_URL } from "./env";
+import { chatNotice, errorMessage } from "./errors";
+import { usePeople } from "./people";
 import { useToday } from "./today";
 
 export type ChatMessage = {
@@ -17,6 +28,9 @@ export type ChatMessage = {
 type ChatState = {
   messages: ChatMessage[];
   thinking: boolean;
+  /** Texte en cours dans la zone de saisie (partagé pour pouvoir la préremplir). */
+  draft: string;
+  setDraft: Dispatch<SetStateAction<string>>;
   /** Envoie un message ; renvoie false en cas d'échec (le texte peut être rendu à l'utilisateur). */
   send: (text: string) => Promise<boolean>;
 };
@@ -29,23 +43,17 @@ const msg = (m: Omit<ChatMessage, "id">): ChatMessage => ({ ...m, id: `${Date.no
 
 /** Transforme une erreur d'API en avis lisible. */
 function noticeFor(err: unknown): ChatMessage {
-  if (err instanceof ApiError && err.status === 402) {
-    const url = typeof err.body.url === "string" ? err.body.url : `${SITE_URL}/pricing`;
-    return msg({
-      from: "notice",
-      text: "Pour continuer à parler à Elio, il te faut un abonnement. Ça prend une minute.",
-      action: { label: "Voir les abonnements", url },
-    });
-  }
-  if (err instanceof ApiError && err.status === 429) {
-    return msg({ from: "notice", text: "Tu as atteint ta limite de messages pour le moment. Réessaie un peu plus tard." });
-  }
-  const detail = err instanceof ApiError ? err.message : "Erreur inattendue.";
-  return msg({ from: "notice", text: `Elio n'a pas pu répondre. ${detail}` });
+  const notice =
+    err instanceof ApiError
+      ? chatNotice(err.status, err.body, SITE_URL)
+      : { text: `Elio n'a pas pu répondre. ${errorMessage(500, {})}` };
+  return msg({ from: "notice", ...notice });
 }
 
 export function ChatProvider({ children }: { children: ReactNode }) {
   const { refresh } = useToday();
+  const { refresh: refreshPeople } = usePeople();
+  const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [thinking, setThinking] = useState(false);
 
@@ -62,7 +70,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         const { reply } = await api.send(clean);
         push(msg({ from: "elio", text: reply }));
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        // Elio a pu planifier une tâche ou retenir quelqu'un : on recharge les deux.
         refresh();
+        refreshPeople();
         return true;
       } catch (err) {
         push(noticeFor(err));
@@ -72,10 +82,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setThinking(false);
       }
     },
-    [push, refresh],
+    [push, refresh, refreshPeople],
   );
 
-  const value = useMemo(() => ({ messages, thinking, send }), [messages, thinking, send]);
+  const value = useMemo(
+    () => ({ messages, thinking, draft, setDraft, send }),
+    [messages, thinking, draft, send],
+  );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }
 

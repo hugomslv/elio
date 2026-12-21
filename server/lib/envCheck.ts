@@ -1,0 +1,200 @@
+// Liste des variables d'environnement du serveur et vérification de leur présence et de leur forme.
+// Pur : ne lit que l'objet qu'on lui donne. Aucun message ne contient jamais une valeur.
+
+export type EnvSource = Record<string, string | undefined>;
+
+/** requis : Elio ne démarre pas sans. fonction : une fonction précise est coupée. facultatif : valeur par défaut. */
+export type Level = "requis" | "fonction" | "facultatif";
+
+export type EnvGroup = {
+  id: "supabase" | "claude" | "site" | "cron" | "google" | "stripe" | "webPush" | "options";
+  label: string;
+  level: Level;
+  /** Ce qui ne marche pas si le groupe manque (affiché pour « fonction »). */
+  impact: string;
+  vars: EnvVar[];
+};
+
+export type EnvVar = {
+  name: string;
+  /** Où trouver la valeur, en une ligne. */
+  where: string;
+  /** Facultative même dans un groupe requis. */
+  optional?: boolean;
+  /** Renvoie un problème de forme, ou null. Ne doit jamais citer la valeur. */
+  check?: (value: string) => string | null;
+};
+
+const httpsUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.hostname !== "localhost" && !url.hostname.startsWith("192.168.")) {
+      return "doit commencer par https://";
+    }
+    return value.endsWith("/") ? "enlève le / final" : null;
+  } catch {
+    return "n'est pas une adresse valide (ex. https://...)";
+  }
+};
+
+const prefix = (...prefixes: string[]) => (value: string) =>
+  prefixes.some((p) => value.startsWith(p)) ? null : `doit commencer par ${prefixes.join(" ou ")}`;
+
+const positiveNumber = (value: string) => (Number(value) > 0 ? null : "doit être un nombre positif");
+
+export const ENV_GROUPS: EnvGroup[] = [
+  {
+    id: "supabase",
+    label: "Supabase (base de données et connexion)",
+    level: "requis",
+    impact: "rien ne marche",
+    vars: [
+      { name: "NEXT_PUBLIC_SUPABASE_URL", where: "Supabase > bouton Connect > Project URL", check: httpsUrl },
+      {
+        name: "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+        where: "Supabase > Settings > API Keys > Publishable key (ou l'ancienne clé anon)",
+        // Cette clé part dans le navigateur et l'app : une clé secrète ici serait publique.
+        check: (v) => (v.startsWith("sb_secret_") ? "est une clé secrète : mets ici la Publishable key" : null),
+      },
+      {
+        name: "SUPABASE_SERVICE_ROLE_KEY",
+        where: "Supabase > Settings > API Keys > Secret key (ou l'ancienne clé service_role)",
+        check: (v) => (v.startsWith("sb_publishable_") ? "est la clé publique : mets ici la Secret key" : null),
+      },
+    ],
+  },
+  {
+    id: "claude",
+    label: "Claude (comprendre les messages)",
+    level: "requis",
+    impact: "Elio ne comprend plus les messages",
+    vars: [{ name: "ANTHROPIC_API_KEY", where: "platform.claude.com > API Keys", check: prefix("sk-ant-") }],
+  },
+  {
+    id: "site",
+    label: "Adresse publique du site",
+    level: "requis",
+    impact: "liens de paiement et de retour cassés",
+    vars: [
+      {
+        name: "NEXT_PUBLIC_SITE_URL",
+        where: "l'adresse Vercel du projet, ex. https://elio.vercel.app",
+        check: (v) => (v.includes("example.") ? "c'est encore l'exemple de .env.example" : httpsUrl(v)),
+      },
+    ],
+  },
+  {
+    id: "cron",
+    label: "Secret des routines (tick toutes les 15 min)",
+    level: "requis",
+    impact: "pas de to-do du matin ni de bilan du soir",
+    vars: [
+      {
+        name: "CRON_SECRET",
+        where: "à générer : openssl rand -hex 32 (même valeur dans les secrets GitHub)",
+        check: (v) => (v.length >= 32 ? null : "trop court : au moins 32 caractères"),
+      },
+    ],
+  },
+  {
+    id: "google",
+    label: "Google Agenda",
+    level: "fonction",
+    impact: "impossible de relier Google Agenda",
+    vars: [
+      {
+        name: "GOOGLE_CLIENT_ID",
+        where: "Google Cloud > Google Auth Platform > Clients",
+        check: (v) => (v.endsWith(".apps.googleusercontent.com") ? null : "doit finir par .apps.googleusercontent.com"),
+      },
+      { name: "GOOGLE_CLIENT_SECRET", where: "Google Cloud > Google Auth Platform > Clients > ton client", check: prefix("GOCSPX-") },
+    ],
+  },
+  {
+    id: "stripe",
+    label: "Stripe (abonnements)",
+    level: "fonction",
+    impact: "impossible de s'abonner : après l'essai de 7 jours, Elio répond 402",
+    vars: [
+      { name: "STRIPE_SECRET_KEY", where: "Stripe > Développeurs > Clés API > Clé secrète", check: prefix("sk_test_", "sk_live_", "rk_test_", "rk_live_") },
+      { name: "STRIPE_WEBHOOK_SECRET", where: "Stripe > Développeurs > Webhooks > ta destination > Clé de signature", check: prefix("whsec_") },
+      { name: "STRIPE_PRICE_MONTHLY", where: "Stripe > Catalogue de produits > Elio > prix mensuel", check: prefix("price_") },
+      { name: "STRIPE_PRICE_YEARLY", where: "Stripe > Catalogue de produits > Elio > prix annuel", optional: true, check: prefix("price_") },
+    ],
+  },
+  {
+    id: "webPush",
+    label: "Notifications du site web (VAPID)",
+    level: "fonction",
+    impact: "pas de notifications dans le navigateur (l'app iPhone n'en a pas besoin)",
+    vars: [
+      { name: "NEXT_PUBLIC_VAPID_PUBLIC_KEY", where: "npx web-push generate-vapid-keys > Public Key" },
+      { name: "VAPID_PRIVATE_KEY", where: "npx web-push generate-vapid-keys > Private Key" },
+      { name: "VAPID_SUBJECT", where: "mailto:ton@adresse.ch", check: prefix("mailto:", "https://") },
+    ],
+  },
+  {
+    id: "options",
+    label: "Réglages facultatifs",
+    level: "facultatif",
+    impact: "valeurs par défaut",
+    vars: [
+      { name: "ADMIN_EMAILS", where: "ton e-mail, pour voir le coût de Claude sur /api/admin/usage", optional: true },
+      { name: "CLAUDE_MODEL", where: "défaut claude-haiku-5-5", optional: true, check: prefix("claude-") },
+      { name: "DAILY_MESSAGE_LIMIT", where: "défaut 150 messages par jour et par personne", optional: true, check: positiveNumber },
+      { name: "MONTHLY_COST_LIMIT_USD", where: "défaut 3 USD par mois et par personne", optional: true, check: positiveNumber },
+      { name: "EXPO_ACCESS_TOKEN", where: "seulement si « Enhanced security for push notifications » est activé sur expo.dev", optional: true },
+      { name: "APP_TIMEZONE", where: "défaut Europe/Zurich", optional: true },
+    ],
+  },
+];
+
+export type VarStatus = { name: string; where: string; optional: boolean; state: "ok" | "absent" | "invalide"; problem?: string };
+export type GroupStatus = { id: EnvGroup["id"]; label: string; level: Level; impact: string; ok: boolean; vars: VarStatus[] };
+export type EnvReport = { ok: boolean; groups: GroupStatus[] };
+
+/** Vérifie toutes les variables. `ok` global : tous les groupes « requis » sont complets et bien formés. */
+export function checkEnv(env: EnvSource): EnvReport {
+  const groups = ENV_GROUPS.map((g): GroupStatus => {
+    const vars = g.vars.map((v): VarStatus => {
+      const value = env[v.name]?.trim();
+      const base = { name: v.name, where: v.where, optional: !!v.optional };
+      if (!value) return { ...base, state: "absent" };
+      const problem = v.check?.(value) ?? null;
+      return problem ? { ...base, state: "invalide", problem } : { ...base, state: "ok" };
+    });
+    const ok = vars.every((v) => v.state === "ok" || (v.optional && v.state === "absent"));
+    return { id: g.id, label: g.label, level: g.level, impact: g.impact, ok, vars };
+  });
+  return { ok: groups.every((g) => g.level !== "requis" || g.ok), groups };
+}
+
+/** Un booléen par groupe, sans aucune valeur : ce que /api/health peut montrer à tout le monde. */
+export function configFlags(report: EnvReport): Record<EnvGroup["id"], boolean> {
+  return Object.fromEntries(report.groups.map((g) => [g.id, g.ok])) as Record<EnvGroup["id"], boolean>;
+}
+
+/** Rapport lisible en français. Ne contient que des noms de variables, jamais de valeur. */
+export function formatReport(report: EnvReport): string {
+  const lines: string[] = [];
+  for (const g of report.groups) {
+    const mark = g.ok ? "✓" : g.level === "requis" ? "✗" : "!";
+    lines.push(`${mark} ${g.label}${g.ok ? "" : g.level === "facultatif" ? "" : ` : ${g.impact}`}`);
+    for (const v of g.vars) {
+      if (v.state === "ok") continue;
+      if (v.state === "absent" && v.optional) {
+        if (g.level !== "facultatif") lines.push(`    · ${v.name} (facultative) : ${v.where}`);
+        continue;
+      }
+      const what = v.state === "absent" ? "manque" : v.problem;
+      lines.push(`    - ${v.name} ${what}. Où la trouver : ${v.where}`);
+    }
+  }
+  lines.push("");
+  lines.push(
+    report.ok
+      ? "Tout l'essentiel est là. Les lignes « ! » coupent seulement une fonction."
+      : "Il manque des variables indispensables (lignes ✗) : Elio ne peut pas tourner sans elles.",
+  );
+  return lines.join("\n");
+}

@@ -1,8 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-/** Connexion Google depuis l'app : le navigateur système n'a pas la session, ces routes vérifient leur propre jeton. */
-const PUBLIC_API = new Set(["/api/google/start", "/api/google/callback"]);
+/**
+ * Connexion Google depuis l'app : le navigateur système n'a pas la session, ces routes vérifient leur propre jeton.
+ * /api/health : état du déploiement, que des booléens (aucune valeur, aucune donnée).
+ */
+const PUBLIC_API = new Set(["/api/google/start", "/api/google/callback", "/api/health"]);
 
 /** Site vitrine et webhook Stripe : accessibles sans compte. */
 const PUBLIC_PATHS = new Set(["/", "/prix", "/merci", "/mentions-legales", "/cgv", "/api/stripe/webhook"]);

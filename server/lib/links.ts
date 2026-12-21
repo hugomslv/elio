@@ -29,7 +29,10 @@ export function deducedTitle(text: string): string | null {
     .replace(/\[\[([^\]]+)\]\]/g, "$1")
     .trim();
   if (!clean) return null;
-  return clean.length > TITLE_MAX ? `${clean.slice(0, TITLE_MAX - 1).trimEnd()}…` : clean;
+  // Compté en caractères (points de code), comme char_length/left dans la migration 007 : sinon un emoji
+  // compterait double ici et le titre stocké ne serait plus reconnu comme déduit par nextTitle.
+  const chars = [...clean];
+  return chars.length > TITLE_MAX ? `${chars.slice(0, TITLE_MAX - 1).join("").trimEnd()}…` : clean;
 }
 
 /** Titre affiché : le titre s'il existe, sinon celui déduit du texte. */

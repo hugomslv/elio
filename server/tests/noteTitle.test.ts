@@ -6,6 +6,9 @@ describe("deducedTitle", () => {
     expect(deducedTitle("\n\n## Repas avec [[Tom]] et [[Élodie Martin|Élo]]\nsuite")).toBe("Repas avec Tom et Élo");
     expect(deducedTitle("\r\n  Ligne windows\r\nsuite")).toBe("Ligne windows");
     expect(deducedTitle("a".repeat(120))).toBe(`${"a".repeat(79)}…`);
+    // Compté en caractères comme char_length en SQL (migration 007) : 😀 vaut 1, pas 2.
+    expect(deducedTitle("😀".repeat(80))).toBe("😀".repeat(80));
+    expect(deducedTitle("😀".repeat(81))).toBe(`${"😀".repeat(79)}…`);
   });
   it("renvoie null quand il n'y a rien à afficher", () => {
     expect(deducedTitle("")).toBeNull();

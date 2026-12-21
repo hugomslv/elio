@@ -1,0 +1,69 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+let client: SupabaseClient | null = null;
+
+/**
+ * Client serveur (clé service role). Ne jamais l'utiliser côté navigateur.
+ * Chaque requête doit filtrer sur `owner` = l'utilisateur connecté.
+ */
+export function db(): SupabaseClient {
+  if (!client) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) throw new Error("NEXT_PUBLIC_SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY doivent être définis");
+    client = createClient(url, key, { auth: { persistSession: false } });
+  }
+  return client;
+}
+
+export type Profile = {
+  user_id: string;
+  first_name: string | null;
+  timezone: string;
+  google_refresh_token: string | null;
+  google_calendar_id: string;
+  hyperplanning_url: string | null;
+  settings: Record<string, unknown>;
+};
+
+export type Person = {
+  id: string;
+  name: string;
+  birthday: string | null;
+  grp: string | null;
+  facts: string[];
+  interests: string[];
+  gift_ideas: string[];
+  relations: { name: string; type: string }[];
+};
+
+export type TaskRow = {
+  id: string;
+  title: string;
+  duration_min: number;
+  deadline: string | null;
+  earliest: string | null;
+  priority: number;
+  status: "todo" | "done" | "dropped";
+  school_ok: boolean;
+  postpone_count: number;
+  scheduled_start: string | null;
+  scheduled_end: string | null;
+  gcal_event_id: string | null;
+};
+
+export function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+export async function getProfile(userId: string): Promise<Profile> {
+  const found = unwrap<Profile | null>(await db().from("profiles").select("*").eq("user_id", userId).maybeSingle());
+  if (found) return found;
+  return unwrap<Profile>(await db().from("profiles").insert({ user_id: userId }).select().single());
+}
+
+/** Les comptes qui ont connecté Google : ceux pour qui les routines du matin et du soir tournent. */
+export async function connectedProfiles(): Promise<Profile[]> {
+  return unwrap<Profile[]>(await db().from("profiles").select("*").not("google_refresh_token", "is", null));
+}

@@ -1,0 +1,30 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+/** Rafraîchit la session Supabase et renvoie vers /login si personne n'est connecté. */
+export async function proxy(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  if (pathname.startsWith("/api/cron/")) return NextResponse.next(); // vérifié dans la route (CRON_SECRET)
+  // L'app mobile envoie son jeton : la route le vérifie elle-même (lib/session.ts).
+  if (pathname.startsWith("/api/") && req.headers.get("authorization")?.startsWith("Bearer ")) return NextResponse.next();
+
+  let res = NextResponse.next({ request: req });
+  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookies: {
+      getAll: () => req.cookies.getAll(),
+      setAll: (list) => {
+        for (const c of list) req.cookies.set(c.name, c.value);
+        res = NextResponse.next({ request: req });
+        for (const c of list) res.cookies.set(c.name, c.value, c.options);
+      },
+    },
+  });
+  const { data } = await supabase.auth.getUser();
+  if (data.user) return res;
+  if (pathname.startsWith("/api/")) return NextResponse.json({ error: "non connecté" }, { status: 401 });
+  return NextResponse.redirect(new URL("/login", req.url));
+}
+
+export const config = {
+  matcher: ["/((?!login|manifest.webmanifest|sw.js|icon|apple-icon|_next/).*)"],
+};

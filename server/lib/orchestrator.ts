@@ -1,0 +1,297 @@
+// Le chef d'orchestre : message en vrac -> Claude -> actions -> agenda recalé -> réponse.
+
+import { answerFromNotes, interpret, type Action } from "./interpret";
+import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from "./db";
+import { createEvent as gCreate, listBusy, moveEvent as gMove, type GoogleAccount } from "./gcal";
+import { listSchool } from "./hyperplanning";
+import { DEFAULT_SETTINGS, findSlot, overlaps, resolveConflicts, type Busy, type FlexTask, type Move, type Settings } from "./planner";
+import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
+
+/** Tout ce qu'il faut savoir sur l'utilisateur pour agir en son nom. */
+export type Ctx = { userId: string; profile: Profile; google: GoogleAccount | null; settings: Settings };
+
+export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
+  const p = profile ?? (await getProfile(userId));
+  return {
+    userId,
+    profile: p,
+    google: p.google_refresh_token ? { refreshToken: p.google_refresh_token, calendarId: p.google_calendar_id } : null,
+    settings: { ...DEFAULT_SETTINGS, ...(p.settings as Partial<Settings>) },
+  };
+}
+
+const NO_GOOGLE = "Connecte d'abord ton Google Agenda (onglet Réglages) pour que je puisse remplir ton agenda.";
+
+function google(ctx: Ctx): GoogleAccount {
+  if (!ctx.google) throw new Error(NO_GOOGLE);
+  return ctx.google;
+}
+
+const createEvent = (ctx: Ctx, input: Parameters<typeof gCreate>[1]) => gCreate(google(ctx), input);
+const moveEvent = (ctx: Ctx, id: string, start: number, end: number) => gMove(google(ctx), id, start, end);
+
+export function toFlex(t: TaskRow): FlexTask {
+  return {
+    id: t.id,
+    title: t.title,
+    durationMin: t.duration_min,
+    deadline: t.deadline,
+    earliest: t.earliest,
+    priority: t.priority,
+    postponeCount: t.postpone_count,
+    schoolOk: t.school_ok,
+  };
+}
+
+export async function openTasks(ctx: Ctx): Promise<TaskRow[]> {
+  return unwrap(await db().from("tasks").select("*").eq("owner", ctx.userId).eq("status", "todo").order("scheduled_start"));
+}
+
+/** Tout ce qui est occupé sur l'horizon de planification : Google Agenda + cours. */
+export async function loadBusy(ctx: Ctx, now: number): Promise<Busy[]> {
+  const from = now - 86_400_000;
+  const to = now + (ctx.settings.horizonDays + 7) * 86_400_000;
+  const [cal, school] = await Promise.all([
+    ctx.google ? listBusy(ctx.google, from, to) : Promise.resolve([]),
+    listSchool(ctx.profile.hyperplanning_url, from, to),
+  ]);
+  return [...cal, ...school];
+}
+
+export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): Promise<string> {
+  await db().from("messages").insert({ owner: ctx.userId, role: "user", text });
+
+  const [tasks, people, busy] = await Promise.all([
+    openTasks(ctx),
+    db().from("people").select("name").eq("owner", ctx.userId).then(unwrap<{ name: string }[]>),
+    loadBusy(ctx, now),
+  ]);
+
+  const result = await interpret(text, buildContext(ctx, now, tasks, people, busy));
+  const lines: string[] = [result.reply];
+  const state = { busy, tasks };
+  for (const action of result.actions) {
+    try {
+      const extra = await execute(ctx, action, state, now);
+      if (extra) lines.push(extra);
+    } catch (err) {
+      console.error("action failed", action, err);
+      const msg = (err as Error).message;
+      lines.push(msg === NO_GOOGLE ? NO_GOOGLE : `(Je n'ai pas pu faire « ${describe(action)} » : ${msg})`);
+    }
+  }
+
+  const reply = [...new Set(lines.filter(Boolean))].join("\n");
+  await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: reply });
+  return reply;
+}
+
+type State = { busy: Busy[]; tasks: TaskRow[] };
+
+async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<string | null> {
+  const today = todayLocal(now);
+  switch (a.type) {
+    case "add_event": {
+      const start = localToMs(a.date, a.start);
+      const end = a.end ? localToMs(a.date, a.end) : start + (a.durationMin ?? 60) * MIN;
+      const out: string[] = [];
+      const clash = state.busy.filter((b) => b.kind !== "flexible" && overlaps(b, { start, end }));
+      if (clash.length) out.push(`Attention, ça tombe en même temps que : ${clash.map((c) => c.title).join(", ")}.`);
+      const id = await createEvent(ctx, { title: a.title, start, end });
+      const taskMap = new Map(state.tasks.map((t) => [t.id, toFlex(t)]));
+      const moves = resolveConflicts({ start, end }, state.busy, taskMap, ctx.settings, now, today);
+      state.busy.push({ id, title: a.title, kind: "fixed", start, end });
+      out.push(...(await applyMoves(ctx, moves, state)));
+      for (const name of a.people) {
+        await upsertPerson(ctx, { name, facts: [`${a.title} le ${frDate(a.date)}`] });
+      }
+      return out.join("\n") || null;
+    }
+    case "add_task": {
+      const row = unwrap<TaskRow>(
+        await db()
+          .from("tasks")
+          .insert({
+            owner: ctx.userId,
+            title: a.title,
+            duration_min: a.durationMin,
+            deadline: a.deadline,
+            earliest: a.earliest,
+            priority: a.priority,
+          })
+          .select()
+          .single(),
+      );
+      state.tasks.push(row);
+      google(ctx);
+      const slot = findSlot(toFlex(row), state.busy, ctx.settings, now, today);
+      if (!slot) return `Je n'ai pas trouvé de créneau pour « ${a.title} »${a.deadline ? " avant la date limite" : ""}. Tu veux libérer du temps ou repousser ?`;
+      await schedule(ctx, row, slot, state);
+      return `« ${a.title} » : ${humanSlot(slot.start)}.`;
+    }
+    case "complete_task": {
+      const t = state.tasks.find((x) => x.title.toLowerCase().includes(a.title.toLowerCase()) || a.title.toLowerCase().includes(x.title.toLowerCase()));
+      if (!t) return `Je n'ai pas trouvé la tâche « ${a.title} ».`;
+      await db().from("tasks").update({ status: "done", done_at: new Date(now).toISOString() }).eq("id", t.id).eq("owner", ctx.userId);
+      state.tasks = state.tasks.filter((x) => x.id !== t.id);
+      return null;
+    }
+    case "person_info": {
+      await upsertPerson(ctx, {
+        name: a.name,
+        birthday: a.birthday,
+        grp: a.group,
+        facts: a.facts,
+        interests: a.interests,
+        gift_ideas: a.giftIdeas,
+        relations: a.relations,
+      });
+      return null;
+    }
+    case "note": {
+      await db().from("notes").insert({ owner: ctx.userId, text: a.text, tags: a.tags });
+      return null;
+    }
+    case "search": {
+      return await search(ctx, a.query, a.names);
+    }
+  }
+}
+
+async function schedule(ctx: Ctx, row: TaskRow, slot: { start: number; end: number }, state: State) {
+  const eventId = await createEvent(ctx, { title: row.title, start: slot.start, end: slot.end, taskId: row.id });
+  await db()
+    .from("tasks")
+    .update({
+      scheduled_start: new Date(slot.start).toISOString(),
+      scheduled_end: new Date(slot.end).toISOString(),
+      gcal_event_id: eventId,
+    })
+    .eq("id", row.id)
+    .eq("owner", ctx.userId);
+  state.busy.push({ id: row.id, title: row.title, kind: "flexible", ...slot });
+}
+
+/** Applique les déplacements dans Google Agenda et la base, et renvoie les phrases « ce qui a bougé ». */
+export async function applyMoves(ctx: Ctx, moves: Move[], state: State, bumpPostpone = false): Promise<string[]> {
+  const out: string[] = [];
+  for (const m of moves) {
+    const task = state.tasks.find((t) => t.id === m.taskId);
+    if (!task) continue;
+    if (m.kind === "needs_user") {
+      out.push(
+        m.reason === "too_many_postpones"
+          ? `« ${m.title} » a été reporté ${task.postpone_count + 1} fois. On la garde, on la découpe, ou on l'abandonne ?`
+          : `Je n'ai plus de place pour « ${m.title} » avant sa date limite. Qu'est-ce qu'on fait ?`,
+      );
+      continue;
+    }
+    if (task.gcal_event_id) await moveEvent(ctx, task.gcal_event_id, m.to.start, m.to.end);
+    else task.gcal_event_id = await createEvent(ctx, { title: task.title, start: m.to.start, end: m.to.end, taskId: task.id });
+    await db()
+      .from("tasks")
+      .update({
+        scheduled_start: new Date(m.to.start).toISOString(),
+        scheduled_end: new Date(m.to.end).toISOString(),
+        gcal_event_id: task.gcal_event_id,
+        ...(bumpPostpone ? { postpone_count: task.postpone_count + 1, priority: task.priority + 1 } : {}),
+      })
+      .eq("id", task.id)
+      .eq("owner", ctx.userId);
+    state.busy = state.busy.filter((b) => b.id !== task.id);
+    state.busy.push({ id: task.id, title: task.title, kind: "flexible", ...m.to });
+    out.push(`J'ai déplacé « ${m.title} » ${humanSlot(m.to.start)}.`);
+  }
+  return out;
+}
+
+type PersonPatch = Partial<Omit<Person, "id" | "name">> & { name: string };
+
+/** Crée ou enrichit une fiche, et écrit chaque lien des deux côtés. */
+export async function upsertPerson(ctx: Ctx, p: PersonPatch, mirror = true): Promise<void> {
+  const existing = unwrap<Person[]>(await db().from("people").select("*").eq("owner", ctx.userId).ilike("name", escapeLike(p.name))).at(0);
+  const merge = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
+  const relations = [...(existing?.relations ?? [])];
+  for (const r of p.relations ?? []) {
+    if (!relations.some((x) => x.name.toLowerCase() === r.name.toLowerCase() && x.type === r.type)) relations.push(r);
+  }
+  const row = {
+    owner: ctx.userId,
+    name: existing?.name ?? p.name,
+    birthday: p.birthday ?? existing?.birthday ?? null,
+    grp: p.grp ?? existing?.grp ?? null,
+    facts: merge(existing?.facts, p.facts),
+    interests: merge(existing?.interests, p.interests),
+    gift_ideas: merge(existing?.gift_ideas, p.gift_ideas),
+    relations,
+    updated_at: new Date().toISOString(),
+  };
+  unwrap(await db().from("people").upsert(row, { onConflict: "owner,name" }).select());
+  if (mirror) {
+    for (const r of p.relations ?? []) {
+      await upsertPerson(ctx, { name: r.name, relations: [{ name: row.name, type: inverse(r.type) }] }, false);
+    }
+  }
+}
+
+function inverse(type: string): string {
+  const t = type.toLowerCase();
+  if (t.includes("couple")) return "en couple avec";
+  if (t.startsWith("frère") || t.startsWith("sœur") || t.startsWith("soeur")) return "frère ou sœur de";
+  if (t.startsWith("parent") || t.startsWith("père") || t.startsWith("mère")) return "enfant de";
+  if (t.startsWith("enfant") || t.startsWith("fils") || t.startsWith("fille")) return "parent de";
+  return t.startsWith("ami") ? "ami de" : `lié à (${type})`;
+}
+
+async function search(ctx: Ctx, query: string, names: string[]): Promise<string> {
+  const people: Person[] = [];
+  for (const n of names) {
+    people.push(...unwrap<Person[]>(await db().from("people").select("*").eq("owner", ctx.userId).ilike("name", `%${escapeLike(n)}%`)));
+  }
+  const words = query.split(/\s+/).filter((w) => w.length > 3).slice(0, 5);
+  const notes: { text: string; created_at: string }[] = [];
+  for (const w of words) {
+    notes.push(...unwrap<{ text: string; created_at: string }[]>(
+      await db().from("notes").select("text, created_at").eq("owner", ctx.userId).ilike("text", `%${escapeLike(w)}%`).limit(10),
+    ));
+  }
+  if (!people.length && !notes.length) return "Je n'ai rien trouvé là-dessus dans tes fiches ni tes notes.";
+  const material = [
+    ...people.map((p) => `Fiche ${p.name} : ${JSON.stringify(p)}`),
+    ...notes.map((n) => `Note du ${n.created_at.slice(0, 10)} : ${n.text}`),
+  ].join("\n");
+  return await answerFromNotes(query, material);
+}
+
+function buildContext(ctx: Ctx, now: number, tasks: TaskRow[], people: { name: string }[], busy: Busy[]): string {
+  const { date, time } = msToLocal(now);
+  const weekday = new Intl.DateTimeFormat("fr-CH", { weekday: "long" }).format(new Date(localToMs(date, "12:00")));
+  const end = localToMs(addDays(date, 8), "00:00");
+  const agenda = busy
+    .filter((b) => b.end > now && b.start < end)
+    .sort((a, b) => a.start - b.start)
+    .map((b) => `- ${humanSlot(b.start)} : ${b.title} (${b.kind === "flexible" ? "tâche flexible" : "fixe"})`);
+  return [
+    `Nous sommes ${weekday} ${date}, il est ${time} (${ctx.profile.timezone}).`,
+    ctx.profile.first_name ? `L'utilisateur s'appelle ${ctx.profile.first_name}.` : "",
+    `Personnes connues : ${people.map((p) => p.name).join(", ") || "aucune"}.`,
+    `Tâches ouvertes :\n${tasks.map((t) => `- ${t.title}${t.scheduled_start ? ` (prévue ${humanSlot(Date.parse(t.scheduled_start))})` : ""}`).join("\n") || "aucune"}`,
+    `Agenda des 7 prochains jours :\n${agenda.join("\n") || "vide"}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** Les % et _ de ilike sont des jokers : on les neutralise dans ce qui vient de l'utilisateur. */
+function escapeLike(s: string): string {
+  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+function describe(a: Action): string {
+  return "title" in a ? a.title : "name" in a ? a.name : a.type;
+}
+
+function frDate(date: string): string {
+  const [, m, d] = date.split("-");
+  return `${d}.${m}`;
+}

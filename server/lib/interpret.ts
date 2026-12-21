@@ -1,0 +1,121 @@
+// Claude lit le message en vrac et le transforme en actions précises.
+// Il ne touche jamais l'agenda lui-même : le code exécute les actions et le planificateur décide des créneaux.
+
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
+
+// Haiku pour le quotidien : comprendre « samedi midi avec Neil » est simple, et coûte ~0,1 centime par message.
+// Le calcul des créneaux, lui, ne passe jamais par l'IA (voir planner.ts).
+const MODEL = process.env.CLAUDE_MODEL ?? "claude-haiku-5-5";
+
+// Repli automatique si le modèle refuse : disponible côté serveur pour Opus et Sonnet, pas pour Haiku.
+const FALLBACK = MODEL.startsWith("claude-haiku")
+  ? {}
+  : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const };
+
+const date = z.string().describe("YYYY-MM-DD");
+const time = z.string().describe("HH:MM, 24 h, heure locale");
+
+export const Action = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("add_event"),
+    title: z.string().describe("Court, ex. « Repas avec Neil »"),
+    date,
+    start: time,
+    end: time.nullable().describe("null si inconnue : on utilisera durationMin"),
+    durationMin: z.number().int().nullable().describe("Durée estimée si end est null (repas 90, café 60, rdv 60)"),
+    people: z.array(z.string()).describe("Prénoms des personnes présentes"),
+  }),
+  z.object({
+    type: z.literal("add_task"),
+    title: z.string(),
+    durationMin: z.number().int().describe("Durée estimée en minutes"),
+    deadline: date.nullable(),
+    earliest: date.nullable().describe("Pas avant cette date"),
+    priority: z.number().int().describe("1 normal, 2 important, 3 urgent"),
+  }),
+  z.object({
+    type: z.literal("complete_task"),
+    title: z.string().describe("Titre de la tâche ouverte qui est terminée, tel qu'il figure dans la liste"),
+  }),
+  z.object({
+    type: z.literal("person_info"),
+    name: z.string().describe("Prénom (et nom si connu), comme dans la liste des personnes si elle existe déjà"),
+    birthday: z.string().nullable().describe("YYYY-MM-DD ou MM-DD"),
+    group: z.string().nullable().describe("Ami, Famille, Couple, Collègue, Connaissance"),
+    facts: z.array(z.string()).describe("Faits datés, ex. « Commence un job à la Migros (déc. 2026) »"),
+    interests: z.array(z.string()),
+    giftIdeas: z.array(z.string()),
+    relations: z.array(z.object({ name: z.string(), type: z.string().describe("« en couple avec », « frère de »…") })),
+  }),
+  z.object({
+    type: z.literal("note"),
+    text: z.string(),
+    tags: z.array(z.string()),
+  }),
+  z.object({
+    type: z.literal("search"),
+    query: z.string().describe("Ce que l'utilisateur cherche dans ses fiches et notes"),
+    names: z.array(z.string()).describe("Personnes concernées"),
+  }),
+]);
+
+export const Interpretation = z.object({
+  actions: z.array(Action),
+  reply: z.string().describe("Réponse courte en français, tutoiement, sans répéter les créneaux (le code les ajoute)"),
+});
+
+export type Action = z.infer<typeof Action>;
+export type Interpretation = z.infer<typeof Interpretation>;
+
+const SYSTEM = `Tu es l'elio d'agenda de l'utilisateur, un étudiant apprenti en Suisse.
+Il te parle en vrac, souvent par message vocal retranscrit. Tu transformes son message en actions.
+
+Règles :
+- Un rendez-vous avec une heure ou avec quelqu'un = add_event (fixe). Une chose à faire sans heure imposée = add_task (flexible, le planificateur choisit le créneau).
+- « Ce jour-là j'avais prévu X » : X est une tâche flexible déjà dans la liste ; ne la recrée pas, le planificateur la déplacera.
+- Toute info sur une personne (goûts, job, anniversaire, couple, famille) = person_info. Quand une personne est citée dans un add_event, ajoute aussi un fait daté dans sa fiche.
+- Une question sur ses proches ou ses notes = search.
+- Une info qui ne rentre nulle part = note.
+- « J'ai fini / j'ai fait X » = complete_task.
+- Dates relatives (« samedi », « demain ») : calcule-les à partir de la date du jour donnée. « Midi » = 12:00, « ce soir » = 19:00.
+- Ne devine pas une heure précise quand il n'y en a pas : préfère add_task.
+- Un message peut contenir plusieurs actions. S'il n'y en a aucune, renvoie une liste vide et réponds simplement.`;
+
+let client: Anthropic | null = null;
+const anthropic = () => (client ??= new Anthropic());
+
+export async function interpret(message: string, context: string): Promise<Interpretation> {
+  const response = await anthropic().beta.messages.parse({
+    model: MODEL,
+    max_tokens: 16000,
+    ...FALLBACK,
+    output_config: { effort: "low", format: betaZodOutputFormat(Interpretation) },
+    system: SYSTEM,
+    messages: [{ role: "user", content: `${context}\n\nMessage de l'utilisateur :\n${message}` }],
+  });
+  if (response.stop_reason === "refusal" || !response.parsed_output) {
+    return { actions: [], reply: "Je n'ai pas réussi à comprendre ce message. Tu peux le reformuler ?" };
+  }
+  return response.parsed_output;
+}
+
+/** Répond à une question à partir des fiches et notes trouvées. */
+export async function answerFromNotes(question: string, material: string): Promise<string> {
+  const response = await anthropic().beta.messages.create({
+    model: MODEL,
+    max_tokens: 4000,
+    ...FALLBACK,
+    output_config: { effort: "low" },
+    system:
+      "Réponds en français, en 1 à 3 phrases, tutoiement, uniquement à partir des fiches et notes fournies. Si l'info n'y est pas, dis-le.",
+    messages: [{ role: "user", content: `Fiches et notes :\n${material}\n\nQuestion : ${question}` }],
+  });
+  if (response.stop_reason === "refusal") return "Je ne peux pas répondre à ça.";
+  return response.content
+    .filter((b) => b.type === "text")
+    .map((b) => b.text)
+    .join("")
+    .trim();
+}

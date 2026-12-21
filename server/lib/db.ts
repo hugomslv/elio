@@ -26,6 +26,8 @@ export type Profile = {
   settings: Record<string, unknown>;
   /** Introduction terminée ou passée, sur n'importe quel appareil (migration 011). */
   onboarded_at: string | null;
+  /** Gmail accordé et activé (migration 009). */
+  gmail_enabled?: boolean;
 } & Billing;
 
 /** État de l'abonnement, tenu à jour par le webhook Stripe (migration 002). */

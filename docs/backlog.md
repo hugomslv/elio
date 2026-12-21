@@ -28,7 +28,7 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 
 | Ticket | Sujet |
 | --- | --- |
-| ELIO-18 | **Priorité joe** : Gmail dans Elio. Lecture des mails, rendez-vous et infos rangés dans l'agenda et les notes, colis à venir repérés (commandes, suivi) avec rappel le jour de livraison, résumé du jour, brouillons de réponse envoyés seulement après validation d'un tap |
+| ELIO-18 | **Priorité joe** (PR en relecture) : Gmail dans Elio. Lecture des mails, rendez-vous et infos rangés dans l'agenda et les notes, colis à venir repérés (commandes, suivi) avec rappel le jour de livraison, résumé du jour, brouillons de réponse envoyés seulement après validation d'un tap |
 | ELIO-19 | **Priorité joe** : boîte « Messages » unique. Bouton Partager d'iOS (WhatsApp, iMessage, captures) + bot Telegram ; Elio range et propose des réponses à copier |
 | ELIO-12 | Bouton Partager d'iOS vers Elio (texte, captures de WhatsApp) |
 | ELIO-13 | Mise en ligne de test : Vercel + Supabase + build EAS sur l'iPhone de joe (dès que les comptes existent) |
@@ -40,6 +40,7 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 ## Plus tard
 
 - Gmail pour tous les utilisateurs : vérification de sécurité Google (scopes restreints, audit CASA, quelques semaines)
+- Gmail : notifications push de Google (Pub/Sub, `users.watch`) au lieu du tick de 15 min ; relance des mails restés « processing » après un plantage
 - Outlook / iCloud Mail après Gmail
 - V3 : partage d'agenda entre amis, vacances à plusieurs
 - Publication App Store (licence Apple)

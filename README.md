@@ -18,7 +18,7 @@ Tout est dans **[docs/mise-en-route.md](docs/mise-en-route.md)** : guide pas à 
 | `server/` | Le cerveau d'Elio : API Next.js (Vercel), planificateur, Claude, Google Agenda, HyperPlanning, notifications, routines du matin et du soir |
 | `server/supabase/migrations/` | La base de données, multi-utilisateur (dans l'ordre ; `all_migrations.sql` les réunit pour un projet neuf) |
 | `server/tests/` | Tests du planificateur, des routines et du reste (`npm test`) |
-| `mobile/` | L'app iPhone (Expo, React Native) : connexion, introduction, Aujourd'hui, parler à Elio, Personnes, Notes et graphe |
+| `mobile/` | L'app iPhone (Expo, React Native) : connexion, introduction, Aujourd'hui, Courrier, parler à Elio, Personnes, Notes et graphe |
 
 ## Comment Elio décide
 
@@ -158,6 +158,33 @@ Les vocaux ne sont pas encore compris : Elio demande d'écrire ou d'utiliser la 
 Le webhook refuse tout appel sans le bon en-tête `X-Telegram-Bot-Api-Secret-Token`, répond 200 tout de suite
 et ignore une mise à jour déjà reçue (Telegram réessaie en cas de lenteur). Un chat non relié reçoit seulement
 une explication. Les messages passent par le même chemin que l'app (abonnement, limites, coût suivi).
+
+## Gmail (courrier, colis, réponses)
+
+Elio lit les nouveaux mails à chaque tick (toutes les 15 min) : rendez-vous dans l'agenda, tâches placées par le planificateur,
+infos dans les fiches et les notes, **colis à venir** (Galaxus, Zalando, Amazon, La Poste, DHL, DPD, UPS, Planzer…) avec un rappel
+la veille au soir et le jour de livraison, une ligne « Courrier » dans la to-do du matin, et des **brouillons de réponse**.
+Rien n'est envoyé sans un tap de confirmation dans l'app (`POST /api/mail/drafts/[id]/send`, seul endroit qui envoie).
+
+- **Scopes** : `gmail.readonly` (lecture) et `gmail.send` (envoi d'une réponse validée), demandés en autorisation incrémentale
+  (`include_granted_scopes`) : ceux qui ont déjà relié Google Agenda gardent leur accès et ne voient que la nouvelle demande.
+  Pas de `gmail.compose` ni `gmail.modify` : les brouillons restent dans Elio et rien n'est modifié dans la boîte.
+- **Scopes restreints** : `gmail.readonly` est un scope *restreint* chez Google (`gmail.send` est *sensible*). Avant d'ouvrir à tout le
+  monde, il faut la vérification de l'app par Google **et** un audit de sécurité annuel (CASA) puisque les données passent par nos serveurs.
+  Tant que l'écran de consentement est en mode **Test**, seuls les testeurs ajoutés (100 au maximum) peuvent se connecter, et leur accès
+  expire au bout de 7 jours (il faut alors reconnecter Gmail).
+- **Mise en place** (Google Cloud, même projet que l'agenda) :
+  1. APIs & Services > Library : activer **Gmail API**.
+  2. OAuth consent screen (Google Auth Platform) > Data access : ajouter `.../auth/gmail.readonly` et `.../auth/gmail.send`.
+  3. Audience : ajouter les adresses Gmail des testeurs.
+  4. Supabase : exécuter `server/supabase/migrations/009_mail.sql`.
+- **Synchro** : incrémentale par `historyId` ; premier import limité aux 14 derniers jours ; promotions, réseaux sociaux, spam,
+  corbeille et mails envoyés ignorés sans appel à Claude. Au plus 8 mails lus par compte et par tick, avec une pause entre deux.
+  Chaque mail est inscrit puis réservé avant d'être lu (`mail_messages`, contrainte unique) : jamais traité deux fois ; 3 essais au plus.
+  Le coût de Claude (Haiku, `kind = 'mail'`) compte dans le plafond mensuel : au-delà, les mails attendent le mois suivant.
+- **Couper Gmail** : Réglages > Courrier > Couper Gmail (`DELETE /api/google/gmail`) arrête la lecture et efface résumés, colis et
+  brouillons. Google ne sait pas retirer une partie des scopes d'un jeton : l'agenda reste relié ; pour retirer aussi l'accord Gmail chez
+  Google, passer par myaccount.google.com (Sécurité > Applications tierces) ou « Déconnecter Google ».
 
 ## Abonnements
 

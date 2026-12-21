@@ -1,0 +1,79 @@
+// Logique pure de l'écran Courrier : dates de livraison, statuts des colis, aperçus.
+
+import type { MailDraft, Parcel, ParcelStatus } from "./types";
+
+const DAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+const utc = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+};
+
+/** Jours entre aujourd'hui et la date prévue (négatif : en retard), ou null sans date. */
+export function daysUntil(expected: string | null, today: string): number | null {
+  if (!expected || !/^\d{4}-\d{2}-\d{2}/.test(expected)) return null;
+  return Math.round((utc(expected) - utc(today)) / 86_400_000);
+}
+
+/** Quand arrive le colis : « Aujourd'hui », « Demain », « Jeu. 24 déc. », « Prévu le 2 déc. »… */
+export function deliveryLabel(p: Pick<Parcel, "expectedDate" | "status">, today: string): string {
+  if (p.status === "delivered") return "Livré";
+  const n = daysUntil(p.expectedDate, today);
+  if (n === null) return p.status === "ordered" ? "Commandé" : "En route";
+  if (n === 0) return p.status === "out_for_delivery" ? "En livraison" : "Aujourd'hui";
+  if (n === 1) return "Demain";
+  const d = new Date(utc(p.expectedDate!));
+  const day = d.getUTCDate() === 1 ? "1er" : String(d.getUTCDate());
+  const date = `${day} ${MONTHS[d.getUTCMonth()]}`;
+  if (n < 0) return `Prévu le ${date}`;
+  if (n < 7) return `${DAYS[d.getUTCDay()].charAt(0).toUpperCase()}${DAYS[d.getUTCDay()].slice(1)} ${date}`;
+  return date;
+}
+
+/** Le colis mérite d'être mis en avant (arrive aujourd'hui ou est en livraison). */
+export function isDueToday(p: Pick<Parcel, "expectedDate" | "status">, today: string): boolean {
+  return p.status === "out_for_delivery" || (p.status !== "delivered" && daysUntil(p.expectedDate, today) === 0);
+}
+
+const STATUS: Record<ParcelStatus, string> = {
+  ordered: "Commandé",
+  shipped: "Expédié",
+  out_for_delivery: "En cours de livraison",
+  delivered: "Livré",
+};
+
+/** Ligne secondaire : statut, transporteur et ce qui est commandé. */
+export function parcelDetail(p: Pick<Parcel, "status" | "carrier" | "description" | "merchant">): string {
+  const parts = [STATUS[p.status], p.carrier, p.merchant ? p.description : null].filter(Boolean);
+  return parts.join(" · ");
+}
+
+/** Étape du colis sur 4 (commandé, expédié, en livraison, livré), pour la petite barre de progression. */
+export function parcelStep(status: ParcelStatus): number {
+  return { ordered: 1, shipped: 2, out_for_delivery: 3, delivered: 4 }[status];
+}
+
+/** Numéro de suivi lisible : groupes de 4 caractères. */
+export function formatTracking(n: string): string {
+  return n.replace(/(.{4})(?=.)/g, "$1 ");
+}
+
+/** Aperçu d'un brouillon sur quelques lignes, sans lignes vides. */
+export function draftPreview(body: string, maxChars = 160): string {
+  const flat = body.replace(/\s*\n\s*/g, " ").replace(/\s+/g, " ").trim();
+  return flat.length > maxChars ? `${flat.slice(0, maxChars - 1).trimEnd()}…` : flat;
+}
+
+/** Texte de la confirmation d'envoi. */
+export function sendConfirm(d: Pick<MailDraft, "toName" | "to" | "subject">): { title: string; message: string } {
+  return {
+    title: `Envoyer à ${d.toName} ?`,
+    message: `« ${d.subject} » partira depuis ton Gmail vers ${d.to.replace(/^.*<([^>]+)>.*$/, "$1")}.`,
+  };
+}
+
+/** Titre de section avec le nombre d'éléments. */
+export function countLabel(n: number, one: string, many: string): string {
+  return `${n} ${n > 1 ? many : one}`;
+}

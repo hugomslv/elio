@@ -74,6 +74,7 @@ export function profileView(p: Profile, email: string | null) {
     timezone: p.timezone,
     email,
     googleConnected: !!p.google_refresh_token,
+    gmailConnected: !!p.google_refresh_token && !!p.gmail_enabled,
     hyperplanningConnected: !!p.hyperplanning_url,
     onboarded: !!p.onboarded_at,
     settings: mergeSettings(p.settings),

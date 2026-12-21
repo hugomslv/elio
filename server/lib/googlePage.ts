@@ -3,13 +3,18 @@
 
 export const APP_RETURN_URL = "elio://google-connected";
 
-type Outcome = "connected" | "cancelled" | "refused" | "expired" | "error";
+type Outcome = "connected" | "gmail_missing" | "cancelled" | "refused" | "expired" | "error";
 
 const COPY: Record<Outcome, { title: string; text: string; ok: boolean }> = {
   connected: {
     title: "Google Agenda est connecté",
     text: "Elio peut maintenant ranger tes rendez-vous et tes tâches dans ton agenda. Tu peux revenir dans l'app.",
     ok: true,
+  },
+  gmail_missing: {
+    title: "Gmail n'est pas activé",
+    text: "Google est bien relié, mais sans l'accès à tes mails. Relance depuis les réglages d'Elio et coche les deux cases Gmail.",
+    ok: false,
   },
   cancelled: {
     title: "Connexion annulée",
@@ -35,6 +40,7 @@ const COPY: Record<Outcome, { title: string; text: string; ok: boolean }> = {
 
 /** Statut renvoyé à l'app : « refused » reste une annulation pour elle. */
 const APP_STATUS: Record<Exclude<Outcome, "connected">, string> = {
+  gmail_missing: "gmail_missing",
   cancelled: "cancelled",
   refused: "cancelled",
   expired: "expired",
@@ -49,6 +55,7 @@ export function escapeHtml(s: string): string {
 const ICONS = {
   check: '<path d="M7 12.5l3.2 3.2L17 9" />',
   alert: '<path d="M12 7.5v5.5" /><path d="M12 16.5h.01" />',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="3" /><path d="M4.5 7.5l7.5 5.5 7.5-5.5" />',
   calendar: '<rect x="4" y="5.5" width="16" height="14" rx="3" /><path d="M4 10h16" /><path d="M8.5 3.5v4" /><path d="M15.5 3.5v4" />',
 };
 
@@ -137,12 +144,22 @@ const HEADERS = {
   "content-security-policy": "frame-ancestors 'none'",
 };
 
-/** Résultat de la connexion. Après succès, `googleEmail` dit quel compte Google vient d'être relié. */
-export function googleResultPage(outcome: Outcome, googleEmail?: string | null): Response {
-  const { title, text, ok } = COPY[outcome];
+/** Texte du succès quand Gmail vient d'être connecté (ELIO-18). */
+const GMAIL_COPY = {
+  title: "Gmail est connecté",
+  text: "Elio va trier tes mails, repérer tes colis et préparer des réponses. Rien ne part sans ton accord. Tu peux revenir dans l'app.",
+};
+
+/**
+ * Résultat de la connexion. Après succès, `googleEmail` dit quel compte Google vient d'être relié,
+ * et `gmail` précise que l'accès aux mails a été accordé.
+ */
+export function googleResultPage(outcome: Outcome, googleEmail?: string | null, opts: { gmail?: boolean } = {}): Response {
+  const gmail = outcome === "connected" && opts.gmail;
+  const { title, text, ok } = gmail ? { ...GMAIL_COPY, ok: true } : COPY[outcome];
   const back = outcome === "connected" ? APP_RETURN_URL : `${APP_RETURN_URL}?status=${APP_STATUS[outcome]}`;
-  const heading =
-    ok && googleEmail ? `Google Agenda de <span class="account">${escapeHtml(googleEmail)}</span> connecté à Elio` : title;
+  const service = gmail ? "Gmail" : "Google Agenda";
+  const heading = ok && googleEmail ? `${service} de <span class="account">${escapeHtml(googleEmail)}</span> connecté à Elio` : title;
   const html = shell({
     title,
     tone: ok ? "ok" : "warn",
@@ -161,24 +178,28 @@ export function googleResultPage(outcome: Outcome, googleEmail?: string | null):
  * pour qu'un lien envoyé par quelqu'un d'autre ne relie pas ton agenda à son compte.
  * Le jeton n'est consommé qu'à l'envoi du formulaire (POST), jamais à l'affichage.
  */
-export function googleConfirmPage(token: string, accountEmail: string | null): Response {
+export function googleConfirmPage(token: string, accountEmail: string | null, opts: { gmail?: boolean } = {}): Response {
   // E-mail complet, pas masqué : avec « x•••@gmail.com », un attaquant n'aurait qu'à créer un compte Elio
   // qui commence par la même lettre chez le même fournisseur pour passer pour la victime. Seul le
   // propriétaire du jeton (ou celui à qui il l'envoie) voit cette page, donc on ne révèle que son propre e-mail.
   const account = accountEmail ? `<span class="account">${escapeHtml(accountEmail)}</span>` : "ton compte Elio";
   const t = escapeHtml(token);
+  const what = opts.gmail ? "Gmail" : "Google Agenda";
+  const intro = opts.gmail
+    ? `Tu vas permettre à Elio de lire tes mails et d'envoyer les réponses que tu valides, pour le compte Elio<br>${account}`
+    : `Tu vas connecter ton Google Agenda au compte Elio<br>${account}`;
   const html = shell({
-    title: "Connecter Google Agenda",
+    title: `Connecter ${what}`,
     tone: "neutral",
-    icon: "calendar",
-    body: `  <h1>Connecter Google Agenda</h1>
-  <p class="text">Tu vas connecter ton Google Agenda au compte Elio<br>${account}</p>
+    icon: opts.gmail ? "mail" : "calendar",
+    body: `  <h1>Connecter ${what}</h1>
+  <p class="text">${intro}</p>
   <form method="post" action="/api/google/start">
-    <input type="hidden" name="t" value="${t}">
+    <input type="hidden" name="t" value="${t}">${opts.gmail ? '\n    <input type="hidden" name="scope" value="gmail">' : ""}
     <button class="button" type="submit" name="action" value="continue">Continuer avec Google</button>
     <button class="quiet" type="submit" name="action" value="refuse">Ce n'est pas moi</button>
   </form>
-  <p class="fine">Si tu n'as pas demandé cette connexion depuis l'app Elio, appuie sur « Ce n'est pas moi » : le lien sera annulé.</p>`,
+  <p class="fine">${opts.gmail ? "Elio ne modifie rien dans ta boîte et n'envoie jamais un mail sans ton accord. " : ""}Si tu n'as pas demandé cette connexion depuis l'app Elio, appuie sur « Ce n'est pas moi » : le lien sera annulé.</p>`,
   });
   // same-origin (et pas no-referrer) : sinon le navigateur enverrait « Origin: null » avec le formulaire.
   return new Response(html, { status: 200, headers: { ...HEADERS, "referrer-policy": "same-origin" } });

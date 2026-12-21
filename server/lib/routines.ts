@@ -3,6 +3,7 @@
 
 import { connectedProfiles, connectedProfilesPage, db, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { checkReceipts, notify, type ReceiptsReport } from "./push";
+import { morningMail } from "./mail";
 import { applyMoves, loadBusy, loadCtx, openTasks, toFlex, type Ctx } from "./orchestrator";
 import { rollover } from "./planner";
 import { dueRoutines, runKey, type RoutineName } from "./schedule";
@@ -69,7 +70,12 @@ export async function morningBrief(ctx: Ctx, now = Date.now(), today = todayLoca
   const plan = await todayPlan(ctx, now, today);
   const items = [...plan.events.map((e) => `${e.time} ${e.title}`), ...plan.tasks.map((t) => `${t.time} ${t.title}`)].sort();
   const hello = ctx.profile.first_name ? `Bonjour ${ctx.profile.first_name}` : "Bonjour";
-  const body = items.length ? items.join("\n") : "Rien de prévu aujourd'hui.";
+  // Courrier (ELIO-18) : colis du jour et mails à voir. Un souci de Gmail ne bloque pas la to-do.
+  const mail = await morningMail(ctx, today).catch((err) => {
+    console.error("morning mail failed", ctx.userId, (err as Error).message);
+    return [];
+  });
+  const body = [items.length ? items.join("\n") : "Rien de prévu aujourd'hui.", ...mail].join("\n");
   await notify(ctx.userId, `${hello}, voici ta journée`, body, "/");
   return body;
 }

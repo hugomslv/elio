@@ -51,6 +51,8 @@ export type Profile = {
   timezone: string;
   email: string | null;
   googleConnected: boolean;
+  /** Gmail accordé et activé (ELIO-18). */
+  gmailConnected: boolean;
   hyperplanningConnected: boolean;
   /** Introduction terminée ou passée sur un appareil du compte (absent d'un ancien serveur). */
   onboarded?: boolean;
@@ -93,3 +95,51 @@ export type Graph = { nodes: GraphNode[]; edges: GraphEdge[] };
 
 /** GET /api/people/[id] : la fiche, avec les notes qui en parlent. */
 export type PersonDetail = Person & { notes: (Note & { displayTitle: string })[] };
+
+/** Un colis repéré dans les mails (server/lib/mail-views.ts, parcelView). */
+export type ParcelStatus = "ordered" | "shipped" | "out_for_delivery" | "delivered";
+
+export type Parcel = {
+  id: string;
+  label: string;
+  merchant: string | null;
+  carrier: string | null;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+  description: string | null;
+  expectedDate: string | null; // "AAAA-MM-JJ"
+  status: ParcelStatus;
+};
+
+/** Un mail important, résumé par Elio. */
+export type MailItem = {
+  id: string;
+  from: string;
+  subject: string;
+  summary: string | null;
+  category: string | null;
+  receivedAt: string | null;
+};
+
+/** Une réponse préparée par Elio, en attente de validation. */
+export type MailDraft = {
+  id: string;
+  to: string;
+  toName: string;
+  subject: string;
+  body: string;
+  status: string;
+  createdAt: string;
+  original: { from: string; subject: string | null; summary: string | null } | null;
+};
+
+/** GET /api/mail : l'écran Courrier. */
+export type MailOverview = {
+  connected: boolean;
+  email: string | null;
+  lastSyncAt: string | null;
+  summary: string | null;
+  parcels: Parcel[];
+  important: MailItem[];
+  drafts: MailDraft[];
+};

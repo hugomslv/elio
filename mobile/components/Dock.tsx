@@ -15,6 +15,7 @@ type IconName = ComponentProps<typeof Ionicons>["name"];
 /** Icône (contour / plein) de chaque onglet, par nom de route. */
 const ICONS: Record<string, [IconName, IconName]> = {
   index: ["sunny-outline", "sunny"],
+  mail: ["mail-outline", "mail"],
   people: ["people-outline", "people"],
   notes: ["document-text-outline", "document-text"],
   settings: ["settings-outline", "settings"],
@@ -61,7 +62,7 @@ export function Dock({ state, descriptors, emitter, navigateToTab, insets }: Bot
                 accessibilityLabel={label}
               >
                 <Ionicons name={focused ? filled : outline} size={18} color={focused ? p.ink : p.ink3} />
-                {/* Quatre onglets : seul l'onglet actif montre son nom, pour garder une barre légère. */}
+                {/* Cinq onglets : seul l'onglet actif montre son nom, pour garder une barre légère. */}
                 {focused ? <Text style={[styles.label, { color: p.ink }]}>{label}</Text> : null}
               </Pressable>
             );
@@ -76,6 +77,6 @@ const styles = StyleSheet.create({
   dock: { paddingTop: 10 },
   composer: { paddingHorizontal: 16 },
   tabs: { flexDirection: "row", justifyContent: "center", gap: 6, paddingTop: 10 },
-  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 99 },
+  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 99 },
   label: { fontSize: 14, fontWeight: "600" },
 });

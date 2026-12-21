@@ -264,6 +264,67 @@ function HyperPlanningSection() {
   );
 }
 
+/** Gmail (ELIO-18) : connecter, ou couper la lecture des mails sans toucher à l'agenda. */
+function GmailSection() {
+  const p = useTheme();
+  const { profile, refresh, disconnectGmail } = useProfile();
+  const gmail = useGoogleConnect(refresh, { gmail: true });
+  const [cutting, setCutting] = useState(false);
+  const connected = profile?.gmailConnected;
+
+  const cut = () =>
+    Alert.alert(
+      "Couper Gmail ?",
+      "Elio arrête de lire tes mails et oublie les résumés, colis et réponses préparées. Ton agenda reste connecté.",
+      [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Couper",
+          style: "destructive",
+          onPress: async () => {
+            setCutting(true);
+            try {
+              await disconnectGmail();
+            } catch (err) {
+              Alert.alert("Gmail", err instanceof ApiError ? err.message : "Gmail n'a pas pu être coupé. Réessaie.");
+            } finally {
+              setCutting(false);
+            }
+          },
+        },
+      ],
+    );
+
+  return (
+    <>
+      <SectionLabel>Courrier</SectionLabel>
+      <Card style={[styles.group, styles.groupTight]}>
+        {connected ? (
+          <>
+            <Row icon="mail" label="Gmail" value="Connecté" tint={p.accent} />
+            <View style={[styles.separator, { backgroundColor: p.line }]} />
+            <Row icon="close-circle-outline" label="Couper Gmail" tint={p.ink3} onPress={cut} destructive busy={cutting} />
+          </>
+        ) : (
+          <Row
+            icon="mail"
+            label="Gmail"
+            value={profile ? "Connecter" : undefined}
+            tint={p.accent}
+            onPress={profile ? gmail.connect : undefined}
+            busy={gmail.busy}
+          />
+        )}
+      </Card>
+      <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>
+        {connected
+          ? "Pour retirer aussi l'accord chez Google, va sur myaccount.google.com, Sécurité, Applications tierces."
+          : "Elio lit tes mails pour repérer colis, rendez-vous et réponses à faire. Rien n'est envoyé sans ton accord."}
+      </Text>
+    </>
+  );
+}
+
 export default function SettingsScreen() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
@@ -291,24 +352,30 @@ export default function SettingsScreen() {
     ]);
 
   const unlinkGoogle = () =>
-    Alert.alert("Déconnecter Google Agenda ?", "Elio ne verra plus tes rendez-vous et n'y ajoutera plus rien.", [
-      { text: "Annuler", style: "cancel" },
-      {
-        text: "Déconnecter",
-        style: "destructive",
-        onPress: async () => {
-          setDisconnecting(true);
-          try {
-            await disconnectGoogle();
-            refreshToday();
-          } catch (err) {
-            Alert.alert("Google Agenda", err instanceof ApiError ? err.message : "La déconnexion n'a pas abouti. Réessaie.");
-          } finally {
-            setDisconnecting(false);
-          }
+    Alert.alert(
+      "Déconnecter Google ?",
+      profile?.gmailConnected
+        ? "Elio ne verra plus ton agenda ni tes mails, et oubliera ce qu'il avait tiré de tes mails."
+        : "Elio ne verra plus tes rendez-vous et n'y ajoutera plus rien.",
+      [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Déconnecter",
+          style: "destructive",
+          onPress: async () => {
+            setDisconnecting(true);
+            try {
+              await disconnectGoogle();
+              refreshToday();
+            } catch (err) {
+              Alert.alert("Google Agenda", err instanceof ApiError ? err.message : "La déconnexion n'a pas abouti. Réessaie.");
+            } finally {
+              setDisconnecting(false);
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
 
   return (
     <ScrollView
@@ -352,6 +419,8 @@ export default function SettingsScreen() {
       </Card>
       {profile ? <HyperPlanningSection /> : null}
 
+      {profile ? <GmailSection /> : null}
+
       <SectionLabel>Messages</SectionLabel>
       <TelegramSection />
 
@@ -380,6 +449,7 @@ const styles = StyleSheet.create({
   group: { paddingVertical: 4, paddingHorizontal: 14, marginBottom: 24 },
   groupTight: { marginBottom: 8 },
   issue: { marginLeft: 4, marginBottom: 24 },
+  note: { marginHorizontal: 4, marginBottom: 24 },
   moveMode: { marginBottom: 24 },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 42 },
   nameInput: { flex: 1, textAlign: "right", paddingVertical: 8 },

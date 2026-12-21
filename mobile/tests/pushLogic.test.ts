@@ -34,6 +34,7 @@ describe("routeForUrl", () => {
     expect(routeForUrl("/people")).toBe("/people");
     expect(routeForUrl("/people/")).toBe("/people");
     expect(routeForUrl("/people?from=push")).toBe("/people");
+    expect(routeForUrl("/mail")).toBe("/mail");
   });
 
   it("ignore le reste", () => {

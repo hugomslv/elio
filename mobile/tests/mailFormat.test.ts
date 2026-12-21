@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import {
+  countLabel,
+  daysUntil,
+  deliveryLabel,
+  draftPreview,
+  formatTracking,
+  isDueToday,
+  parcelDetail,
+  parcelStep,
+  sendConfirm,
+} from "../lib/mailFormat";
+import { googleOutcome, googleOutcomeMessage } from "../lib/googleResult";
+
+const today = "2026-12-21"; // lundi
+
+describe("livraison des colis", () => {
+  it("compte les jours jusqu'à la date prévue", () => {
+    expect(daysUntil("2026-12-21", today)).toBe(0);
+    expect(daysUntil("2026-12-22", today)).toBe(1);
+    expect(daysUntil("2026-12-19", today)).toBe(-2);
+    expect(daysUntil(null, today)).toBeNull();
+    expect(daysUntil("bientôt", today)).toBeNull();
+  });
+
+  it("dit quand le colis arrive", () => {
+    expect(deliveryLabel({ expectedDate: "2026-12-21", status: "shipped" }, today)).toBe("Aujourd'hui");
+    expect(deliveryLabel({ expectedDate: "2026-12-21", status: "out_for_delivery" }, today)).toBe("En livraison");
+    expect(deliveryLabel({ expectedDate: "2026-12-22", status: "shipped" }, today)).toBe("Demain");
+    expect(deliveryLabel({ expectedDate: "2026-12-24", status: "shipped" }, today)).toBe("Jeu. 24 déc.");
+    expect(deliveryLabel({ expectedDate: "2027-01-01", status: "ordered" }, today)).toBe("1er janv.");
+    expect(deliveryLabel({ expectedDate: "2026-12-18", status: "shipped" }, today)).toBe("Prévu le 18 déc.");
+    expect(deliveryLabel({ expectedDate: null, status: "ordered" }, today)).toBe("Commandé");
+    expect(deliveryLabel({ expectedDate: null, status: "shipped" }, today)).toBe("En route");
+    expect(deliveryLabel({ expectedDate: "2026-12-21", status: "delivered" }, today)).toBe("Livré");
+  });
+
+  it("met en avant les colis du jour", () => {
+    expect(isDueToday({ expectedDate: "2026-12-21", status: "shipped" }, today)).toBe(true);
+    expect(isDueToday({ expectedDate: null, status: "out_for_delivery" }, today)).toBe(true);
+    expect(isDueToday({ expectedDate: "2026-12-21", status: "delivered" }, today)).toBe(false);
+    expect(isDueToday({ expectedDate: "2026-12-22", status: "shipped" }, today)).toBe(false);
+  });
+
+  it("détail, étape et numéro de suivi", () => {
+    expect(parcelDetail({ status: "shipped", carrier: "La Poste", description: "Casque", merchant: "Galaxus" })).toBe("Expédié · La Poste · Casque");
+    expect(parcelDetail({ status: "ordered", carrier: null, description: "Casque", merchant: null })).toBe("Commandé");
+    expect([parcelStep("ordered"), parcelStep("delivered")]).toEqual([1, 4]);
+    expect(formatTracking("990012345612345678")).toBe("9900 1234 5612 3456 78");
+  });
+});
+
+describe("brouillons", () => {
+  it("aperçu sur une ligne, coupé proprement", () => {
+    expect(draftPreview("Salut Léa,\n\nOui pour samedi !\n")).toBe("Salut Léa, Oui pour samedi !");
+    const long = draftPreview("mot ".repeat(100), 20);
+    expect(long.length).toBeLessThanOrEqual(20);
+    expect(long.endsWith("…")).toBe(true);
+  });
+
+  it("confirmation d'envoi avec le destinataire", () => {
+    expect(sendConfirm({ toName: "Léa", to: "Léa <lea@x.ch>", subject: "Re: Café" })).toEqual({
+      title: "Envoyer à Léa ?",
+      message: "« Re: Café » partira depuis ton Gmail vers lea@x.ch.",
+    });
+    expect(sendConfirm({ toName: "lea", to: "lea@x.ch", subject: "Re: x" }).message).toContain("vers lea@x.ch");
+  });
+
+  it("libellés au pluriel", () => {
+    expect(countLabel(1, "colis", "colis")).toBe("1 colis");
+    expect(countLabel(3, "réponse", "réponses")).toBe("3 réponses");
+  });
+});
+
+describe("retour de la connexion Gmail", () => {
+  it("Gmail non coché : message dédié", () => {
+    const outcome = googleOutcome({ type: "success", url: "elio://google-connected?status=gmail_missing" });
+    expect(outcome).toBe("gmail_missing");
+    expect(googleOutcomeMessage(outcome)).toContain("coche les deux cases Gmail");
+  });
+});

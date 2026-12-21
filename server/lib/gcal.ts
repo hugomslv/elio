@@ -6,11 +6,31 @@ import type { Busy } from "./planner";
 const API = "https://www.googleapis.com/calendar/v3";
 export const SCOPES = ["https://www.googleapis.com/auth/calendar", "openid", "email"];
 
+/**
+ * Scopes Gmail minimaux (ELIO-18) : lire les mails (restreint) et envoyer une réponse validée (sensible).
+ * Pas de gmail.compose ni gmail.modify : les brouillons restent dans Elio, rien n'est modifié dans la boîte.
+ */
+export const GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.send"];
+
+/** Le jeu de scopes accordé couvre-t-il Gmail (lecture et envoi) ? */
+export function hasGmailScopes(granted: string[]): boolean {
+  return GMAIL_SCOPES.every((s) => granted.includes(s));
+}
+
+/**
+ * Gmail activé seulement quand il a été demandé ET accordé. Reconnecter l'agenda seul ne réactive pas Gmail
+ * (même si Google garde l'accord grâce à l'autorisation incrémentale) ; s'il n'est plus accordé, on le coupe.
+ */
+export function gmailUpdate(requested: boolean, granted: boolean): { gmail_enabled?: boolean } {
+  if (requested) return { gmail_enabled: granted };
+  return granted ? {} : { gmail_enabled: false };
+}
+
 export type GoogleAccount = { refreshToken: string; calendarId: string };
 
 const cache = new Map<string, { token: string; exp: number }>();
 
-async function accessToken(acc: GoogleAccount): Promise<string> {
+export async function accessToken(acc: GoogleAccount): Promise<string> {
   const hit = cache.get(acc.refreshToken);
   if (hit && hit.exp > Date.now() + 60_000) return hit.token;
   const res = await fetch("https://oauth2.googleapis.com/token", {
@@ -99,16 +119,21 @@ export async function moveEvent(acc: GoogleAccount, eventId: string, start: numb
   });
 }
 
-/** URL de consentement Google. `state` relie le retour au bon utilisateur. */
-export function consentUrl(redirectUri: string, state: string): string {
+/**
+ * URL de consentement Google. `state` relie le retour au bon utilisateur.
+ * Autorisation incrémentale : `include_granted_scopes` garde ce qui est déjà accordé (Agenda, Gmail),
+ * et Google ne redemande que les nouveaux scopes. Avec `gmail`, on demande aussi Gmail.
+ */
+export function consentUrl(redirectUri: string, state: string, opts: { gmail?: boolean } = {}): string {
   return (
     "https://accounts.google.com/o/oauth2/v2/auth?" +
     new URLSearchParams({
       client_id: env("GOOGLE_CLIENT_ID"),
       redirect_uri: redirectUri,
       response_type: "code",
-      scope: SCOPES.join(" "),
+      scope: [...SCOPES, ...(opts.gmail ? GMAIL_SCOPES : [])].join(" "),
       access_type: "offline",
+      include_granted_scopes: "true",
       prompt: "consent",
       state,
     })
@@ -131,8 +156,11 @@ export function emailFromIdToken(idToken: string | undefined): string | null {
   }
 }
 
-/** Échange le code de retour contre le refresh token et l'e-mail du compte Google relié. */
-export async function exchangeCode(code: string, redirectUri: string): Promise<{ refreshToken?: string; email: string | null }> {
+/** Échange le code de retour contre le refresh token, l'e-mail du compte Google relié et les scopes accordés. */
+export async function exchangeCode(
+  code: string,
+  redirectUri: string,
+): Promise<{ refreshToken?: string; email: string | null; scopes: string[] }> {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -145,8 +173,9 @@ export async function exchangeCode(code: string, redirectUri: string): Promise<{
     }),
   });
   if (!res.ok) throw new Error(`Google OAuth : ${res.status} ${await res.text()}`);
-  const json = (await res.json()) as { refresh_token?: string; id_token?: string };
-  return { refreshToken: json.refresh_token, email: emailFromIdToken(json.id_token) };
+  const json = (await res.json()) as { refresh_token?: string; id_token?: string; scope?: string };
+  // L'utilisateur peut décocher certains scopes : on garde ce que Google a réellement accordé.
+  return { refreshToken: json.refresh_token, email: emailFromIdToken(json.id_token), scopes: json.scope?.split(" ").filter(Boolean) ?? [] };
 }
 
 /**

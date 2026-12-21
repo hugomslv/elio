@@ -9,11 +9,12 @@ import { googleConfirmPage, googleResultPage } from "@/lib/googlePage";
  * le compte Elio concerné ; le jeton reste valable jusqu'au choix fait sur la page (POST).
  */
 export async function GET(req: Request) {
-  const token = new URL(req.url).searchParams.get("t");
+  const params = new URL(req.url).searchParams;
+  const token = params.get("t");
   const link = token ? await peekToken(token, ["link"]) : null;
   if (!token || !link) return googleResultPage("expired");
   const { data } = await db().auth.admin.getUserById(link.userId);
-  return googleConfirmPage(token, data.user?.email ?? null);
+  return googleConfirmPage(token, data.user?.email ?? null, { gmail: params.get("gmail") === "1" });
 }
 
 /**
@@ -27,5 +28,5 @@ export async function POST(req: Request) {
   const link = typeof token === "string" && token ? await consumeToken(token, ["link"]) : null;
   if (!link) return googleResultPage("expired");
   if (form?.get("action") === "refuse") return googleResultPage("refused");
-  return redirectToGoogle(req, link.userId, "app");
+  return redirectToGoogle(req, link.userId, "app", { gmail: form?.get("scope") === "gmail" });
 }

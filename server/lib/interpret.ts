@@ -8,10 +8,10 @@ import { recordUsage } from "./usage";
 
 // Haiku pour le quotidien : comprendre « samedi midi avec Neil » est simple, et coûte ~0,1 centime par message.
 // Le calcul des créneaux, lui, ne passe jamais par l'IA (voir planner.ts).
-const MODEL = process.env.CLAUDE_MODEL ?? "claude-haiku-5-5";
+export const MODEL = process.env.CLAUDE_MODEL ?? "claude-haiku-5-5";
 
 // Repli automatique si le modèle refuse : disponible côté serveur pour Opus et Sonnet, pas pour Haiku.
-const FALLBACK = MODEL.startsWith("claude-haiku")
+export const FALLBACK = MODEL.startsWith("claude-haiku")
   ? {}
   : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const };
 
@@ -86,7 +86,7 @@ Règles :
 - Un message peut contenir plusieurs actions. S'il n'y en a aucune, renvoie une liste vide et réponds simplement.`;
 
 let client: Anthropic | null = null;
-const anthropic = () => (client ??= new Anthropic());
+export const anthropic = () => (client ??= new Anthropic());
 
 export async function interpret(userId: string, message: string, context: string): Promise<Interpretation> {
   const response = await anthropic().beta.messages.parse({

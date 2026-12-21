@@ -1,9 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+/** Site vitrine et webhook Stripe : accessibles sans compte. */
+const PUBLIC_PATHS = new Set(["/", "/prix", "/merci", "/mentions-legales", "/cgv", "/api/stripe/webhook"]);
+
 /** Rafraîchit la session Supabase et renvoie vers /login si personne n'est connecté. */
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  if (PUBLIC_PATHS.has(pathname)) return NextResponse.next();
   if (pathname.startsWith("/api/cron/")) return NextResponse.next(); // vérifié dans la route (CRON_SECRET)
   // L'app mobile envoie son jeton : la route le vérifie elle-même (lib/session.ts).
   if (pathname.startsWith("/api/") && req.headers.get("authorization")?.startsWith("Bearer ")) return NextResponse.next();

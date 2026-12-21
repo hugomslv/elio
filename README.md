@@ -96,6 +96,35 @@ après 60 jours sans activité dans le repo : il suffit alors de les réactiver 
 Les anciennes routes `/api/cron/morning`, `/api/cron/evening` et `/api/cron/birthdays` (même secret) lancent
 une routine tout de suite pour tout le monde, à la main, sans tenir compte de l'heure choisie.
 
+## Telegram
+
+On peut parler à Elio depuis Telegram, comme dans l'app : textes, messages transférés d'autres conversations
+(« message transféré de Léa »), et, si on l'active, les notifications (to-do du matin, anniversaires, colis).
+Les vocaux ne sont pas encore compris : Elio demande d'écrire ou d'utiliser la dictée du clavier.
+
+1. Dans Telegram, ouvre **@BotFather**, envoie `/newbot`, choisis un nom (« Elio ») et un identifiant qui finit
+   par `bot` (ex. `elio_assistant_bot`). Copie le jeton donné dans `TELEGRAM_BOT_TOKEN` sur Vercel.
+   Facultatif chez BotFather : `/setuserpic` (l'icône d'Elio), `/setdescription`, et `/setcommands` avec
+   `start - Relier ton compte Elio` et `stop - Délier ce chat`.
+2. Choisis un secret (`openssl rand -hex 32`) et mets-le dans `TELEGRAM_WEBHOOK_SECRET` sur Vercel, puis redéploie.
+3. Coller `server/supabase/migrations/010_telegram.sql` dans Supabase.
+4. Enregistre le webhook (une seule fois, à refaire seulement si le domaine ou le secret change) :
+
+   ```bash
+   curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+     --data-urlencode "url=https://<domaine>/api/telegram/webhook" \
+     --data-urlencode "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
+     --data-urlencode 'allowed_updates=["message"]'
+   ```
+
+   La réponse doit être `{"ok":true,...}`. `getWebhookInfo` (même adresse, sans paramètres) montre l'état et la dernière erreur.
+5. Dans l'app : Réglages > Telegram > **Relier Telegram**. Telegram s'ouvre sur le bot, touche **Démarrer** :
+   le chat est relié (lien à usage unique, valable 10 minutes). On délie depuis l'app ou en envoyant `/stop` au bot.
+
+Le webhook refuse tout appel sans le bon en-tête `X-Telegram-Bot-Api-Secret-Token`, répond 200 tout de suite
+et ignore une mise à jour déjà reçue (Telegram réessaie en cas de lenteur). Un chat non relié reçoit seulement
+une explication. Les messages passent par le même chemin que l'app (abonnement, limites, coût suivi).
+
 ## Abonnements
 
 Elio se vend sur le site (pas via l'App Store pour l'instant) : essai gratuit de 7 jours sans carte, puis abonnement Stripe.

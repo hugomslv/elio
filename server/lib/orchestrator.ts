@@ -5,7 +5,7 @@ import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from 
 import { createEvent as gCreate, listBusy, moveEvent as gMove, type GoogleAccount } from "./gcal";
 import { listSchool } from "./hyperplanning";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
-import { createNote, escapeLike, notesLinkedTo } from "./notes";
+import { createNote, escapeLike, notesLinkedTo, relinkPerson } from "./notes";
 import { DEFAULT_SETTINGS, findSlot, overlaps, resolveConflicts, type Busy, type FlexTask, type Move, type Settings } from "./planner";
 import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
 
@@ -237,7 +237,9 @@ export async function upsertPerson(ctx: Ctx, p: PersonPatch, mirror = true): Pro
     relations,
     updated_at: new Date().toISOString(),
   };
-  unwrap(await db().from("people").upsert(row, { onConflict: "owner,name" }).select());
+  const saved = unwrap<Person[]>(await db().from("people").upsert(row, { onConflict: "owner,name" }).select()).at(0);
+  // Nouvelle fiche : les notes écrites avant qui la citent sont reliées (pas à chaque enrichissement).
+  if (!existing && saved) await relinkPerson(ctx, saved);
   if (mirror) {
     for (const r of p.relations ?? []) {
       await upsertPerson(ctx, { name: r.name, relations: [{ name: row.name, type: inverse(r.type) }] }, false);

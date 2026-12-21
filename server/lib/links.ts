@@ -6,7 +6,8 @@ export type Ref = { type: NodeType; id: string };
 export type LinkRow = { from_type: NodeType; from_id: string; to_type: NodeType; to_id: string };
 
 export type PersonLite = { id: string; name: string; relations?: { name: string; type: string }[] };
-export type NoteLite = { id: string; title: string | null; text: string };
+/** `text` peut manquer : le titre déduit est stocké en base, la résolution des liens n'a pas besoin du texte. */
+export type NoteLite = { id: string; title: string | null; text?: string };
 
 const TITLE_MAX = 80;
 
@@ -15,17 +16,41 @@ export function normalize(s: string): string {
   return s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-/** Titre affiché : le titre s'il existe, sinon la première ligne non vide (sans # ni crochets). */
-export function noteTitle(n: { title: string | null; text: string }): string {
-  if (n.title?.trim()) return n.title.trim();
-  const line = n.text.split("\n").map((l) => l.trim()).find(Boolean);
-  if (!line) return "Sans titre";
+/**
+ * Titre déduit du texte : la première ligne non vide, sans # ni crochets, coupée à 80 caractères ; null si rien.
+ * Même règle que la migration 007 qui l'a calculé pour les anciennes notes.
+ */
+export function deducedTitle(text: string): string | null {
+  const line = text.split("\n").map((l) => l.trim()).find(Boolean);
+  if (!line) return null;
   const clean = line
     .replace(/^#+\s*/, "")
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2")
     .replace(/\[\[([^\]]+)\]\]/g, "$1")
     .trim();
-  return clean.length > TITLE_MAX ? `${clean.slice(0, TITLE_MAX - 1).trimEnd()}…` : clean || "Sans titre";
+  if (!clean) return null;
+  // Compté en caractères (points de code), comme char_length/left dans la migration 007 : sinon un emoji
+  // compterait double ici et le titre stocké ne serait plus reconnu comme déduit par nextTitle.
+  const chars = [...clean];
+  return chars.length > TITLE_MAX ? `${chars.slice(0, TITLE_MAX - 1).join("").trimEnd()}…` : clean;
+}
+
+/** Titre affiché : le titre s'il existe, sinon celui déduit du texte. */
+export function noteTitle(n: { title: string | null; text?: string }): string {
+  return n.title?.trim() || deducedTitle(n.text ?? "") || "Sans titre";
+}
+
+/**
+ * Titre à stocker après une modification. Un titre choisi (différent de l'actuel) est gardé ;
+ * un titre vide est remplacé par celui déduit du texte. Un titre qui avait été déduit suit la première ligne
+ * quand le texte change ; un titre choisi à la main, lui, ne bouge pas.
+ */
+export function nextTitle(before: { title: string | null; text: string }, patch: { title?: string | null; text?: string }): string | null {
+  const text = patch.text ?? before.text;
+  const asked = patch.title === undefined ? undefined : patch.title?.trim() || null;
+  if (asked !== undefined && asked !== before.title) return asked ?? deducedTitle(text);
+  const wasDeduced = before.title === null || (before.text !== "" && before.title === deducedTitle(before.text));
+  return wasDeduced ? deducedTitle(text) : before.title;
 }
 
 export type WikiLink = { target: string; alias: string | null };
@@ -48,7 +73,8 @@ export function extractWikiLinks(text: string): WikiLink[] {
   return out;
 }
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0];
+/** Prénom : le premier mot du nom. */
+export const firstName = (name: string) => name.trim().split(/\s+/)[0];
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Vrai si `word` apparaît comme mot entier (lettres Unicode) et avec la même casse. */

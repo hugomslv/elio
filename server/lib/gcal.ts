@@ -115,7 +115,24 @@ export function consentUrl(redirectUri: string, state: string): string {
   );
 }
 
-export async function exchangeCode(code: string, redirectUri: string): Promise<string | undefined> {
+/**
+ * E-mail du compte Google lu dans l'id_token (OpenID Connect, scope « email »), ou null.
+ * Pas de vérification de signature : on ne lit que l'id_token reçu directement de Google en HTTPS
+ * en échange du code, ce que la norme OpenID Connect autorise (§3.1.3.7).
+ */
+export function emailFromIdToken(idToken: string | undefined): string | null {
+  const payload = idToken?.split(".")[1];
+  if (!payload) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { email?: unknown; email_verified?: unknown };
+    return typeof claims.email === "string" && claims.email_verified !== false ? claims.email : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Échange le code de retour contre le refresh token et l'e-mail du compte Google relié. */
+export async function exchangeCode(code: string, redirectUri: string): Promise<{ refreshToken?: string; email: string | null }> {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -128,7 +145,8 @@ export async function exchangeCode(code: string, redirectUri: string): Promise<s
     }),
   });
   if (!res.ok) throw new Error(`Google OAuth : ${res.status} ${await res.text()}`);
-  return ((await res.json()) as { refresh_token?: string }).refresh_token;
+  const json = (await res.json()) as { refresh_token?: string; id_token?: string };
+  return { refreshToken: json.refresh_token, email: emailFromIdToken(json.id_token) };
 }
 
 /**

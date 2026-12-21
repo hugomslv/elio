@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { db, unwrap, type Person } from "./db";
-import { buildGraph, normalize, noteTitle, planLinks, type Graph, type LinkRow, type NodeType, type NoteLite, type PersonLite, type Ref } from "./links";
+import { buildGraph, deducedTitle, firstName, nextTitle, normalize, noteTitle, planLinks, type Graph, type LinkRow, type NodeType, type NoteLite, type PersonLite, type Ref } from "./links";
 import type { Ctx } from "./orchestrator";
 
 export type NoteRow = {
@@ -42,8 +42,19 @@ async function allPeople(ctx: Ctx): Promise<PersonLite[]> {
   return unwrap(await db().from("people").select("id, name, relations").eq("owner", ctx.userId));
 }
 
+/**
+ * Toutes les notes, sans leur texte : le titre déduit est stocké (migration 007).
+ * Filet pour une note encore sans titre (base pas encore migrée) : on lit son texte à part.
+ */
 async function allNotes(ctx: Ctx): Promise<NoteLite[]> {
-  return unwrap(await db().from("notes").select("id, title, text").eq("owner", ctx.userId));
+  const notes = unwrap<NoteLite[]>(await db().from("notes").select("id, title").eq("owner", ctx.userId));
+  const untitled = notes.filter((n) => !n.title?.trim()).map((n) => n.id);
+  if (!untitled.length) return notes;
+  const texts = unwrap<{ id: string; text: string }[]>(
+    await db().from("notes").select("id, text").eq("owner", ctx.userId).in("id", untitled).neq("text", ""),
+  );
+  const byId = new Map(texts.map((t) => [t.id, t.text]));
+  return notes.map((n) => (byId.has(n.id) ? { ...n, text: byId.get(n.id) } : n));
 }
 
 export async function listNotes(ctx: Ctx, q?: string | null): Promise<NoteRow[]> {
@@ -73,7 +84,7 @@ export async function createNote(ctx: Ctx, text: string, tags: string[] = [], ti
   const row = unwrap<NoteRow>(
     await db()
       .from("notes")
-      .insert({ owner: ctx.userId, text, tags, title: cleanTitle, updated_at: now })
+      .insert({ owner: ctx.userId, text, tags, title: cleanTitle ?? deducedTitle(text), updated_at: now })
       .select(NOTE_LIST)
       .single(),
   );
@@ -98,8 +109,15 @@ export async function readNotePatch(req: Request): Promise<NotePatch | null> {
 /** Modifie une note de l'utilisateur ; null si elle n'existe pas (ou n'est pas à lui). */
 export async function updateNote(ctx: Ctx, id: string, patch: NotePatch): Promise<NoteRow | null> {
   const changes: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.text !== undefined || patch.title !== undefined) {
+    // Le titre stocké dépend de l'ancien titre et de l'ancien texte (voir nextTitle).
+    const before = unwrap<{ title: string | null; text: string } | null>(
+      await db().from("notes").select("title, text").eq("id", id).eq("owner", ctx.userId).maybeSingle(),
+    );
+    if (!before) return null;
+    changes.title = nextTitle(before, patch);
+  }
   if (patch.text !== undefined) changes.text = patch.text;
-  if (patch.title !== undefined) changes.title = patch.title?.trim() || null;
   if (patch.tags !== undefined) changes.tags = patch.tags;
   const row = unwrap<NoteRow | null>(
     await db().from("notes").update(changes).eq("id", id).eq("owner", ctx.userId).select(NOTE_LIST).maybeSingle(),
@@ -118,18 +136,30 @@ export async function deleteNote(ctx: Ctx, id: string): Promise<boolean> {
   return true;
 }
 
-/** Recalcule tous les liens sortants d'une note (on efface puis on réécrit). */
-async function relink(ctx: Ctx, note: NoteRow): Promise<void> {
+type Known = { people: PersonLite[]; notes: NoteLite[] };
+
+const loadKnown = async (ctx: Ctx): Promise<Known> => {
   const [people, notes] = await Promise.all([allPeople(ctx), allNotes(ctx)]);
+  return { people, notes };
+};
+
+/**
+ * Recalcule tous les liens sortants d'une note (on efface puis on réécrit).
+ * `known` évite de recharger personnes et notes quand on relie plusieurs notes d'affilée ;
+ * les notes créées pour des liens manquants y sont ajoutées.
+ */
+async function relink(ctx: Ctx, note: { id: string; text: string }, known?: Known): Promise<void> {
+  const { people, notes } = known ?? (await loadKnown(ctx));
   const plan = planLinks(note, people, notes);
   const targets: Ref[] = [...plan.targets];
   if (plan.missing.length) {
-    const created = unwrap<{ id: string }[]>(
+    const created = unwrap<NoteLite[]>(
       await db()
         .from("notes")
         .insert(plan.missing.map((t) => ({ owner: ctx.userId, title: t, text: "", tags: [] })))
-        .select("id"),
+        .select("id, title"),
     );
+    notes.push(...created);
     targets.push(...created.map((c) => ({ type: "note" as const, id: c.id })));
   }
   unwrap(await db().from("links").delete().eq("owner", ctx.userId).eq("from_type", "note").eq("from_id", note.id).select("id"));
@@ -141,6 +171,29 @@ async function relink(ctx: Ctx, note: NoteRow): Promise<void> {
         .select("id"),
     );
   }
+}
+
+/**
+ * À la création d'une fiche personne : relie les notes écrites avant qui la citent (prénom, nom complet ou [[Nom]]).
+ * Les candidates sont trouvées par ilike sur le prénom (le nom complet et [[Nom]] le contiennent),
+ * puis seules celles qui pointent maintenant vers la personne sont réécrites. Renvoie leur nombre.
+ */
+export async function relinkPerson(ctx: Ctx, person: { id: string; name: string }): Promise<number> {
+  const first = firstName(person.name);
+  if (first.length < 2) return 0;
+  const candidates = unwrap<{ id: string; text: string }[]>(
+    await db().from("notes").select("id, text").eq("owner", ctx.userId).ilike("text", `%${escapeLike(first)}%`),
+  );
+  if (!candidates.length) return 0;
+  const known = await loadKnown(ctx);
+  let count = 0;
+  for (const note of candidates) {
+    const plan = planLinks(note, known.people, known.notes);
+    if (!plan.targets.some((t) => t.type === "person" && t.id === person.id)) continue;
+    await relink(ctx, note, known);
+    count++;
+  }
+  return count;
 }
 
 /** Libellés des notes et personnes désignées, dans l'ordre donné ; les éléments disparus sont ignorés. */

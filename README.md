@@ -68,8 +68,13 @@ Commandes utiles dans `mobile/` : `npm test` (tests de la logique pure), `npm ru
 
 Le logo est un petit personnage (`mobile/components/ElioMascot.tsx`) : il cligne, flotte, suit des yeux ton doigt
 et l'inclinaison du téléphone. Sur l'écran Parler, il écoute (il tremble et sautille à chaque mot dicté), réfléchit pendant la réponse,
-est content quand c'est fait et dort la nuit. L'app n'utilise pas le micro elle-même : la dictée reste
-celle du clavier iPhone, sans autorisation à donner.
+est content quand c'est fait et dort la nuit.
+
+**Parler à voix haute (ELIO-34).** Dans la vraie app (build EAS de développement ou TestFlight, donc compte Apple
+Developer), touche la mascotte : Elio t'écoute, ta phrase s'affiche en direct, son halo suit ta voix et la phrase part
+toute seule après ~1,5 s de silence (ou un nouvel appui). Le lien `elio://talk?listen=1` ouvre directement l'écoute
+(pour Siri, le bouton Action ou un widget). Dans Expo Go, ce module n'existe pas : « Parler » ouvre la saisie et la dictée
+reste celle du micro du clavier iPhone, sans autorisation à donner.
 Avec « Réduire les animations » (Réglages iOS > Accessibilité), il reste immobile.
 
 ### La série, façon Duolingo

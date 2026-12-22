@@ -332,3 +332,12 @@ export function recapTitle(saved: readonly SavedItem[]): string {
   if (!saved.length) return "C'est noté";
   return saved.length === 1 ? "J'ai rangé 1 chose" : `J'ai rangé ${saved.length} choses`;
 }
+
+/**
+ * Sous-titre du récapitulatif. Rien de rangé (Elio pose une question, n'a pas compris, ou serveur d'avant
+ * ELIO-37) : on ne prétend pas que tout est dans l'agenda.
+ */
+export function recapSubtitle(saved: readonly SavedItem[]): string {
+  const home = "Tu me retrouves sur l'accueil, avec l'orbe.";
+  return saved.length ? `Tout est déjà dans ton agenda et ta to-do. ${home}` : home;
+}

@@ -8,7 +8,7 @@ import { ElioMascot } from "../../components/ElioMascot";
 import { Icon, type IconName } from "../../components/Icon";
 import { OnboardingFrame } from "../../components/Onboarding";
 import { useChat } from "../../lib/chat";
-import { FIRST_MESSAGE_MAX, firstMessageIssue, firstMessageMood, recapTitle } from "../../lib/onboarding";
+import { FIRST_MESSAGE_MAX, firstMessageIssue, firstMessageMood, recapSubtitle, recapTitle } from "../../lib/onboarding";
 import { useProfile } from "../../lib/profile";
 import type { SavedItem } from "../../lib/shareLogic";
 import { font, glass, type Palette, type, useTheme } from "../../theme";
@@ -58,7 +58,7 @@ export default function FirstMessageStep() {
         step="message"
         hero={hero}
         title={recapTitle(result.saved)}
-        subtitle="Tout est déjà dans ton agenda et ta to-do. Tu me retrouves sur l'accueil, avec l'orbe."
+        subtitle={recapSubtitle(result.saved)}
         primary={{ label: "C'est parti", onPress: finishOnboarding }}
       >
         <View style={styles.recap}>

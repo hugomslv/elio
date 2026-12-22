@@ -12,6 +12,7 @@ import {
   nextStep,
   notificationsView,
   ONBOARDING_STEPS,
+  recapSubtitle,
   recapTitle,
   stepLabel,
   stepNumber,
@@ -126,5 +127,10 @@ describe("premier message", () => {
         { kind: "person", label: "Léa" },
       ]),
     ).toBe("J'ai rangé 2 choses");
+  });
+
+  it("n'annonce un rangement dans le sous-titre que si quelque chose a été rangé", () => {
+    expect(recapSubtitle([])).not.toMatch(/agenda/);
+    expect(recapSubtitle([{ kind: "task", label: "Appeler mamie" }])).toMatch(/agenda et ta to-do/);
   });
 });

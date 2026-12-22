@@ -14,6 +14,7 @@ import { Icon } from "../../components/Icon";
 import { ElioMascot } from "../../components/ElioMascot";
 import { ProgressBar } from "../../components/ProgressBar";
 import { Rise } from "../../components/Rise";
+import { StreakCard } from "../../components/streak/StreakCard";
 import { Skeleton } from "../../components/Skeleton";
 import { NowMarker, TimelineRow } from "../../components/TimelineRow";
 import { ToPlaceSection } from "../../components/ToPlaceSection";
@@ -108,7 +109,7 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const dockSpace = useDockSpace();
   const now = useNow();
-  const { plan, error, refreshing, refresh, toggle } = useToday();
+  const { plan, error, refreshing, refresh, toggle, streak } = useToday();
   const { messages, thinking } = useChat();
   const { profile } = useProfile();
   const [mail, setMail] = useState<MailOverview | null>(null);
@@ -199,6 +200,8 @@ export default function TodayScreen() {
       </Card>
 
       {plan && !plan.googleConnected ? <GoogleCard onDone={() => refresh()} /> : null}
+
+      {streak ? <StreakCard streak={streak} openTasks={plan?.tasks.filter((t) => !t.done).length ?? 0} /> : null}
 
       <SectionLabel
         right={count.total ? <Text style={[type.mono, { color: p.accent, fontSize: 15 }]}>{`${count.done} / ${count.total}`}</Text> : undefined}

@@ -158,6 +158,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `profiles` | Réglages du compte (prénom, fuseau, `settings` en JSON), connexions Google et HyperPlanning, état de l'abonnement Stripe | inscription (trigger `handle_new_user`), `lib/profileStore.ts` (fusion atomique `merge_profile_settings`), `lib/billing.ts` (webhook Stripe), routes Google | tout le serveur via `loadCtx` |
 | `tasks` | Choses à faire. Le planificateur choisit `scheduled_start/end` et crée l'événement Google (`gcal_event_id`). `remind_at` (012) : rappel à heure fixe | `lib/orchestrator.ts` (ajout, fin, déplacements), `lib/routines.ts` (report du soir), `app/api/tasks` (cocher) | planificateur, to-do du matin, mémoire |
+| `streak_days` (016) | Jours finis avec des tâches non faites (et si c'était un jour de repos), que le report du soir effacerait. Les jours tenus, eux, se lisent dans `tasks.done_at` (fonction `streak_done_days`) | `lib/streak.ts` (`recordLeftovers`, avant le report du soir) | série de jours tenus (`GET /api/streak`) |
 | `pending_moves` | Déplacements proposés en mode « demander avant de déplacer » | `lib/pendingMoves.ts` | idem |
 | `people` | Une fiche par personne : anniversaire, groupe, faits datés, goûts, idées cadeaux, relations (écrites des deux côtés) | `upsertPerson` dans `lib/orchestrator.ts` (messages, mails, partages) | routines (anniversaires), notes, mémoire |
 | `notes` | Notes façon Obsidian. `title` est stocké (déduit de la 1re ligne s'il n'est pas choisi) | `lib/notes.ts` (seul point d'entrée : crée, modifie, relie) | app, recherche, mémoire |

@@ -93,6 +93,8 @@ export type ProfileChanges = {
   rhythm?: Partial<Rhythm>;
   moveMode?: MoveMode;
   hyperplanningUrl?: string;
+  /** Jours de repos de la série (ELIO-42). */
+  restDays?: number[];
   /** L'introduction est terminée ou passée : le compte s'en souvient pour les autres appareils. */
   onboarded?: true;
 };
@@ -110,6 +112,7 @@ export function profilePatch(changes: ProfileChanges): ProfilePatch {
     if (t !== undefined && isValidTime(t)) settings[key] = t;
   }
   if (changes.moveMode) settings.moveMode = changes.moveMode;
+  if (changes.restDays) settings.restDays = changes.restDays;
   if (Object.keys(settings).length) body.settings = settings;
   if (changes.hyperplanningUrl !== undefined) body.hyperplanning_url = cleanIcalUrl(changes.hyperplanningUrl);
   if (changes.onboarded) body.onboarded = true;

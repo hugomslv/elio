@@ -59,6 +59,8 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 
 | Ticket | Sujet |
 | --- | --- |
+| ELIO-42 | **Demande joe** : série de jours tenus, jokers, évolution d'Elio et image à partager (PR ouverte) |
+| ELIO-43 | Série à deux avec un ami : lien d'invitation (licence Apple), 5 amis au plus, jamais le contenu des tâches |
 | ELIO-21 | Premier vrai test sur l'iPhone de joe : corriger tout ce qui coince |
 | ELIO-32 | **Demande joe** : dashboard web sur ordinateur (to-do, agenda, personnes, notes, graphe) |
 | ELIO-33 | MCP : connexion OAuth (plus de jeton dans l'URL), ouverture à d'autres apps |

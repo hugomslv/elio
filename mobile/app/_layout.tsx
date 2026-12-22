@@ -35,6 +35,14 @@ function AppStack({ signedIn, onboarding }: { signedIn: boolean; onboarding: boo
         <Stack.Screen name="note/[id]" />
         <Stack.Screen name="mail" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="streak/index" />
+        <Stack.Screen name="streak/evolution" />
+        <Stack.Screen
+          name="streak/celebrate"
+          options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }}
+        />
+        <Stack.Screen name="streak/share" options={{ presentation: "modal" }} />
+        <Stack.Screen name="streak/restart" options={{ presentation: "fullScreenModal", animation: "fade" }} />
         <Stack.Screen name="talk" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom" }} />
         <Stack.Screen name="graph" options={{ animation: "fade_from_bottom" }} />
         <Stack.Screen name="notifications" options={{ presentation: "modal" }} />

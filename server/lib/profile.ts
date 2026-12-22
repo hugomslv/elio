@@ -24,6 +24,10 @@ export const SettingsPatch = z
     eveningTime: time("Heure du bilan du soir"),
     moveMode: z.enum(["auto", "ask"], "moveMode vaut « auto » ou « ask »"),
     schoolTasks: z.enum(["none", "small"], "schoolTasks vaut « none » ou « small »"),
+    restDays: z
+      .array(z.number().int("Jour de repos inconnu").min(1, "Jour de repos inconnu").max(7, "Jour de repos inconnu"))
+      .max(6, "Garde au moins un jour actif par semaine")
+      .refine((d) => new Set(d).size === d.length, "Un jour de repos est en double"),
   })
   .partial()
   .strict();

@@ -1,10 +1,11 @@
-// Graphe plein écran : personnes et notes reliées, façon Obsidian.
-// Glisser pour se déplacer, pincer pour zoomer, toucher un nœud pour l'ouvrir.
+// Graphe (maquette v2) : personnes et notes reliées, rassemblées en groupes titrés (Personnes, École, Projets)
+// avec des filtres. Glisser pour se déplacer, pincer pour zoomer ; toucher un nœud le choisit,
+// et la carte du bas l'ouvre.
 
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import {
   GestureDetector,
   usePanGesture,
@@ -14,120 +15,120 @@ import {
 } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, G, Line, Text as SvgText } from "react-native-svg";
+import { Avatar } from "../components/Avatar";
+import { Icon } from "../components/Icon";
 import { openLinked } from "../components/LinkedList";
-import { EmptyState, ErrorBanner, FilterChips, IconButton } from "../components/ui";
+import { Button, Card, EmptyState, ErrorBanner, Eyebrow, FilterChips, IconButton, Title } from "../components/ui";
 import { ElioMascot } from "../components/ElioMascot";
 import { ApiError, api } from "../lib/api";
-import { initials } from "../lib/format";
-import { filterGraph, fitTransform, graphBounds, hitTest, layoutGraph, nodeRadius, zoomAt, type GraphFilter, type Transform } from "../lib/graphLayout";
+import { fitTransform, graphBounds, hitTest, layoutGraph, nodeRadius, zoomAt, type Point, type Transform } from "../lib/graphLayout";
+import { useNotes } from "../lib/notes";
+import {
+  filterGraphByGroup,
+  graphCountLabel,
+  graphFilterOptions,
+  graphGroups,
+  groupAnchor,
+  groupTitlePositions,
+  GROUP_TITLES,
+  nodeStats,
+  nodeStatsLabel,
+  type GraphGroup,
+  type GraphGroupFilter,
+} from "../lib/notesView";
 import type { Graph } from "../lib/types";
-import { font, glass, type, useTheme, type Palette } from "../theme";
+import { font, type, useTheme, type Palette } from "../theme";
 
 /** À partir de ce zoom, toutes les notes affichent leur titre (avant : seulement les plus reliées). */
 const NOTE_LABEL_ZOOM = 1.2;
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
+/** Couleur d'un nœud : cyan pour les projets, violet pour l'école, gris pour les personnes et le reste. */
+function groupColor(group: GraphGroup | undefined, p: Palette): string {
+  return group === "school" ? p.school : group === "projects" ? p.accent : p.neutral;
+}
+
 /** Le dessin du graphe, mémorisé : seul le cadrage (transform) change pendant les gestes. */
 const GraphDrawing = memo(function GraphDrawing({
   graph,
   positions,
+  groups,
+  selected,
   p,
   noteLabels,
 }: {
   graph: Graph;
-  positions: ReturnType<typeof layoutGraph>;
+  positions: Map<string, Point>;
+  groups: Map<string, GraphGroup>;
+  selected: string | null;
   p: Palette;
   noteLabels: boolean;
 }) {
-  const edges = useMemo(
-    () =>
-      graph.edges.map((e, i) => {
-        const a = positions.get(e.from);
-        const b = positions.get(e.to);
-        if (!a || !b) return null;
-        const relation = e.kind === "relation";
-        return (
-          <Line
-            key={i}
-            x1={a.x}
-            y1={a.y}
-            x2={b.x}
-            y2={b.y}
-            stroke={relation ? p.neutral : "#FFFFFF"}
-            strokeOpacity={relation ? 0.35 : 0.14}
-            strokeWidth={relation ? 1.2 : 0.9}
-            strokeDasharray={relation ? "3 4" : undefined}
-            strokeLinecap="round"
-          />
-        );
-      }),
-    [graph, positions, p],
-  );
+  const edges = graph.edges.map((e, i) => {
+    const a = positions.get(e.from);
+    const b = positions.get(e.to);
+    if (!a || !b) return null;
+    const lit = selected !== null && (e.from === selected || e.to === selected);
+    return (
+      <Line
+        key={i}
+        x1={a.x}
+        y1={a.y}
+        x2={b.x}
+        y2={b.y}
+        stroke={lit ? p.accent : "#FFFFFF"}
+        strokeOpacity={lit ? 0.5 : 0.14}
+        strokeWidth={1.2}
+        strokeLinecap="round"
+      />
+    );
+  });
 
-  const nodes = useMemo(
-    () =>
-      graph.nodes.map((n) => {
-        const pos = positions.get(n.id);
-        if (!pos) return null;
-        const r = nodeRadius(n);
-        if (n.type === "person") {
-          return (
-            <G key={n.id}>
-              <Circle cx={pos.x} cy={pos.y} r={r} fill="#101218" stroke={p.neutral} strokeWidth={1.5} />
-              <SvgText
-                x={pos.x}
-                y={pos.y + r * 0.27}
-                fontSize={r * 0.72}
-                fontFamily={font.display}
-                fill={p.neutral}
-                textAnchor="middle"
-              >
-                {initials(n.label)}
-              </SvgText>
-            </G>
-          );
-        }
-        return (
-          <Circle
-            key={n.id}
-            cx={pos.x}
-            cy={pos.y}
-            r={r}
-            fill={n.weight ? p.school : p.ink3}
-            fillOpacity={n.weight ? 0.85 : 0.6}
-          />
-        );
-      }),
-    [graph, positions, p],
-  );
+  const nodes = graph.nodes.map((n) => {
+    const pos = positions.get(n.id);
+    if (!pos) return null;
+    const r = nodeRadius(n);
+    return (
+      <G key={n.id}>
+        {n.id === selected ? <Circle cx={pos.x} cy={pos.y} r={r + 7} fill="none" stroke={p.accent} strokeWidth={1.5} /> : null}
+        <Circle cx={pos.x} cy={pos.y} r={r} fill={groupColor(groups.get(n.id), p)} />
+      </G>
+    );
+  });
 
-  const labels = useMemo(
-    () =>
-      graph.nodes.map((n) => {
-        const pos = positions.get(n.id);
-        if (!pos) return null;
-        const person = n.type === "person";
-        if (!person && !noteLabels && n.weight < 3) return null;
-        return (
-          <SvgText
-            key={n.id}
-            x={pos.x}
-            y={pos.y + nodeRadius(n) + (person ? 14 : 11)}
-            fontSize={person ? 11 : 9}
-            fontFamily={person ? font.semibold : font.regular}
-            fill={person ? p.ink : p.ink2}
-            textAnchor="middle"
-          >
-            {clip(n.label, person ? 22 : 28)}
-          </SvgText>
-        );
-      }),
-    [graph, positions, p, noteLabels],
-  );
+  const labels = graph.nodes.map((n) => {
+    const pos = positions.get(n.id);
+    if (!pos) return null;
+    const person = n.type === "person";
+    const sel = n.id === selected;
+    if (!sel && !person && !noteLabels && n.weight < 2) return null;
+    const r = nodeRadius(n);
+    return (
+      <SvgText
+        key={n.id}
+        // Le nœud choisi a son nom à gauche de l'anneau, les autres sous le point (maquette).
+        x={sel ? pos.x - r - 14 : pos.x}
+        y={sel ? pos.y + 4 : pos.y + r + 15}
+        fontSize={12}
+        fontFamily={sel ? font.semibold : font.medium}
+        fill={sel ? p.ink : p.ink2}
+        textAnchor={sel ? "end" : "middle"}
+      >
+        {clip(n.label, person ? 22 : 26)}
+      </SvgText>
+    );
+  });
+
+  const titles = groupTitlePositions(graph.nodes, positions, groups).map((t) => (
+    <SvgText key={t.group} x={t.x} y={t.y} fontSize={10.5} fontFamily={font.mono} fill={p.ink3} letterSpacing={1.5}>
+      {GROUP_TITLES[t.group].toLocaleUpperCase("fr")}
+    </SvgText>
+  ));
 
   return (
     <>
+      {titles}
       {edges}
       {nodes}
       {labels}
@@ -138,11 +139,13 @@ const GraphDrawing = memo(function GraphDrawing({
 export default function GraphScreen() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
+  const { notes, refresh: refreshNotes } = useNotes();
   const [graph, setGraph] = useState<Graph | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [t, setT] = useState<Transform | null>(null);
-  const [filter, setFilter] = useState<GraphFilter>("all");
+  const [filter, setFilter] = useState<GraphGroupFilter>("all");
+  const [selected, setSelected] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -155,32 +158,52 @@ export default function GraphScreen() {
 
   useEffect(() => {
     load();
+    // Les tags des notes rangent les nœuds dans les groupes École et Projets.
+    if (!notes) refreshNotes();
   }, [load]);
+
+  const groups = useMemo(() => {
+    const tags = new Map((notes ?? []).map((n) => [n.id, n.tags]));
+    return graph ? graphGroups(graph.nodes, tags) : new Map<string, GraphGroup>();
+  }, [graph, notes]);
+  // La disposition ne se refait que si un nœud change vraiment de groupe (pas à chaque mise à jour des notes).
+  const groupsKey = [...groups.values()].join(",");
 
   // La disposition est calculée juste après l'affichage (le chargement reste visible pendant le calcul),
   // et pas pendant le rendu : sur un gros graphe elle prend quelques centaines de millisecondes.
-  const [positions, setPositions] = useState<ReturnType<typeof layoutGraph> | null>(null);
+  // Chaque groupe est attiré vers son coin, comme sur la maquette.
+  const [positions, setPositions] = useState<Map<string, Point> | null>(null);
   useEffect(() => {
     if (!graph) return;
-    const timer = setTimeout(() => setPositions(layoutGraph(graph.nodes, graph.edges)), 16);
+    const timer = setTimeout(() => {
+      const spread = 60 + Math.sqrt(graph.nodes.length) * 22;
+      const anchors = new Map(graph.nodes.map((n) => [n.id, groupAnchor(groups.get(n.id) ?? "other", spread)]));
+      setPositions(layoutGraph(graph.nodes, graph.edges, { anchors }));
+    }, 16);
     return () => clearTimeout(timer);
-  }, [graph]);
+    // groups est lu via groupsKey : même répartition, même disposition.
+  }, [graph, groupsKey]);
 
+  // Place pour l'en-tête et les filtres en haut, et pour la carte du nœud choisi en bas.
+  const top = insets.top + 150;
+  const bottom = insets.bottom + 110;
   const fit = useCallback(() => {
     if (!graph || !positions || !size) return;
-    // Place pour les boutons en haut et la légende en bas.
-    const top = insets.top + 112;
-    const bottom = insets.bottom + 80;
-    const f = fitTransform(graphBounds(graph.nodes, positions), size.width, size.height - top - bottom, 32);
+    const f = fitTransform(graphBounds(graph.nodes, positions), size.width, size.height - top - bottom, 40);
     setT({ ...f, y: f.y + top });
-  }, [graph, positions, size, insets.top, insets.bottom]);
+  }, [graph, positions, size, top, bottom]);
 
+  // Recadre quand la disposition change (premier calcul, ou groupes connus après le chargement des notes).
   useEffect(() => {
-    if (!t) fit();
-  }, [fit, t]);
+    fit();
+  }, [fit]);
 
-  // Filtre Tout / Personnes / Notes : la disposition reste celle du graphe entier, rien ne bouge.
-  const shown = useMemo(() => (graph ? filterGraph(graph, filter) : null), [graph, filter]);
+  // Filtre par groupe : la disposition reste celle du graphe entier, rien ne bouge.
+  const shown = useMemo(() => (graph ? filterGraphByGroup(graph, groups, filter) : null), [graph, groups, filter]);
+  const choose = (f: GraphGroupFilter) => {
+    setFilter(f);
+    setSelected(null);
+  };
 
   // Les gestes lisent les dernières valeurs par référence (leurs callbacks ne sont pas recréés à chaque image).
   const live = useRef({ graph: shown, positions, t });
@@ -196,16 +219,14 @@ export default function GraphScreen() {
   });
   const tap = useTapGesture({
     runOnJS: true,
-    // Un glissement qui commence sur un nœud déplace la vue, il ne l'ouvre pas.
+    // Un glissement qui commence sur un nœud déplace la vue, il ne le choisit pas.
     maxDistance: 10,
     onActivate: (e) => {
       const { graph: g, positions: pos, t: tr } = live.current;
       if (!g || !pos || !tr) return;
       const id = hitTest(g.nodes, pos, tr, { x: e.x, y: e.y });
-      const node = id ? g.nodes.find((n) => n.id === id) : undefined;
-      if (!node) return;
-      Haptics.selectionAsync();
-      openLinked(node);
+      if (id) Haptics.selectionAsync();
+      setSelected(id);
     },
   });
   const gesture = useSimultaneousGestures(pan, pinch, tap);
@@ -215,19 +236,18 @@ export default function GraphScreen() {
     setSize((s) => (s && s.width === width && s.height === height ? s : { width, height }));
   };
 
-  const people = graph?.nodes.filter((n) => n.type === "person").length ?? 0;
-  const notes = (graph?.nodes.length ?? 0) - people;
   const empty = graph && !graph.nodes.length;
+  const node = selected && shown ? shown.nodes.find((n) => n.id === selected) : undefined;
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
       <GestureDetector gesture={gesture}>
-        <View style={StyleSheet.absoluteFill} onLayout={onLayout} accessibilityLabel="Graphe de tes notes et de tes proches">
+        <View style={StyleSheet.absoluteFill} onLayout={onLayout} accessibilityLabel="Graphe de tes notes et de tes proches, groupé par personnes, école et projets">
           {size ? (
             <Svg width={size.width} height={size.height}>
-              {graph && positions && t ? (
+              {shown && positions && t ? (
                 <G transform={`translate(${t.x} ${t.y}) scale(${t.k})`}>
-                  <GraphDrawing graph={shown ?? graph} positions={positions} p={p} noteLabels={t.k >= NOTE_LABEL_ZOOM} />
+                  <GraphDrawing graph={shown} positions={positions} groups={groups} selected={selected} p={p} noteLabels={t.k >= NOTE_LABEL_ZOOM} />
                 </G>
               ) : null}
             </Svg>
@@ -235,26 +255,21 @@ export default function GraphScreen() {
         </View>
       </GestureDetector>
 
-      <View style={[styles.topBar, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <IconButton icon="back" label="Retour" onPress={() => router.back()} />
-        <View style={[styles.titlePill, glass(p)]}>
-          <Text style={[type.subhead, { color: p.ink }]}>Graphe</Text>
+      <View style={[styles.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+        <View style={styles.header} pointerEvents="box-none">
+          <IconButton icon="back" label="Retour" onPress={() => (router.canGoBack() ? router.back() : router.replace("/notes"))} />
+          <View style={styles.headerText} pointerEvents="none">
+            {graph && !empty ? <Eyebrow>{graphCountLabel(graph)}</Eyebrow> : null}
+            <Title size={26}>Graphe</Title>
+          </View>
+          {graph && !empty ? <IconButton icon="scan" label="Recentrer" onPress={fit} /> : null}
         </View>
-        <IconButton icon="scan" label="Recentrer" onPress={fit} />
+        {graph && !empty ? (
+          <View style={styles.filters} pointerEvents="box-none">
+            <FilterChips options={graphFilterOptions(groups)} value={filter} onChange={choose} />
+          </View>
+        ) : null}
       </View>
-      {graph && !empty ? (
-        <View style={[styles.filters, { top: insets.top + 64 }]} pointerEvents="box-none">
-          <FilterChips
-            options={[
-              { value: "all", label: "Tout" },
-              { value: "person", label: "Personnes" },
-              { value: "note", label: "Notes" },
-            ]}
-            value={filter}
-            onChange={setFilter}
-          />
-        </View>
-      ) : null}
 
       {!error && (!graph || (!positions && graph.nodes.length > 0)) ? (
         <View style={[styles.center, { alignItems: "center" }]} pointerEvents="none">
@@ -269,22 +284,36 @@ export default function GraphScreen() {
             <EmptyState
               icon="graph"
               title="Ton graphe est vide"
-              body="Écris des notes et relie-les avec [[crochets]] : elles apparaîtront ici avec tes proches."
+              body="Dicte des notes qui parlent de tes proches : Elio les relie, et elles apparaissent ici."
             />
           ) : null}
         </View>
       ) : null}
 
-      {graph && !empty ? (
-        <View style={[styles.legend, { bottom: insets.bottom + 16 }, glass(p)]} pointerEvents="none">
-          <View style={[styles.dot, { borderColor: p.neutral, borderWidth: 1.5 }]} />
-          <Text style={[type.footnote, { color: p.ink2 }]}>
-            {people} personne{people > 1 ? "s" : ""}
-          </Text>
-          <View style={[styles.dot, styles.small, { backgroundColor: p.school }]} />
-          <Text style={[type.footnote, { color: p.ink2 }]}>
-            {notes} note{notes > 1 ? "s" : ""}
-          </Text>
+      {node && shown ? (
+        <View style={[styles.bottom, { bottom: insets.bottom + 16 }]} pointerEvents="box-none">
+          <Card style={styles.selection}>
+            {node.type === "person" ? (
+              <Avatar name={node.label} size={44} highlight />
+            ) : (
+              <View style={[styles.noteIcon, { borderColor: groupColor(groups.get(node.id), p) }]}>
+                <Icon name="note" size={20} color={groupColor(groups.get(node.id), p)} />
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={[type.headline, { color: p.ink }]} numberOfLines={1}>
+                {node.label}
+              </Text>
+              <Text style={[type.footnote, { color: p.ink3, fontSize: 12.5 }]}>{nodeStatsLabel(nodeStats(graph ?? shown, node.id))}</Text>
+            </View>
+            <Button
+              label="Ouvrir"
+              kind="glass"
+              small
+              onPress={() => openLinked(node)}
+              accessibilityLabel={node.type === "person" ? `Ouvrir la fiche de ${node.label}` : `Ouvrir la note ${node.label}`}
+            />
+          </Card>
         </View>
       ) : null}
     </View>
@@ -293,20 +322,12 @@ export default function GraphScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { position: "absolute", left: 16, right: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  titlePill: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 99 },
-  filters: { position: "absolute", left: 16, right: 16, alignItems: "center" },
+  top: { position: "absolute", left: 20, right: 20, top: 0, gap: 14 },
+  header: { flexDirection: "row", alignItems: "center", gap: 14 },
+  headerText: { flex: 1, gap: 8 },
+  filters: { alignItems: "flex-start" },
   center: { ...StyleSheet.absoluteFill, justifyContent: "center" },
-  legend: {
-    position: "absolute",
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 99,
-  },
-  dot: { width: 10, height: 10, borderRadius: 5, marginLeft: 4 },
-  small: { width: 7, height: 7, borderRadius: 3.5, marginLeft: 10 },
+  bottom: { position: "absolute", left: 20, right: 20 },
+  selection: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  noteIcon: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
 });

@@ -26,3 +26,14 @@ export function relativeDate(iso: string, now = new Date()): string {
   const base = `${day} ${MONTHS[d.getMonth()]}`;
   return d.getFullYear() === now.getFullYear() ? base : `${base} ${d.getFullYear()}`;
 }
+
+/**
+ * Date relative courte, pour le coin d'une carte de note (maquette v2) :
+ * « à l'instant », « 12 min », « 3 h », « hier », « 4 j », puis « 12 mars » ou « 12 mars 2025 ».
+ */
+export function shortRelativeDate(iso: string, now = new Date()): string {
+  const long = relativeDate(iso, now);
+  const m = /^il y a (\d+) (min|h|jours)$/.exec(long);
+  if (!m) return long;
+  return `${m[1]} ${m[2] === "jours" ? "j" : m[2]}`;
+}

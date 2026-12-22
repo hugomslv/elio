@@ -1,5 +1,6 @@
-// Éditeur de note : titre et texte enregistrés tout seuls, liens [[...]] avec suggestions,
-// liens sortants et rétroliens en dessous.
+// Note (maquette v2 « Note dictée ») : titre trouvé par Elio, texte avec les personnes en cyan cliquables,
+// « Rangé tout seul » (ce que la note relie), rétroliens, et « Continuer à dicter ».
+// Titre et texte s'éditent d'un tap et s'enregistrent tout seuls ; [[ propose des liens.
 
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
@@ -9,10 +10,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinkedList, openLinked } from "../../components/LinkedList";
 import { Avatar } from "../../components/Avatar";
 import { Icon } from "../../components/Icon";
-import { EmptyState, ErrorBanner, IconButton, SectionLabel } from "../../components/ui";
+import { Card, EmptyState, ErrorBanner, Eyebrow, IconButton, SectionLabel } from "../../components/ui";
 import { ApiError, api } from "../../lib/api";
+import { frenchShortDate, localIsoDate } from "../../lib/format";
 import { activeLinkQuery, completeLink, editorTitle, isEmptyNote, resolveLink, splitSegments, suggestLinks } from "../../lib/noteText";
 import { useNotes } from "../../lib/notes";
+import { filedLines, frenchList, keptRawNotice, type FiledLine } from "../../lib/notesView";
 import { usePeople } from "../../lib/people";
 import { serialize } from "../../lib/serial";
 import type { LinkedItem, NoteDetail } from "../../lib/types";
@@ -26,14 +29,54 @@ const RETRY_DELAY = 4000;
 type SaveState = "idle" | "saving" | "saved" | "error";
 type Links = Pick<NoteDetail, "outgoing" | "backlinks">;
 
-function SaveStatus({ state }: { state: SaveState }) {
+const SAVE_LABELS: Record<Exclude<SaveState, "idle">, string> = { saving: "Enregistrement…", saved: "Enregistré", error: "Non enregistré" };
+
+/** « dimanche 10 janv. », dans le fuseau de l'appareil. */
+function noteDay(iso: string): string {
+  const d = frenchShortDate(localIsoDate(new Date(iso)));
+  return d[0].toLowerCase() + d.slice(1);
+}
+
+/** Une ligne du bloc « Rangé tout seul » : icône, phrase, et les noms en cyan qui s'ouvrent d'un tap. */
+function FiledRow({ line, first }: { line: FiledLine; first: boolean }) {
   const p = useTheme();
-  if (state === "idle") return null;
-  const label = { saving: "Enregistrement…", saved: "Enregistré", error: "Non enregistré" }[state];
-  return (
-    <Text style={[type.mono, { fontSize: 11.5, color: state === "error" ? p.danger : p.ink3 }]} accessibilityLiveRegion="polite">
-      {label}
+  const name = (item: LinkedItem) => (
+    <Text key={item.id} onPress={() => openLinked(item)} style={[styles.inlineLink, { color: p.accent }]} accessibilityRole="link">
+      {item.label}
     </Text>
+  );
+  const icon = line.kind === "people" ? "people" : line.kind === "note" ? "link" : "note";
+  let content;
+  let label: string;
+  if (line.kind === "people") {
+    const n = line.people.length;
+    const intro = n > 1 ? "Ajoutée aux fiches de " : "Ajoutée à la fiche de ";
+    label = intro + frenchList(line.people.map((x) => x.label));
+    content = (
+      <>
+        {intro}
+        {line.people.map((item, i) => (
+          <Text key={item.id}>
+            {i === 0 ? "" : i === n - 1 ? " et " : ", "}
+            {name(item)}
+          </Text>
+        ))}
+      </>
+    );
+  } else if (line.kind === "note") {
+    label = `Reliée à la note ${line.note.label}`;
+    content = <>Reliée à la note {name(line.note)}</>;
+  } else {
+    label = `Rangée dans ${line.tags.map((t) => `#${t}`).join(" · ")}`;
+    content = label;
+  }
+  return (
+    <View style={[styles.filedRow, !first && { borderTopColor: p.line, borderTopWidth: StyleSheet.hairlineWidth }]}>
+      <Icon name={icon} size={18} color={p.ink2} />
+      <Text style={[type.callout, { color: p.ink2, flex: 1, fontSize: 14 }]} accessibilityLabel={label}>
+        {content}
+      </Text>
+    </View>
   );
 }
 
@@ -95,7 +138,9 @@ function Suggestions({
 export default function NoteScreen() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
-  const { id, dictate } = useLocalSearchParams<{ id: string; dictate?: string }>();
+  // voice=1 : la note vient d'être dictée et rangée par Elio (titre trouvé par lui).
+  // kept=<statut> : dictée gardée telle quelle, Elio n'a pas pu la ranger (abonnement, limite, panne).
+  const { id, voice, kept } = useLocalSearchParams<{ id: string; voice?: string; kept?: string }>();
   const { notes, refresh: refreshNotes, upsert, remove } = useNotes();
   const { people, refresh: refreshPeople } = usePeople();
   const keyboard = useKeyboardHeight();
@@ -105,6 +150,7 @@ export default function NoteScreen() {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const [createdAt, setCreatedAt] = useState<string | null>(null);
   const [links, setLinks] = useState<Links>({ outgoing: [], backlinks: [] });
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [editing, setEditing] = useState(false);
@@ -132,6 +178,7 @@ export default function NoteScreen() {
       setTitle(editorTitle(note));
       setText(note.text);
       setTags(note.tags);
+      setCreatedAt(note.created_at);
       setLinks({ outgoing: note.outgoing, backlinks: note.backlinks });
       setEditing(!note.text.trim());
       setLoadError(null);
@@ -269,20 +316,25 @@ export default function NoteScreen() {
     requestAnimationFrame(() => bodyRef.current?.focus());
   };
 
-  // Ouverte depuis « Dicte une note » : le clavier (et son micro) s'ouvre tout de suite.
+  /** « Continuer à dicter » : le clavier s'ouvre avec le curseur à la fin du texte, prêt pour son micro. */
+  const continueDictation = () => {
+    const end = { start: text.length, end: text.length };
+    setSelection(end);
+    setForcedSelection(end);
+    startEditing();
+  };
+
+  // Note vide (« Écrire moi-même ») : le clavier s'ouvre tout de suite.
   useEffect(() => {
-    if (loaded && dictate) requestAnimationFrame(() => bodyRef.current?.focus());
-  }, [loaded, dictate]);
+    if (loaded && !latest.current.text.trim() && !latest.current.title.trim()) requestAnimationFrame(() => bodyRef.current?.focus());
+  }, [loaded]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/notes"));
   const top = (
     <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
       <IconButton icon="back" label="Retour" onPress={back} />
-      <View style={styles.status}>
-        <SaveStatus state={saveState} />
-      </View>
+      <View style={{ flex: 1 }} />
       <IconButton icon="graph" label="Voir dans le graphe" onPress={() => router.push("/graph")} />
-      {loaded ? <IconButton icon="trash" label="Supprimer la note" color={p.danger} onPress={confirmDelete} /> : null}
     </View>
   );
 
@@ -299,6 +351,10 @@ export default function NoteScreen() {
   }
 
   const segments = splitSegments(text);
+  const filed = filedLines(links.outgoing, tags);
+  const meta = [voice || kept ? "Note dictée" : "Note", createdAt ? noteDay(createdAt) : null, saveState === "idle" ? null : SAVE_LABELS[saveState]]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <View style={{ flex: 1, backgroundColor: p.bg }}>
@@ -309,6 +365,19 @@ export default function NoteScreen() {
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
       >
+        {voice ? (
+          <View style={styles.found}>
+            <Icon name="spark" size={14} color={p.accent} />
+            <Eyebrow>Titre trouvé par Elio</Eyebrow>
+          </View>
+        ) : null}
+        {kept ? (
+          <Card style={styles.kept}>
+            <Text style={[type.footnote, { color: p.ink2 }]} accessibilityLiveRegion="polite">
+              {keptRawNotice(Number(kept))}
+            </Text>
+          </Card>
+        ) : null}
         <TextInput
           value={title}
           onChangeText={edit(setTitle)}
@@ -324,14 +393,13 @@ export default function NoteScreen() {
           editable={loaded}
           accessibilityLabel="Titre de la note"
         />
-        {tags.length ? (
-          <View style={styles.tags}>
-            {tags.map((t) => (
-              <Text key={t} style={[type.mono, { color: p.accent, fontSize: 12.5 }]}>
-                #{t}
-              </Text>
-            ))}
-          </View>
+        {loaded ? (
+          <Text
+            style={[type.mono, { color: saveState === "error" ? p.danger : p.ink3, fontSize: 12.5, marginTop: 6 }]}
+            accessibilityLiveRegion="polite"
+          >
+            {meta}
+          </Text>
         ) : null}
 
         {editing || !text.trim() ? (
@@ -346,9 +414,7 @@ export default function NoteScreen() {
             selection={forcedSelection}
             onFocus={() => setEditing(true)}
             onBlur={() => setEditing(false)}
-            placeholder={
-              dictate ? "Touche le micro du clavier et parle. La première phrase servira de titre." : "Écris ici. Tape [[ pour relier une personne ou une note."
-            }
+            placeholder="Écris ou dicte avec le micro du clavier. Tape [[ pour relier une personne ou une note."
             keyboardAppearance="dark"
             placeholderTextColor={p.ink3}
             style={[styles.body, { color: p.ink }]}
@@ -361,7 +427,7 @@ export default function NoteScreen() {
           />
         ) : (
           <Pressable onPress={startEditing} accessibilityRole="button" accessibilityHint="Touche pour modifier">
-            <Text style={[styles.body, { color: p.ink }]}>
+            <Text style={[styles.body, { color: p.ink2 }]}>
               {segments.map((s, i) =>
                 s.kind === "text" ? (
                   s.text
@@ -381,33 +447,66 @@ export default function NoteScreen() {
         )}
 
         {loaded ? (
-          <View style={[styles.links, { borderTopColor: p.line }]}>
+          <View style={styles.links}>
             <View style={styles.section}>
-              <SectionLabel>Liens sortants</SectionLabel>
-              <LinkedList items={links.outgoing} empty="Aucun lien. Écris [[ pour en créer un." />
+              <SectionLabel>{voice ? "Rangé tout seul" : "Liens trouvés"}</SectionLabel>
+              {filed.length ? (
+                <Card style={styles.filed}>
+                  {filed.map((line, i) => (
+                    <FiledRow key={line.kind === "note" ? line.note.id : line.kind} line={line} first={i === 0} />
+                  ))}
+                </Card>
+              ) : (
+                <Text style={[type.footnote, { color: p.ink3 }]}>Aucun lien. Écris [[ pour relier une personne ou une note.</Text>
+              )}
             </View>
-            <View style={styles.section}>
-              <SectionLabel>Rétroliens</SectionLabel>
-              <LinkedList items={links.backlinks} empty="Rien ne pointe encore vers cette note." />
-            </View>
+            {links.backlinks.length ? (
+              <View style={styles.section}>
+                <SectionLabel>Cité dans</SectionLabel>
+                <LinkedList items={links.backlinks} empty="" />
+              </View>
+            ) : null}
+            <Pressable onPress={confirmDelete} hitSlop={8} style={styles.delete} accessibilityRole="button">
+              <Icon name="trash" size={16} color={p.danger} />
+              <Text style={[type.footnote, { color: p.danger }]}>Supprimer la note</Text>
+            </Pressable>
           </View>
         ) : null}
       </ScrollView>
+      {loaded && !editing ? (
+        <View style={[styles.dictateBar, { paddingBottom: insets.bottom + 12 }]} pointerEvents="box-none">
+          <Pressable
+            onPress={continueDictation}
+            style={({ pressed }) => [styles.dictate, glass(p), pressed && { opacity: 0.85 }]}
+            accessibilityRole="button"
+            accessibilityHint="Ouvre le clavier à la fin de la note : touche son micro pour dicter"
+          >
+            <Icon name="mic" size={18} color={p.accent} />
+            <Text style={[type.button, { color: p.ink }]}>Continuer à dicter</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {active ? <Suggestions items={suggestions} query={active.query} bottom={keyboard} onPick={pick} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 120 },
+  content: { padding: 20, paddingBottom: 140 },
   top: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20 },
-  status: { flex: 1, alignItems: "center" },
-  title: { fontFamily: font.display, fontSize: 26, lineHeight: 32, letterSpacing: -0.5, paddingVertical: 4 },
-  tags: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 8 },
-  body: { fontFamily: font.regular, fontSize: 17, lineHeight: 26, minHeight: 160, marginTop: 14, paddingTop: 0 },
+  kept: { marginBottom: 14, paddingVertical: 12 },
+  found: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
+  title: { fontFamily: font.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, paddingVertical: 2 },
+  body: { fontFamily: font.regular, fontSize: 17, lineHeight: 27, minHeight: 120, marginTop: 14, paddingTop: 0 },
   link: { fontFamily: font.semibold },
-  links: { marginTop: 28, paddingTop: 24, borderTopWidth: StyleSheet.hairlineWidth },
-  section: { marginBottom: 24 },
+  inlineLink: { fontFamily: font.semibold },
+  links: { marginTop: 18 },
+  section: { marginBottom: 22 },
+  filed: { paddingVertical: 2 },
+  filedRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, paddingVertical: 10 },
+  delete: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingVertical: 8 },
+  dictateBar: { position: "absolute", left: 20, right: 20, bottom: 0 },
+  dictate: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, height: 52, borderRadius: 26 },
   suggest: { position: "absolute", left: 0, right: 0, borderTopWidth: StyleSheet.hairlineWidth },
   suggestRow: { gap: 8, paddingHorizontal: 12, paddingVertical: 10 },
   suggestChip: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, maxWidth: 240 },

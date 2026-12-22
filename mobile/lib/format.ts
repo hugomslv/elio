@@ -36,20 +36,36 @@ export function frenchShortDate(iso: string): string {
   return `${capitalize(DAYS[d.getUTCDay()])} ${day === 1 ? "1er" : day} ${SHORT_MONTHS[d.getUTCMonth()]}`;
 }
 
-/** "2004-03-09" → "9 mars" (l'année de naissance est ignorée). */
+/** Un anniversaire est "AAAA-MM-JJ" ou "MM-JJ" (année inconnue) : renvoie ses morceaux, ou null s'il est illisible. */
+export function birthdayParts(birthday: string): { year: number | null; month: number; day: number } | null {
+  const m = birthday.trim().match(/^(?:(\d{4})-)?(\d{2})-(\d{2})/);
+  if (!m) return null;
+  return { year: m[1] ? Number(m[1]) : null, month: Number(m[2]), day: Number(m[3]) };
+}
+
+/** "2004-03-09" ou "03-09" → "9 mars" (l'année de naissance est ignorée). */
 export function frenchDayMonth(iso: string): string {
-  const d = parseIso(iso);
-  const day = d.getUTCDate();
-  return `${day === 1 ? "1er" : day} ${MONTHS[d.getUTCMonth()]}`;
+  const b = birthdayParts(iso);
+  if (!b) return iso;
+  return `${b.day === 1 ? "1er" : b.day} ${MONTHS[b.month - 1]}`;
+}
+
+/** "2004-01-23" ou "01-23" → "23 janv." (forme courte des maquettes). */
+export function frenchShortDayMonth(iso: string): string {
+  const b = birthdayParts(iso);
+  if (!b) return iso;
+  return `${b.day === 1 ? "1er" : b.day} ${SHORT_MONTHS[b.month - 1]}`;
 }
 
 /**
  * Nombre de jours jusqu'au prochain anniversaire (0 = aujourd'hui).
- * Un 29 février se fête le 28 février les années non bissextiles.
+ * Un 29 février se fête le 28 février les années non bissextiles. Date illisible : Infinity.
  */
 export function daysUntilBirthday(birthday: string, todayIso: string): number {
   const today = parseIso(todayIso);
-  const [, m, d] = birthday.slice(0, 10).split("-").map(Number);
+  const b = birthdayParts(birthday);
+  if (!b) return Number.POSITIVE_INFINITY;
+  const { month: m, day: d } = b;
   const onYear = (y: number) => {
     const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
     const day = m === 2 && d === 29 && !leap ? 28 : d;

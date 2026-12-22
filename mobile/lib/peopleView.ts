@@ -1,6 +1,6 @@
 // Logique pure de l'écran Personnes et des fiches : groupes, prochain anniversaire, liens entre proches.
 
-import { daysUntilBirthday } from "./format";
+import { birthdayParts, daysUntilBirthday, frenchShortDayMonth } from "./format";
 import type { Person } from "./types";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
@@ -37,4 +37,50 @@ export function birthdayCountdown(birthday: string | null, today: string): strin
   if (n === 0) return "Aujourd'hui";
   if (n === 1) return "Demain";
   return `J-${n}`;
+}
+
+/** L'âge fêté au prochain anniversaire (« Maya · 21 ans ») ; null si l'année de naissance est inconnue. */
+export function upcomingAge(birthday: string | null, today: string): number | null {
+  const b = birthday ? birthdayParts(birthday) : null;
+  if (!b?.year) return null;
+  // Année du prochain anniversaire : aujourd'hui + le nombre de jours qui restent.
+  const [y, m, d] = today.split("-").map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d) + daysUntilBirthday(birthday!, today) * 86_400_000);
+  const age = next.getUTCFullYear() - b.year;
+  return age > 0 && age < 130 ? age : null;
+}
+
+/** « dans 12 jours », « demain », « aujourd'hui » ; null à 30 jours ou plus. */
+export function birthdayIn(birthday: string | null, today: string): string | null {
+  if (!birthday) return null;
+  const n = daysUntilBirthday(birthday, today);
+  if (n >= 30) return null;
+  if (n === 0) return "aujourd'hui";
+  if (n === 1) return "demain";
+  return `dans ${n} jours`;
+}
+
+const VOWEL = /^[aeiouyhàâäéèêëîïôöùûü]/i;
+
+/** Une relation dite en clair : « En couple avec Maya », « Sœur d'Amsa », « Collègue de Marc ». */
+export function relationPhrase(r: { name: string; type: string }): string {
+  const t = r.type.trim();
+  if (!t) return r.name;
+  const head = t.charAt(0).toUpperCase() + t.slice(1);
+  if (/\b(avec|de|d'|d’)$/i.test(t)) return `${head}${/['’]$/.test(t) ? "" : " "}${r.name}`;
+  if (/^en\s/i.test(t)) return `${head} avec ${r.name}`;
+  return VOWEL.test(r.name) ? `${head} d’${r.name}` : `${head} de ${r.name}`;
+}
+
+/** Sous-titre d'une ligne de la liste : la première relation et le groupe (« En couple avec Maya · Gym »). */
+export function personSubtitle(p: Pick<Person, "grp" | "relations">): string {
+  const rel = p.relations[0];
+  return [rel ? relationPhrase(rel) : null, p.grp?.trim() || null].filter(Boolean).join(" · ");
+}
+
+/** Ligne sous le nom d'une fiche : « Gym · 23 janv., dans 12 jours ». */
+export function personHeroMeta(p: Pick<Person, "grp" | "birthday">, today: string): string {
+  const date = p.birthday && birthdayParts(p.birthday) ? frenchShortDayMonth(p.birthday) : null;
+  const when = birthdayIn(p.birthday, today);
+  return [p.grp?.trim() || null, date ? (when ? `${date}, ${when}` : date) : null].filter(Boolean).join(" · ");
 }

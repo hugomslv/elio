@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   birthdayBadge,
+  birthdayParts,
   daysUntilBirthday,
   formatDuration,
   frenchDate,
   frenchDayMonth,
+  frenchShortDayMonth,
   frenchShortDate,
   initials,
   localIsoDate,
@@ -105,5 +107,17 @@ describe("frenchShortDate", () => {
     expect(frenchShortDate("2027-01-11")).toBe("Lundi 11 janv.");
     expect(frenchShortDate("2026-12-01")).toBe("Mardi 1er déc.");
     expect(frenchShortDate("2027-05-21")).toBe("Vendredi 21 mai");
+  });
+});
+
+describe("anniversaires sans année (« MM-JJ »)", () => {
+  it("se lisent comme les dates complètes", () => {
+    expect(birthdayParts("01-23")).toEqual({ year: null, month: 1, day: 23 });
+    expect(birthdayParts("2004-01-23")).toEqual({ year: 2004, month: 1, day: 23 });
+    expect(birthdayParts("bientôt")).toBeNull();
+    expect(frenchDayMonth("03-09")).toBe("9 mars");
+    expect(frenchShortDayMonth("2004-01-23")).toBe("23 janv.");
+    expect(daysUntilBirthday("01-23", "2027-01-11")).toBe(12);
+    expect(daysUntilBirthday("n'importe quoi", "2027-01-11")).toBe(Number.POSITIVE_INFINITY);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { birthdayCountdown, findByName, groupsOf, nextBirthday } from "../lib/peopleView";
+import { birthdayCountdown, birthdayIn, findByName, groupsOf, nextBirthday, personHeroMeta, personSubtitle, relationPhrase, upcomingAge } from "../lib/peopleView";
 
 describe("groupsOf", () => {
   it("liste les groupes une fois, triés", () => {
@@ -40,5 +40,51 @@ describe("birthdayCountdown", () => {
     expect(birthdayCountdown("2004-01-11", "2027-01-11")).toBe("Aujourd'hui");
     expect(birthdayCountdown("2004-03-11", "2027-01-11")).toBeNull();
     expect(birthdayCountdown(null, "2027-01-11")).toBeNull();
+  });
+});
+
+describe("upcomingAge", () => {
+  it("donne l'âge fêté au prochain anniversaire", () => {
+    expect(upcomingAge("2005-01-23", "2027-01-11")).toBe(22);
+    expect(upcomingAge("2005-01-05", "2027-01-11")).toBe(23);
+    expect(upcomingAge("2005-01-11", "2027-01-11")).toBe(22);
+  });
+  it("rien sans année de naissance", () => {
+    expect(upcomingAge("01-23", "2027-01-11")).toBeNull();
+    expect(upcomingAge(null, "2027-01-11")).toBeNull();
+  });
+});
+
+describe("birthdayIn", () => {
+  it("dit quand tombe l'anniversaire s'il approche", () => {
+    expect(birthdayIn("2005-01-23", "2027-01-11")).toBe("dans 12 jours");
+    expect(birthdayIn("01-12", "2027-01-11")).toBe("demain");
+    expect(birthdayIn("01-11", "2027-01-11")).toBe("aujourd'hui");
+    expect(birthdayIn("2005-06-01", "2027-01-11")).toBeNull();
+  });
+});
+
+describe("relationPhrase", () => {
+  it("relie le type et le prénom en bon français", () => {
+    expect(relationPhrase({ name: "Maya", type: "en couple" })).toBe("En couple avec Maya");
+    expect(relationPhrase({ name: "Amsa", type: "sœur" })).toBe("Sœur d’Amsa");
+    expect(relationPhrase({ name: "Marc", type: "collègue" })).toBe("Collègue de Marc");
+    expect(relationPhrase({ name: "Léa", type: "ami avec" })).toBe("Ami avec Léa");
+    expect(relationPhrase({ name: "Léa", type: "" })).toBe("Léa");
+  });
+});
+
+describe("personSubtitle", () => {
+  it("première relation puis groupe", () => {
+    expect(personSubtitle({ grp: "Gym", relations: [{ name: "Maya", type: "en couple" }] })).toBe("En couple avec Maya · Gym");
+    expect(personSubtitle({ grp: null, relations: [] })).toBe("");
+  });
+});
+
+describe("personHeroMeta", () => {
+  it("groupe, date courte et compte à rebours", () => {
+    expect(personHeroMeta({ grp: "Gym", birthday: "2005-01-23" }, "2027-01-11")).toBe("Gym · 23 janv., dans 12 jours");
+    expect(personHeroMeta({ grp: null, birthday: "06-01" }, "2027-01-11")).toBe("1er juin");
+    expect(personHeroMeta({ grp: "Famille", birthday: null }, "2027-01-11")).toBe("Famille");
   });
 });

@@ -409,6 +409,21 @@ Bon à savoir : certaines écoles ou entreprises interdisent aux élèves d'auto
 « Publisher verification », dans **Branding & properties**). Les comptes personnels ne sont pas concernés.
 Pour retirer l'accès : délier Outlook dans Elio, puis account.microsoft.com > **Confidentialité** > **Applications et services**.
 
+## 12. Les apps de l'iPhone (Calendrier, Rappels, Contacts)
+
+Rien à créer chez Apple ni chez Google, et ça marche déjà dans Expo Go.
+
+1. Supabase > **SQL Editor** : colle `server/supabase/migrations/019_iphone.sql` > **Run**, puis redéploie le serveur.
+2. Dans Elio : **Réglages** > **Apps de l'iPhone** > **Connecter** en face de Calendrier, puis de Rappels. iOS demande l'accès :
+   choisis **l'accès complet** (dans Expo Go, le message est en anglais et parle d'« Expo Go » ; dans l'app installée, il est en français).
+3. **Anniversaires (Contacts)** > **Importer**.
+
+Comment ça se passe : le serveur ne peut pas ouvrir ton téléphone. C'est l'app qui synchronise, à chaque ouverture et après
+chaque message à Elio. Elio écrit dans un agenda à part, nommé « Elio ». Si tu y déplaces un événement, Elio suit ; si tu en
+supprimes un, sa tâche retourne dans « À placer ». Les rappels copiés arrivent aussi dans « À placer ».
+
+Limite : ce que tu ajoutes dans Calendrier ou Rappels pendant qu'Elio est fermé n'est vu qu'à la prochaine ouverture.
+
 ## Checklist
 
 - [ ] Node.js LTS installé, repo cloné

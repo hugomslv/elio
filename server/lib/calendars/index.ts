@@ -5,6 +5,7 @@ import { db, unwrap } from "../db";
 import type { GoogleAccount } from "../gcal";
 import { icloudProvider, type IcloudConfig } from "./caldav";
 import { googleProvider } from "./google";
+import { iphoneProvider, withoutCopies } from "./iphone";
 import { outlookProvider } from "./outlook";
 import { open, seal } from "./secret";
 import type { CalendarBusy, CalendarProvider, LinkedProviderId, ProviderId } from "./types";
@@ -15,8 +16,8 @@ export type CalendarAccountRow = {
   provider: LinkedProviderId;
   /** Identifiant montré dans l'app : identifiant Apple ou compte Microsoft. Jamais un secret. */
   account_label: string | null;
-  /** Chiffré (secret.ts) : mot de passe pour app iCloud, ou refresh token Microsoft. */
-  secret_enc: string;
+  /** Chiffré (secret.ts) : mot de passe pour app iCloud, ou refresh token Microsoft. null : iPhone, l'accès reste sur le téléphone. */
+  secret_enc: string | null;
   /** Agenda où écrire : URL de la collection CalDAV (iCloud) ; null = agenda par défaut (Outlook). */
   calendar_id: string | null;
   /** Agendas lus pour les conflits (iCloud). */
@@ -44,7 +45,9 @@ export function mergeBusy(sources: { provider: ProviderId; busy: CalendarBusy[] 
   const seenTasks = new Set<string>();
   const out: CalendarBusy[] = [];
   for (const source of ordered) {
-    for (const b of source.busy) {
+    // L'app Calendrier montre aussi les comptes Google, iCloud ou Outlook déjà lus par le serveur.
+    const busy = source.provider === "iphone" ? withoutCopies(source.busy, sources.filter((s) => s !== source).flatMap((s) => s.busy)) : source.busy;
+    for (const b of busy) {
       if (b.kind === "flexible") {
         if (seenTasks.has(b.id)) continue;
         seenTasks.add(b.id);
@@ -71,6 +74,8 @@ export async function linkedAccounts(userId: string): Promise<CalendarAccountRow
 
 /** Fournisseur d'un compte relié (déchiffre son secret). */
 export function providerFor(row: CalendarAccountRow): CalendarProvider {
+  if (row.provider === "iphone") return iphoneProvider(row.owner);
+  if (!row.secret_enc) throw new Error("secret manquant");
   const secret = open(row.secret_enc);
   if (row.provider === "icloud") {
     const config: IcloudConfig = { calendarUrl: row.calendar_id ?? "", readUrls: row.read_calendars ?? [] };
@@ -91,6 +96,8 @@ export function providerFor(row: CalendarAccountRow): CalendarProvider {
     },
   });
 }
+
+export { withoutCopies };
 
 export type Calendars = { primary: CalendarProvider | null; all: CalendarProvider[] };
 

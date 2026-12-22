@@ -216,11 +216,12 @@ export default function AgendaScreen() {
   const day = data?.days.find((d) => d.date === selected);
   const items = day ? buildTimeline(day) : [];
   const clock = localTime();
-  const has = (provider: "icloud" | "outlook") => !!calendars?.accounts.some((a) => a.provider === provider);
+  const has = (provider: "iphone" | "icloud" | "outlook") => !!calendars?.accounts.some((a) => a.provider === provider);
   const sync = syncLabel(
     [
       (calendars?.google.connected ?? profile?.googleConnected) ? "Google" : null,
-      has("icloud") ? "Apple" : null,
+      has("iphone") ? "l'iPhone" : null,
+      has("icloud") ? "iCloud" : null,
       has("outlook") ? "Outlook" : null,
       (calendars?.hyperplanningConnected ?? profile?.hyperplanningConnected) ? "HyperPlanning" : null,
     ].filter((x): x is string => !!x),

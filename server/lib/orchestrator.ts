@@ -2,7 +2,7 @@
 
 import { answerFromNotes, interpret, type Action } from "./interpret";
 import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from "./db";
-import { buildCalendars, linkedAccounts, listAllBusy, type CalendarAccountRow, type Calendars } from "./calendars";
+import { buildCalendars, linkedAccounts, listAllBusy, withoutCopies, type CalendarAccountRow, type Calendars } from "./calendars";
 import type { CalendarBusy, EventInput, ProviderId } from "./calendars/types";
 import { agendaBlock, buildTargets, historyBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
 import type { GoogleAccount } from "./gcal";
@@ -42,7 +42,7 @@ export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
   };
 }
 
-export const NO_CALENDAR = "Connecte d'abord un agenda (Google, iCloud ou Outlook, onglet Réglages) pour que je puisse remplir ton agenda.";
+export const NO_CALENDAR = "Connecte d'abord un agenda (iPhone, Google, iCloud ou Outlook, dans les Réglages) pour que je puisse remplir ton agenda.";
 
 /** Les agendas de l'utilisateur : Google + comptes reliés. */
 export async function calendarsOf(ctx: Ctx): Promise<Calendars> {
@@ -102,7 +102,7 @@ async function readBusy(ctx: Ctx, from: number, to: number): Promise<CalendarBus
       return [];
     }),
   ]);
-  return [...cal, ...school];
+  return [...withoutCopies(cal, school), ...school];
 }
 
 /**

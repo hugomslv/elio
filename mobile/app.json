@@ -44,6 +44,19 @@
         }
       ],
       [
+        "expo-calendar",
+        {
+          "calendarPermission": "Elio lit tes rendez-vous pour placer tes tâches dans les vrais trous, et ajoute dans ton calendrier ce que tu lui demandes.",
+          "remindersPermission": "Elio ajoute tes rappels à ta to-do et les coche quand tu les as faits."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Elio lit le nom et l'anniversaire de tes contacts pour te prévenir à temps."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",

@@ -9,7 +9,7 @@ import { Avatar } from "../../components/Avatar";
 import { useDockSpace } from "../../components/Dock";
 import { ElioSays } from "../../components/ElioSays";
 import { EmptyDay } from "../../components/EmptyDay";
-import { GoogleCard } from "../../components/GoogleCard";
+import { ConnectCard } from "../../components/ConnectCard";
 import { Icon } from "../../components/Icon";
 import { ProgressBar } from "../../components/ProgressBar";
 import { Rise } from "../../components/Rise";
@@ -111,7 +111,7 @@ export default function TodayScreen() {
         </View>
       ) : null}
 
-      {plan && !plan.googleConnected ? <GoogleCard onDone={() => refresh()} /> : null}
+      {plan && !(plan.calendarConnected ?? plan.googleConnected) ? <ConnectCard onDone={() => refresh()} /> : null}
 
       {!plan && !error ? (
         <Skeleton variant="timeline" />

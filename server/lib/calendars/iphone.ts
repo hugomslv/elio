@@ -1,0 +1,76 @@
+// L'agenda de l'iPhone (ELIO-51). Le serveur ne peut pas ouvrir le téléphone : l'app lui envoie une photo de l'agenda
+// (device_calendars) et recopie dans l'app Calendrier ce qu'Elio a créé (elio_events), voir lib/deviceSync.ts.
+// Pour le reste d'Elio, c'est un agenda comme les autres : tout se lit et s'écrit en base, sans réseau.
+
+import { db, unwrap } from "../db";
+import type { CalendarBusy, CalendarProvider } from "./types";
+
+/** Événement du téléphone, tel que l'app l'envoie. Instants en ms. */
+export type DeviceEvent = { id: string; title: string; start: number; end: number };
+
+export type ElioEventRow = { id: string; task_id: string | null; title: string; starts_at: string; ends_at: string };
+
+/** Préfixe des événements venus du téléphone, pour reconnaître les copies d'autres agendas. */
+const DEVICE_PREFIX = "iphone:";
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const slotKey = (b: { title: string; start: number; end: number }) => `${b.start}|${b.end}|${b.title.trim().toLowerCase()}`;
+
+/**
+ * Retire de `busy` les événements du téléphone déjà connus par une autre source : l'app Calendrier montre aussi les
+ * comptes Google, iCloud ou Outlook reliés à Elio et l'abonnement HyperPlanning. Un événement qui porte le titre
+ * d'un élément créé par Elio dans un autre agenda est sa copie, même décalée : la photo peut dater d'avant un
+ * déplacement, et l'ancien créneau resterait occupé.
+ */
+export function withoutCopies(busy: CalendarBusy[], others: CalendarBusy[]): CalendarBusy[] {
+  if (!others.length) return busy;
+  const slots = new Set(others.map(slotKey));
+  const byElio = new Set(others.filter((b) => b.kind === "flexible" || b.elioEventId).map((b) => b.title.trim().toLowerCase()));
+  return busy.filter((b) => !b.id.startsWith(DEVICE_PREFIX) || (!slots.has(slotKey(b)) && !byElio.has(b.title.trim().toLowerCase())));
+}
+
+export function iphoneProvider(owner: string): CalendarProvider {
+  return {
+    id: "iphone",
+
+    async listBusy(from, to) {
+      const [photo, own] = await Promise.all([
+        db().from("device_calendars").select("events").eq("owner", owner).maybeSingle().then(unwrap<{ events: DeviceEvent[] } | null>),
+        db()
+          .from("elio_events")
+          .select("*")
+          .eq("owner", owner)
+          .lt("starts_at", iso(to))
+          .gt("ends_at", iso(from))
+          .then(unwrap<ElioEventRow[]>),
+      ]);
+      return [
+        ...(photo?.events ?? [])
+          .filter((e) => e.start < to && e.end > from)
+          .map((e): CalendarBusy => ({ id: `${DEVICE_PREFIX}${e.id}:${e.start}`, title: e.title, kind: "fixed", start: e.start, end: e.end })),
+        ...own.map((r): CalendarBusy => {
+          const slot = { title: r.title, start: Date.parse(r.starts_at), end: Date.parse(r.ends_at) };
+          return r.task_id ? { id: r.task_id, kind: "flexible", ...slot } : { id: r.id, kind: "fixed", elioEventId: r.id, ...slot };
+        }),
+      ];
+    },
+
+    async createEvent({ title, start, end, taskId }) {
+      const row = unwrap<{ id: string }>(
+        await db().from("elio_events").insert({ owner, task_id: taskId ?? null, title, starts_at: iso(start), ends_at: iso(end) }).select("id").single(),
+      );
+      return row.id;
+    },
+
+    async updateEvent(eventId, { title, start, end }) {
+      const rows = unwrap<{ id: string }[]>(
+        await db().from("elio_events").update({ title, starts_at: iso(start), ends_at: iso(end) }).eq("owner", owner).eq("id", eventId).select("id"),
+      );
+      if (!rows.length) throw new Error("ce rendez-vous n'est plus dans l'agenda de ton iPhone");
+    },
+
+    async deleteEvent(eventId) {
+      unwrap(await db().from("elio_events").delete().eq("owner", owner).eq("id", eventId).select("id"));
+    },
+  };
+}

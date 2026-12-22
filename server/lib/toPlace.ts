@@ -50,8 +50,17 @@ export async function placeTask(ctx: Ctx, id: string, now = Date.now()): Promise
   return { placed: true, message: `« ${task.title} » : ${humanSlot(slot.start, tz)}.` };
 }
 
-/** Supprime une tâche à placer (elle n'a pas d'événement dans l'agenda). Faux si elle n'existe pas ou n'est plus à placer. */
+/**
+ * Supprime une tâche à placer (elle n'a pas d'événement dans l'agenda). Faux si elle n'existe pas ou n'est plus à placer.
+ * La copie d'un rappel de l'iPhone est seulement abandonnée : supprimée, elle reviendrait à la synchronisation suivante.
+ */
 export async function deleteUnplaced(ctx: Ctx, id: string): Promise<boolean> {
+  const task = await unplacedTask(ctx, id);
+  if (!task) return false;
+  if (task.reminder_id) {
+    const dropped = unwrap<TaskRow[]>(await db().from("tasks").update({ status: "dropped" }).eq("owner", ctx.userId).eq("id", id).eq("status", "todo").select());
+    return dropped.length > 0;
+  }
   const removed = unwrap<TaskRow[]>(
     await db().from("tasks").delete().eq("owner", ctx.userId).eq("id", id).eq("status", "todo").is("scheduled_start", null).is("gcal_event_id", null).select(),
   );

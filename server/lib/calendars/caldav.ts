@@ -4,7 +4,7 @@
 
 import { randomUUID } from "node:crypto";
 import { assertPublicHttps } from "../safeFetch";
-import { buildEvent, icsDate, parseBusy } from "./ics";
+import { buildEvent, ELIO_UID, icsDate, parseBusy } from "./ics";
 import type { CalendarProvider } from "./types";
 
 export const ICLOUD_ROOT = "https://caldav.icloud.com/";
@@ -184,7 +184,7 @@ export function icloudProvider(creds: IcloudCredentials, config: IcloudConfig): 
       return parseBusy(texts.flat(), from, to, "icloud");
     },
     async createEvent(input) {
-      const uid = `${randomUUID()}@elio`;
+      const uid = `${randomUUID()}${ELIO_UID}`;
       await put(uid, buildEvent({ ...input, uid }), true);
       return uid;
     },

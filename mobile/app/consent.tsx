@@ -32,7 +32,7 @@ export default function ConsentScreen() {
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 12 }]}>
+    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]}>
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <ElioMascot size={96} halo={false} />
@@ -62,7 +62,8 @@ export default function ConsentScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 24 },
-  body: { gap: 16, paddingBottom: 24 },
+  // La mascotte flotte vers le haut : la marge est dans la zone qui défile, sinon elle serait coupée.
+  body: { gap: 16, paddingTop: 16, paddingBottom: 24 },
   hero: { alignItems: "center", marginBottom: 12 },
   list: { gap: 14, paddingVertical: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 14 },

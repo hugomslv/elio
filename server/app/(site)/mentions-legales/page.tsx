@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { APP, LEGAL } from "@/lib/legal";
 import { pageMetadata } from "@/lib/site";
 import { Info } from "../_components/Info";
+import { SiteLink } from "../_components/SiteLink";
 
 export const metadata = pageMetadata("/mentions-legales", `Mentions légales · ${APP}`);
 
@@ -41,12 +41,12 @@ export default function LegalNotice() {
       <h2 id="donnees">Protection des données</h2>
       <p>
         Quelles données {APP} utilise, pourquoi, chez qui elles vont et comment les effacer : tout est dans la{" "}
-        <Link href="/confidentialite">page de confidentialité</Link>.
+        <SiteLink href="/confidentialite">page de confidentialité</SiteLink>.
       </p>
 
       <h2>Conditions et aide</h2>
       <p>
-        Les règles d&apos;utilisation sont dans les <Link href="/cgv">conditions</Link>. Une question ou un problème : <Link href="/aide">page d&apos;aide</Link>.
+        Les règles d&apos;utilisation sont dans les <SiteLink href="/cgv">conditions</SiteLink>. Une question ou un problème : <SiteLink href="/aide">page d&apos;aide</SiteLink>.
       </p>
 
       <h2>Propriété intellectuelle</h2>

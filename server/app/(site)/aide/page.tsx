@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { APP } from "@/lib/legal";
 import { pageMetadata } from "@/lib/site";
 import { Info } from "../_components/Info";
+import { SiteLink } from "../_components/SiteLink";
 
 /** Adresse de support demandée par Apple (App Review 1.5) : un moyen simple de nous écrire, et les questions courantes. */
 export const metadata = pageMetadata("/aide", `Aide · ${APP}`, `Une question ou un problème avec ${APP} ? Contact et réponses aux questions courantes.`);
@@ -46,13 +46,13 @@ export default function Help() {
       <h2 id="ia">Je ne veux plus que mes données aillent à l&apos;IA</h2>
       <p>
         Réglages, IA et confidentialité, « Retirer mon accord pour l&apos;IA ». L&apos;app ne marche pas sans IA : elle te redemandera ton accord
-        à l&apos;ouverture. Les détails sont dans la <Link href="/confidentialite#ia">page de confidentialité</Link>.
+        à l&apos;ouverture. Les détails sont dans la <SiteLink href="/confidentialite#ia">page de confidentialité</SiteLink>.
       </p>
 
       <h2 id="supprimer">Supprimer mon compte</h2>
       <p>
         Dans l&apos;app : Réglages, tout en bas, Zone sensible, « Supprimer mon compte », puis tape SUPPRIMER. Tout est effacé tout de suite et
-        pour de bon. Tu n&apos;as plus l&apos;app ? Connecte-toi sur <a href="/compte">Mon compte</a> et fais-le là, ou écris-nous depuis
+        pour de bon. Tu n&apos;as plus l&apos;app ? Connecte-toi sur <SiteLink href="/compte">Mon compte</SiteLink> et fais-le là, ou écris-nous depuis
         l&apos;adresse de ton compte.
       </p>
     </article>

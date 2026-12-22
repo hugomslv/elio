@@ -1,5 +1,6 @@
 // Client typé de l'API Elio (dossier server/). Chaque appel porte le jeton Supabase.
 
+import { DELETE_WORD } from "./accountDeletion";
 import { clearDeviceToken, readDeviceToken } from "./deviceToken";
 import { API_URL } from "./env";
 import { errorMessage } from "./errors";
@@ -154,4 +155,6 @@ export const api = {
   unlinkIcloud: () => request<CalendarsStatus>("/api/calendars/icloud", { method: "DELETE" }),
   outlookLink: () => request<{ url: string; expiresAt: string }>("/api/microsoft/link", { method: "POST" }),
   unlinkOutlook: () => request<CalendarsStatus>("/api/microsoft", { method: "DELETE" }),
+  /** Supprime définitivement le compte (ELIO-40) ; relançable après un échec partiel. */
+  deleteAccount: () => request<{ deleted: true }>("/api/account", { method: "DELETE", body: { confirm: DELETE_WORD } }),
 };

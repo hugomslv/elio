@@ -1,4 +1,4 @@
-// Section « À placer » de l'écran Aujourd'hui (ELIO-41) : les tâches qu'Elio n'a pas pu mettre dans
+// Section « À placer » de la to-do (ELIO-41) : les tâches qu'Elio n'a pas pu mettre dans
 // l'agenda (aucun créneau libre, ou aucun agenda relié). Repliable, visible seulement s'il y en a.
 
 import * as Haptics from "expo-haptics";

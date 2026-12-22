@@ -48,6 +48,7 @@ export default function TodayScreen() {
   const today = localIsoDate(now);
   // Le compteur de la carte suit la to-do complète : tâches, colis et réponses à valider.
   const count = todoCount(plan ? buildTodo(plan.tasks, mail?.parcels ?? [], mail?.drafts ?? [], today) : []);
+  // « À placer » vit dans la to-do : la carte reste là tant qu'il y en a, même si la journée est vide.
   const toPlace = plan?.toPlace?.length ?? 0;
 
   // La journée mêle rendez-vous et tâches ; une tâche se coche ici aussi (via useToday, pour la série).
@@ -114,7 +115,7 @@ export default function TodayScreen() {
 
       {!plan && !error ? (
         <Skeleton variant="timeline" />
-      ) : plan && !count.total && !items.length ? (
+      ) : plan && !count.total && !items.length && !toPlace ? (
         <Rise>
           <EmptyDay />
         </Rise>

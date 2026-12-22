@@ -15,7 +15,7 @@ import { EmptyState, ErrorBanner, FilterChips, Header, IconButton } from "../../
 import { ApiError, api } from "../../lib/api";
 import { matchesNote, tagsOf } from "../../lib/noteText";
 import { useNotes } from "../../lib/notes";
-import { matchesNoteFilter, mentionsPerson, noteFilterOptions, NOTES_ALL } from "../../lib/notesView";
+import { keepDictationRaw, matchesNoteFilter, mentionsPerson, noteFilterOptions, NOTES_ALL } from "../../lib/notesView";
 import { usePeople } from "../../lib/people";
 import { useNow } from "../../lib/useNow";
 import { font, glass, type, useTheme } from "../../theme";
@@ -88,22 +88,20 @@ export default function NotesScreen() {
     setCreateError(null);
     Keyboard.dismiss();
     try {
-      let id: string;
-      let tidied = true;
+      let path: string;
       try {
         const note = await api.voiceNote(text);
         upsert(note);
-        id = note.id;
+        path = `/note/${note.id}?voice=1`;
       } catch (err) {
-        if (!(err instanceof ApiError) || err.status === 0) throw err;
+        if (!(err instanceof ApiError) || !keepDictationRaw(err.status)) throw err;
         const note = await api.createNote({ text });
         upsert(note);
-        id = note.id;
-        tidied = false;
+        path = `/note/${note.id}?kept=${err.status}`;
       }
       setDraft(null);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.push(tidied ? `/note/${id}?voice=1` : `/note/${id}`);
+      router.push(path);
     } catch (err) {
       setCreateError(err instanceof ApiError ? err.message : "Impossible d'enregistrer la note. Ta dictée est gardée, réessaie.");
     } finally {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   filedLines,
+  keepDictationRaw,
+  keptRawNotice,
   filterGraphByGroup,
   frenchList,
   graphCountLabel,
@@ -121,5 +123,30 @@ describe("groupes du graphe", () => {
     expect(nodeStatsLabel({ links: 1, notes: 0 })).toBe("1 lien");
     expect(nodeStatsLabel({ links: 0, notes: 0 })).toBe("Aucun lien");
     expect(graphCountLabel(graph)).toBe("3 notes · 3 liens");
+  });
+});
+
+describe("dictée gardée telle quelle", () => {
+  it("garde la dictée brute seulement quand Elio ne peut pas la ranger", () => {
+    expect([402, 429, 500, 502, 504].map(keepDictationRaw)).toEqual([true, true, true, true, true]);
+    // Hors ligne, session expirée, requête refusée : pas d'enregistrement brut, la dictée reste dans le champ.
+    expect([0, 400, 401, 403, 404].map(keepDictationRaw)).toEqual([false, false, false, false, false]);
+  });
+
+  it("explique pourquoi la note n'a pas été rangée", () => {
+    expect(keptRawNotice(402)).toMatch(/essai est terminé.*telle quelle/);
+    expect(keptRawNotice(429)).toMatch(/Limite.*telle quelle/);
+    expect(keptRawNotice(503)).toBe("Elio n'a pas pu ranger cette note. Elle est enregistrée telle quelle.");
+    expect(keptRawNotice(Number.NaN)).toMatch(/telle quelle/);
+  });
+});
+
+describe("noteLinks sur un texte bizarre", () => {
+  it("ne plante pas et ignore les liens vides ou mal fermés", () => {
+    const weird = "[[]] [[ ]] [[|alias]] [[#Section]] [[a|b|c]] [[[[Neil]]]] ]] [[Maya\n]] [[<script>]] 🙂[[🙂]]";
+    const links = noteLinks(weird, people, notes);
+    expect(links.map((l) => l.target)).toEqual(["a", "Neil", "<script>", "🙂"]);
+    expect(links.find((l) => l.target === "Neil")?.item).toEqual({ type: "person", id: "p2", label: "Neil" });
+    expect(links.find((l) => l.target === "<script>")?.item).toBeNull();
   });
 });

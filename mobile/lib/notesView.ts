@@ -202,3 +202,22 @@ export function graphCountLabel(graph: { nodes: { type: "note" | "person" }[]; e
   const notes = graph.nodes.filter((n) => n.type === "note").length;
   return `${plural(notes, "note", "notes")} · ${plural(graph.edges.length, "lien", "liens")}`;
 }
+
+// ---------- Dictée : repli quand Elio ne peut pas ranger la note
+
+/**
+ * Faut-il garder la dictée telle quelle (POST /api/notes) quand POST /api/notes/voice échoue avec ce statut ?
+ * Oui si Elio ne peut pas la ranger : abonnement (402), limite (429), panne ou délai dépassé côté serveur (5xx).
+ * Non sinon : hors ligne (0) ou session expirée (401), l'enregistrement brut échouerait aussi ;
+ * une autre erreur 4xx est montrée telle quelle, la dictée reste dans le champ.
+ */
+export function keepDictationRaw(status: number): boolean {
+  return status === 402 || status === 429 || status >= 500;
+}
+
+/** Bandeau de la note quand la dictée a été gardée telle quelle, selon le statut renvoyé par Elio. */
+export function keptRawNotice(status: number): string {
+  if (status === 402) return "Ton essai est terminé : Elio n'a pas rangé cette note. Elle est enregistrée telle quelle.";
+  if (status === 429) return "Limite du moment atteinte : Elio n'a pas rangé cette note. Elle est enregistrée telle quelle.";
+  return "Elio n'a pas pu ranger cette note. Elle est enregistrée telle quelle.";
+}

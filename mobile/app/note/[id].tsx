@@ -15,7 +15,7 @@ import { ApiError, api } from "../../lib/api";
 import { frenchShortDate, localIsoDate } from "../../lib/format";
 import { activeLinkQuery, completeLink, editorTitle, isEmptyNote, resolveLink, splitSegments, suggestLinks } from "../../lib/noteText";
 import { useNotes } from "../../lib/notes";
-import { filedLines, frenchList, type FiledLine } from "../../lib/notesView";
+import { filedLines, frenchList, keptRawNotice, type FiledLine } from "../../lib/notesView";
 import { usePeople } from "../../lib/people";
 import { serialize } from "../../lib/serial";
 import type { LinkedItem, NoteDetail } from "../../lib/types";
@@ -139,7 +139,8 @@ export default function NoteScreen() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
   // voice=1 : la note vient d'être dictée et rangée par Elio (titre trouvé par lui).
-  const { id, voice } = useLocalSearchParams<{ id: string; voice?: string }>();
+  // kept=<statut> : dictée gardée telle quelle, Elio n'a pas pu la ranger (abonnement, limite, panne).
+  const { id, voice, kept } = useLocalSearchParams<{ id: string; voice?: string; kept?: string }>();
   const { notes, refresh: refreshNotes, upsert, remove } = useNotes();
   const { people, refresh: refreshPeople } = usePeople();
   const keyboard = useKeyboardHeight();
@@ -351,7 +352,7 @@ export default function NoteScreen() {
 
   const segments = splitSegments(text);
   const filed = filedLines(links.outgoing, tags);
-  const meta = [voice ? "Note dictée" : "Note", createdAt ? noteDay(createdAt) : null, saveState === "idle" ? null : SAVE_LABELS[saveState]]
+  const meta = [voice || kept ? "Note dictée" : "Note", createdAt ? noteDay(createdAt) : null, saveState === "idle" ? null : SAVE_LABELS[saveState]]
     .filter(Boolean)
     .join(" · ");
 
@@ -369,6 +370,13 @@ export default function NoteScreen() {
             <Icon name="spark" size={14} color={p.accent} />
             <Eyebrow>Titre trouvé par Elio</Eyebrow>
           </View>
+        ) : null}
+        {kept ? (
+          <Card style={styles.kept}>
+            <Text style={[type.footnote, { color: p.ink2 }]} accessibilityLiveRegion="polite">
+              {keptRawNotice(Number(kept))}
+            </Text>
+          </Card>
         ) : null}
         <TextInput
           value={title}
@@ -486,6 +494,7 @@ export default function NoteScreen() {
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 140 },
   top: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20 },
+  kept: { marginBottom: 14, paddingVertical: 12 },
   found: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
   title: { fontFamily: font.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, paddingVertical: 2 },
   body: { fontFamily: font.regular, fontSize: 17, lineHeight: 27, minHeight: 120, marginTop: 14, paddingTop: 0 },

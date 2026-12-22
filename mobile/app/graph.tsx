@@ -21,7 +21,7 @@ import { openLinked } from "../components/LinkedList";
 import { Button, Card, EmptyState, ErrorBanner, Eyebrow, FilterChips, IconButton, Title } from "../components/ui";
 import { ElioMascot } from "../components/ElioMascot";
 import { ApiError, api } from "../lib/api";
-import { fitTransform, graphBounds, hitTest, layoutGraph, nodeRadius, zoomAt, type Point, type Transform } from "../lib/graphLayout";
+import { fitTransform, graphBounds, hitTest, LABEL_DROP, LABEL_SIZE, labelWidth, layoutGraph, nodeRadius, zoomAt, type Point, type Transform } from "../lib/graphLayout";
 import { useNotes } from "../lib/notes";
 import {
   filterGraphByGroup,
@@ -36,13 +36,22 @@ import {
   type GraphGroup,
   type GraphGroupFilter,
 } from "../lib/notesView";
-import type { Graph } from "../lib/types";
+import type { Graph, GraphNode } from "../lib/types";
 import { font, type, useTheme, type Palette } from "../theme";
 
 /** À partir de ce zoom, toutes les notes affichent leur titre (avant : seulement les plus reliées). */
 const NOTE_LABEL_ZOOM = 1.2;
 
+/** Marge autour du graphe cadré, noms compris. */
+const FIT_MARGIN = 24;
+
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+
+/** Nom écrit sous un nœud ; null pour une note peu reliée tant qu'on n'a pas zoomé. */
+function nodeLabel(n: GraphNode, allNotes: boolean): string | null {
+  if (n.type === "person") return clip(n.label, 22);
+  return allNotes || n.weight >= 2 ? clip(n.label, 26) : null;
+}
 
 /** Couleur d'un nœud : cyan pour les projets, violet pour l'école, gris pour les personnes et le reste. */
 function groupColor(group: GraphGroup | undefined, p: Palette): string {
@@ -57,6 +66,7 @@ const GraphDrawing = memo(function GraphDrawing({
   selected,
   p,
   noteLabels,
+  left,
 }: {
   graph: Graph;
   positions: Map<string, Point>;
@@ -64,6 +74,8 @@ const GraphDrawing = memo(function GraphDrawing({
   selected: string | null;
   p: Palette;
   noteLabels: boolean;
+  /** Bord gauche du graphe cadré. */
+  left: number;
 }) {
   const edges = graph.edges.map((e, i) => {
     const a = positions.get(e.from);
@@ -100,22 +112,24 @@ const GraphDrawing = memo(function GraphDrawing({
   const labels = graph.nodes.map((n) => {
     const pos = positions.get(n.id);
     if (!pos) return null;
-    const person = n.type === "person";
     const sel = n.id === selected;
-    if (!sel && !person && !noteLabels && n.weight < 2) return null;
+    const label = nodeLabel(n, noteLabels || sel);
+    if (!label) return null;
     const r = nodeRadius(n);
+    // Trop près du bord gauche du graphe, le nom du nœud choisi passe à droite de l'anneau.
+    const right = sel && pos.x - r - 14 - labelWidth(label) < left;
     return (
       <SvgText
         key={n.id}
         // Le nœud choisi a son nom à gauche de l'anneau, les autres sous le point (maquette).
-        x={sel ? pos.x - r - 14 : pos.x}
-        y={sel ? pos.y + 4 : pos.y + r + 15}
-        fontSize={12}
+        x={sel ? (right ? pos.x + r + 14 : pos.x - r - 14) : pos.x}
+        y={sel ? pos.y + 4 : pos.y + r + LABEL_DROP}
+        fontSize={LABEL_SIZE}
         fontFamily={sel ? font.semibold : font.medium}
         fill={sel ? p.ink : p.ink2}
-        textAnchor={sel ? "end" : "middle"}
+        textAnchor={sel ? (right ? "start" : "end") : "middle"}
       >
-        {clip(n.label, person ? 22 : 26)}
+        {label}
       </SvgText>
     );
   });
@@ -189,9 +203,17 @@ export default function GraphScreen() {
   const bottom = insets.bottom + 110;
   const fit = useCallback(() => {
     if (!graph || !positions || !size) return;
-    const f = fitTransform(graphBounds(graph.nodes, positions), size.width, size.height - top - bottom, 40);
-    setT({ ...f, y: f.y + top });
+    // Le cadre compte les noms, sinon ceux du bord sont coupés ; ceux de toutes les notes si le zoom obtenu les affiche.
+    const frame = (allNotes: boolean) =>
+      fitTransform(graphBounds(graph.nodes, positions, (n) => nodeLabel(n, allNotes)), size.width, size.height - top - bottom, FIT_MARGIN);
+    const f = frame(false);
+    const fitted = f.k >= NOTE_LABEL_ZOOM ? frame(true) : f;
+    setT({ ...fitted, y: fitted.y + top });
   }, [graph, positions, size, top, bottom]);
+  const left = useMemo(
+    () => (graph && positions ? graphBounds(graph.nodes, positions, (n) => nodeLabel(n, false)).minX : 0),
+    [graph, positions],
+  );
 
   // Recadre quand la disposition change (premier calcul, ou groupes connus après le chargement des notes).
   useEffect(() => {
@@ -247,7 +269,7 @@ export default function GraphScreen() {
             <Svg width={size.width} height={size.height}>
               {shown && positions && t ? (
                 <G transform={`translate(${t.x} ${t.y}) scale(${t.k})`}>
-                  <GraphDrawing graph={shown} positions={positions} groups={groups} selected={selected} p={p} noteLabels={t.k >= NOTE_LABEL_ZOOM} />
+                  <GraphDrawing graph={shown} positions={positions} groups={groups} selected={selected} p={p} noteLabels={t.k >= NOTE_LABEL_ZOOM} left={left} />
                 </G>
               ) : null}
             </Svg>

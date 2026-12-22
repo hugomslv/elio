@@ -40,7 +40,7 @@
         {
           "photosPermission": "Elio ouvre ta photothèque pour ajouter des photos et des souvenirs à tes fiches.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. L'audio n'est pas gardé."
         }
       ],
       [
@@ -97,6 +97,16 @@
           ],
           "androidMultiIntentFilters": [
             "image/*"
+          ]
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. L'audio n'est pas gardé.",
+          "speechRecognitionPermission": "Elio utilise la reconnaissance vocale d'Apple pour transformer ta voix en texte et ranger ce que tu lui dis.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
           ]
         }
       ],

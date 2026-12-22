@@ -17,6 +17,7 @@ const UNIQUE: Record<string, string[][]> = {
   mail_messages: [["owner", "gmail_id"]],
   parcels: [["owner", "dedupe_key"]],
   mail_drafts: [["mail_id"]],
+  site_chat_visitors: [["day", "visitor"]],
 };
 
 const DEFAULTS: Record<string, Row> = {

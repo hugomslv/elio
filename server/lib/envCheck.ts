@@ -1,6 +1,8 @@
 // Liste des variables d'environnement du serveur et vérification de leur présence et de leur forme.
 // Pur : ne lit que l'objet qu'on lui donne. Aucun message ne contient jamais une valeur.
 
+import { demoCodeProblem, demoEmailProblem } from "./demoAccess-core.ts";
+
 export type EnvSource = Record<string, string | undefined>;
 
 /** requis : Elio ne démarre pas sans. fonction : une fonction précise est coupée. facultatif : valeur par défaut. */
@@ -125,6 +127,12 @@ export const ENV_GROUPS: EnvGroup[] = [
         check: (v) => (v.endsWith(".apps.googleusercontent.com") ? null : "doit finir par .apps.googleusercontent.com"),
       },
       { name: "GOOGLE_CLIENT_SECRET", where: "Google Cloud > Google Auth Platform > Clients > ton client", check: prefix("GOCSPX-") },
+      {
+        name: "GMAIL_ENABLED",
+        where: "1 pour ouvrir Gmail (courrier, colis, réponses), vide tant que Google n'a pas validé l'accès aux mails",
+        optional: true,
+        check: onOff,
+      },
       // Le jeton Google est chiffré en base (exigence de Google) : sans clé, on refuse de relier Google.
       SECRET_KEY,
     ],
@@ -220,6 +228,19 @@ export const ENV_GROUPS: EnvGroup[] = [
       { name: "MONTHLY_COST_LIMIT_USD", where: "défaut 3 USD par mois et par personne", optional: true, check: positiveNumber },
       { name: "EXPO_ACCESS_TOKEN", where: "seulement si « Enhanced security for push notifications » est activé sur expo.dev", optional: true },
       { name: "APP_TIMEZONE", where: "défaut Europe/Zurich", optional: true },
+      // Ici et pas dans un groupe à part : /api/health, public, ne doit pas dire que cet accès existe.
+      {
+        name: "DEMO_ACCOUNT_EMAIL",
+        where: "adresse du compte donné à l'examinateur d'Apple (docs/mise-en-route.md, étape 13) ; vide = accès fermé",
+        optional: true,
+        check: demoEmailProblem,
+      },
+      {
+        name: "DEMO_ACCOUNT_CODE",
+        where: "code fixe de ce compte, 8 chiffres au hasard (docs/mise-en-route.md, étape 13) ; vide = accès fermé",
+        optional: true,
+        check: demoCodeProblem,
+      },
     ],
   },
 ];

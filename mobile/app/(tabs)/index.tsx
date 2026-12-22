@@ -16,6 +16,7 @@ import { ProgressBar } from "../../components/ProgressBar";
 import { Rise } from "../../components/Rise";
 import { Skeleton } from "../../components/Skeleton";
 import { NowMarker, TimelineRow } from "../../components/TimelineRow";
+import { ToPlaceSection } from "../../components/ToPlaceSection";
 import { Card, ErrorBanner, Eyebrow, SectionLabel, Title } from "../../components/ui";
 import { api, ApiError } from "../../lib/api";
 import { useChat } from "../../lib/chat";
@@ -224,6 +225,9 @@ export default function TodayScreen() {
           </View>
         </>
       ) : null}
+
+      {/* Tâches sans créneau (ELIO-41) : visibles seulement s'il y en a. */}
+      <ToPlaceSection today={today} />
 
       {events.length ? (
         <View style={styles.section}>

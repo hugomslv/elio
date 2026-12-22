@@ -183,6 +183,13 @@ export const ENV_GROUPS: EnvGroup[] = [
         check: (v) => (/^https:\/\/(apps\.apple\.com\/.+\/id\d+|testflight\.apple\.com\/join\/\w+)/.test(v) ? null : "doit être un lien apps.apple.com/.../id123 ou testflight.apple.com/join/..."),
       },
       { name: "SITE_CHAT_DAILY_LIMIT", where: "réponses de l'IA par jour dans le chat du site, ex. 100 (migration 017 requise)", optional: true, check: count },
+      {
+        name: "PRICE_TEST",
+        where: "prix à tester sur /offre, ex. 5 ou 5,10 (migration 020 requise, voir docs/test-de-prix.md)",
+        optional: true,
+        // Mêmes montants que PRICES_ALLOWED (lib/price-test.ts) : ce fichier tourne aussi sans Next, donc sans import.
+        check: (v) => (/^\s*(3|5|8|10)\s*(,\s*(3|5|8|10)\s*)*$/.test(v) ? null : "montants acceptés : 3, 5, 8 et 10, séparés par des virgules"),
+      },
       { name: "LANDING_EXPERIMENT", where: "1 pour lancer le test A/B", optional: true, check: onOff },
       {
         name: "LANDING_AB_SALT",

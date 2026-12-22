@@ -15,7 +15,7 @@ export type SectionId = "hero" | "comment" | "benefices" | "etudiants" | "faq" |
 export type CtaId = "telecharger_entete" | "telecharger_hero" | "telecharger_final" | "telecharger_elio" | "entete" | "elio" | "hero" | "hero_secondaire" | "cta_final" | "prix_mensuel" | "prix_annuel";
 
 /** Où le formulaire de liste d'attente est posé. */
-export type FormPlacement = "hero" | "section" | "cta_final";
+export type FormPlacement = "hero" | "section" | "cta_final" | "offre";
 
 export type SignupError = "invalide" | "debit" | "serveur" | "reseau";
 

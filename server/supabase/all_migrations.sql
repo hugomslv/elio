@@ -1,7 +1,7 @@
 -- Fichier généré par `npm run migrations:bundle` (server/scripts/bundle-migrations.ts) : ne pas modifier à la main.
 -- Toutes les migrations d'Elio dans l'ordre, pour un projet Supabase neuf :
 -- colle tout ce fichier dans Supabase > SQL Editor > New query, puis Run.
--- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql
+-- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql, 020_price_test.sql
 
 -- ===== 001_init.sql =====
 
@@ -894,3 +894,25 @@ alter table device_calendars enable row level security;
 alter table elio_events enable row level security;
 revoke all on table device_calendars from anon, authenticated;
 revoke all on table elio_events from anon, authenticated;
+
+-- ===== 020_price_test.sql =====
+
+-- Test de prix du site public (/offre, voir docs/test-de-prix.md). Aucun paiement.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+-- Une ligne par affichage ou réponse, sans rien qui désigne la personne (ni e-mail, ni IP, ni identifiant).
+create table if not exists price_test_answers (
+  id bigint generated always as identity primary key,
+  price_chf numeric(5, 2) not null,
+  answer text not null check (answer in ('vue', 'oui', 'non', 'raison')),
+  reason text,
+  source text,
+  created_at timestamptz not null default now()
+);
+
+-- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
+alter table price_test_answers enable row level security;
+revoke all on table price_test_answers from anon, authenticated;
+
+-- Prix auquel la personne a dit oui avant de laisser son adresse. Vide pour une inscription normale.
+alter table waitlist add column if not exists price_chf numeric(5, 2);

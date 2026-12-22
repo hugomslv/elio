@@ -18,9 +18,12 @@ export const HONEYPOT = "site_web";
  */
 export const CONSENT_TEXTS = {
   "2026-12": "En t'inscrivant, tu acceptes de recevoir par e-mail l'annonce de l'ouverture d'Elio. Rien d'autre. Pour te retirer de la liste, il suffit de répondre à cet e-mail ou de nous écrire.",
+  "2026-12-prix": "En laissant ton adresse, tu acceptes de recevoir par e-mail l'annonce de l'ouverture d'Elio, une proposition de l'essayer avant et une ou deux questions sur ton avis. Rien d'autre. Ce n'est pas une commande : tu ne paies rien et tu ne t'engages à rien. Pour te retirer de la liste, il suffit de répondre à cet e-mail ou de nous écrire.",
 } as const;
 export type ConsentVersion = keyof typeof CONSENT_TEXTS;
 export const CONSENT_VERSION: ConsentVersion = "2026-12";
 export const CONSENT_TEXT = CONSENT_TEXTS[CONSENT_VERSION];
+/** Texte de la page /offre (test de prix). */
+export const PRICE_CONSENT_VERSION: ConsentVersion = "2026-12-prix";
 
-export type WaitlistBody = { email: string; consent: ConsentVersion; variant: Variant | null } & Attribution & { [HONEYPOT]?: string };
+export type WaitlistBody = { email: string; consent: ConsentVersion; variant: Variant | null; price?: number } & Attribution & { [HONEYPOT]?: string };

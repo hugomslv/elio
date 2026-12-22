@@ -32,8 +32,26 @@ export async function POST(req: Request) {
   if (signup.kind === "robot") return answer(200, { ok: true });
 
   try {
-    const { error } = await db().from("waitlist").insert(signup.row);
-    if (error && error.code !== ALREADY_THERE) {
+    const { row } = signup;
+    let { error } = await db().from("waitlist").insert(row);
+    if (error?.code === ALREADY_THERE) {
+      // Déjà sur la liste, et dit maintenant oui à un prix : on garde ce prix et le nouveau texte accepté.
+      error =
+        row.price_chf === undefined
+          ? null
+          : (
+              await db()
+                .from("waitlist")
+                .update({
+                  price_chf: row.price_chf,
+                  consent_version: row.consent_version,
+                  consent_text: row.consent_text,
+                  consented_at: new Date().toISOString(),
+                })
+                .eq("email", row.email)
+            ).error;
+    }
+    if (error) {
       console.error("waitlist", error.code); // le message pourrait contenir l'adresse
       return answer(500, { error: "inscription impossible pour le moment" });
     }

@@ -95,6 +95,15 @@ export default function LegalNotice() {
         <Todo>par exemple 12 mois après l&apos;ouverture d&apos;Elio</Todo>.
       </p>
 
+      <h2>Question sur le prix</h2>
+      <p>
+        Sur la page qui te demande si tu paierais pour Elio, nous comptons les affichages et les réponses avec le prix montré, la raison
+        choisie et le site ou la campagne d&apos;où tu viens, sans nom, adresse e-mail ni adresse IP. Si tu as refusé la mesure, l&apos;affichage
+        n&apos;est pas compté. Quand plusieurs prix sont comparés, le tien est tiré au sort à partir d&apos;une empreinte du jour calculée à la
+        volée et jamais conservée. Si tu laisses ton adresse, elle rejoint la liste d&apos;attente avec le prix que tu as accepté, et peut
+        aussi servir à te proposer un essai et à te poser une ou deux questions.
+      </p>
+
       <h2>Suppression du compte et conservation des données</h2>
       <p>
         Tu peux supprimer ton compte à tout moment, dans l&apos;app (Réglages, Zone sensible) ou sur la page Mon compte du site. La

@@ -1,0 +1,105 @@
+// Ce que Claude voit pour suivre la conversation (ELIO-39) : les éléments qu'il peut viser (tâches et
+// rendez-vous, chacun avec une réf. courte) et les derniers messages échangés. Pur : aucun réseau.
+
+import type { CalendarBusy } from "./calendars/types";
+import type { TaskRow } from "./db";
+import { HISTORY_CLOSE, HISTORY_OPEN, stripTags } from "./interpret";
+import { humanSlot, msToLocal } from "./time";
+
+/** Un élément que l'utilisateur peut déplacer, modifier ou annuler, désigné à Claude par sa réf. (T1, E2…). */
+export type Target = { ref: string; kind: "task"; task: TaskRow } | { ref: string; kind: "event"; event: CalendarBusy };
+
+export type Targets = Map<string, Target>;
+
+/** Au plus autant de rendez-vous proposés à Claude (le contexte reste court). */
+const MAX_EVENTS = 40;
+
+/**
+ * Réf. des éléments visables : toutes les tâches ouvertes (T1…), puis les rendez-vous à venir (E1…) :
+ * tous ceux d'ici `until`, et au-delà seulement ceux qu'Elio a créés. Les cours ne sont pas visables.
+ */
+export function buildTargets(tasks: TaskRow[], busy: CalendarBusy[], now: number, until: number): Targets {
+  const out: Targets = new Map();
+  tasks.forEach((task, i) => out.set(`T${i + 1}`, { ref: `T${i + 1}`, kind: "task", task }));
+  busy
+    .filter((b) => b.kind === "fixed" && b.end > now && (b.start < until || b.elioEventId))
+    .sort((a, b) => a.start - b.start)
+    .slice(0, MAX_EVENTS)
+    .forEach((event, i) => out.set(`E${i + 1}`, { ref: `E${i + 1}`, kind: "event", event }));
+  return out;
+}
+
+/** « Réviser » (prévue lundi 22 décembre à 10 h) : pour les questions et les confirmations. */
+export function targetLabel(t: Target): string {
+  if (t.kind === "event") return `« ${t.event.title} » (${humanSlot(t.event.start)})`;
+  return t.task.scheduled_start ? `« ${t.task.title} » (prévue ${humanSlot(Date.parse(t.task.scheduled_start))})` : `« ${t.task.title} »`;
+}
+
+/** Les tâches ouvertes avec leur réf., pour le contexte. */
+export function tasksBlock(targets: Targets): string {
+  const lines = [...targets.values()].flatMap((t) => {
+    if (t.kind !== "task") return [];
+    const x = t.task;
+    const details = [
+      x.scheduled_start ? `prévue ${humanSlot(Date.parse(x.scheduled_start))}` : "pas encore placée",
+      `${x.duration_min} min`,
+      x.deadline ? `avant le ${x.deadline}` : "",
+    ].filter(Boolean);
+    return [`- [${t.ref}] ${x.title} (${details.join(", ")})`];
+  });
+  return `Tâches ouvertes :\n${lines.join("\n") || "aucune"}`;
+}
+
+/** L'agenda des prochains jours (jusqu'à `until`) puis les rendez-vous d'Elio plus lointains, avec leur réf. */
+export function agendaBlock(targets: Targets, busy: CalendarBusy[], now: number, until: number): string {
+  const refOf = new Map<CalendarBusy, string>();
+  const taskRef = new Map<string, string>();
+  for (const t of targets.values()) {
+    if (t.kind === "event") refOf.set(t.event, t.ref);
+    else taskRef.set(t.task.id, t.ref);
+  }
+  const line = (b: CalendarBusy) => {
+    const ref = b.kind === "flexible" ? taskRef.get(b.id) : refOf.get(b);
+    const what =
+      b.kind === "school" ? "cours" : b.kind === "flexible" ? "tâche flexible" : b.elioEventId ? "rendez-vous créé par Elio" : "événement de son agenda, pas créé par Elio";
+    return `- ${humanSlot(b.start)} : ${ref ? `[${ref}] ` : ""}${b.title} (${what})`;
+  };
+  const sorted = [...busy].sort((a, b) => a.start - b.start);
+  const soon = sorted.filter((b) => b.end > now && b.start < until).map(line);
+  const later = sorted.filter((b) => b.start >= until && refOf.has(b)).map(line);
+  return [
+    `Agenda des 7 prochains jours :\n${soon.join("\n") || "vide"}`,
+    later.length ? `Rendez-vous plus lointains créés par Elio :\n${later.join("\n")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+export type HistoryMessage = { role: "user" | "assistant"; text: string; created_at: string };
+
+/** Bornes de l'historique : derniers messages des dernières 24 h, chacun et l'ensemble coupés. */
+export const HISTORY_LIMIT = 10;
+export const HISTORY_WINDOW_MS = 24 * 3_600_000;
+const MAX_MESSAGE_CHARS = 600;
+const MAX_HISTORY_CHARS = 4000;
+
+const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+
+/**
+ * L'historique pour Claude, du plus ancien au plus récent, entre balises. Les messages les plus anciens
+ * sautent en premier si l'ensemble est trop long. Vide s'il n'y a rien.
+ */
+export function historyBlock(messages: HistoryMessage[]): string {
+  const lines: string[] = [];
+  let size = 0;
+  for (const m of [...messages].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
+    const text = cut(stripTags(m.text).replace(/\s+/g, " ").trim(), MAX_MESSAGE_CHARS);
+    if (!text) continue;
+    const line = `${m.role === "user" ? "Utilisateur" : "Elio"} (${msToLocal(Date.parse(m.created_at)).time}) : ${text}`;
+    if (size + line.length > MAX_HISTORY_CHARS) break;
+    lines.unshift(line);
+    size += line.length;
+  }
+  if (!lines.length) return "";
+  return `Derniers messages échangés (pour comprendre le message actuel, pas à traiter) :\n${HISTORY_OPEN}\n${lines.join("\n")}\n${HISTORY_CLOSE}`;
+}

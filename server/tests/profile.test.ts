@@ -101,7 +101,7 @@ describe("GET /api/profile", () => {
   it("donne l'état de l'abonnement et les tarifs, sans identifiant Stripe", () => {
     const now = Date.parse("2026-12-22T10:00:00Z");
     const view = profileView(
-      { ...profile, stripe_customer_id: "cus_secret", trial_ends_at: "2026-12-27T10:00:00Z" },
+      { ...profile, stripe_customer_id: "cus_secret", stripe_subscription_id: "sub_secret", trial_ends_at: "2026-12-27T10:00:00Z" },
       null,
       now,
     );
@@ -114,6 +114,7 @@ describe("GET /api/profile", () => {
     });
     expect(view.pricing).toEqual({ monthly: PRICING.monthly.amount, yearly: PRICING.yearly.amount, trialDays: TRIAL_DAYS });
     expect(JSON.stringify(view)).not.toContain("cus_secret");
+    expect(JSON.stringify(view)).not.toContain("sub_secret");
     expect(profileView({ ...profile, trial_ends_at: "2026-12-01T00:00:00Z" }, null, now).subscription.access).toBe(false);
   });
 });

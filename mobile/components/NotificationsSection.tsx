@@ -30,11 +30,16 @@ export function NotificationsSection({ morningTime }: { morningTime: string | nu
     if (perm && !perm.canAskAgain) return Linking.openSettings();
     setBusy(true);
     try {
-      const ok = await requestAndRegister();
-      if (!ok) Alert.alert("Notifications", "Les notifications ne sont pas activées. Tu peux les autoriser dans les réglages du téléphone.");
+      await requestAndRegister().catch(() => false);
+      // On juge sur l'autorisation relue : l'enregistrement du jeton peut échouer (simulateur, Expo Go) alors que
+      // l'autorisation est bien donnée.
+      const next = await readPermission().catch(() => null);
+      if (next) setPerm(next);
+      if (!next || !(next.granted || next.provisional)) {
+        Alert.alert("Notifications", "Les notifications ne sont pas activées. Tu peux les autoriser dans les réglages du téléphone.");
+      }
     } finally {
       setBusy(false);
-      load();
     }
   };
 

@@ -269,7 +269,7 @@ function DraftCard({ draft, onChanged, onGone }: { draft: MailDraft; onChanged: 
             />
             <Button label="Modifier" kind="glass" onPress={() => setEditing(true)} disabled={!!busy} />
             <View style={{ flex: 1 }} />
-            <IconButton icon="trash" label="Jeter cette réponse" color={p.ink3} onPress={discard} busy={busy === "discard"} />
+            <IconButton icon="trash" label="Jeter cette réponse" color={p.ink3} onPress={() => !busy && discard()} busy={busy === "discard"} />
           </>
         )}
       </View>

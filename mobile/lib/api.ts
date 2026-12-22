@@ -6,7 +6,7 @@ import { errorMessage } from "./errors";
 import { forgetDevice, once } from "./forgetDevice";
 import { supabase } from "./supabase";
 import type { Agenda } from "./agenda";
-import type { ShareBody, ShareResult } from "./shareLogic";
+import type { SavedItem, ShareBody, ShareResult } from "./shareLogic";
 import type {
   CalendarProvider,
   CalendarsStatus,
@@ -105,7 +105,8 @@ export const api = {
   agenda: (start: string, days: number) =>
     request<Agenda>(`/api/agenda?start=${encodeURIComponent(start)}&days=${days}`),
   setTaskDone: (id: string, done: boolean) => request<{ ok: true }>("/api/tasks", { method: "POST", body: { id, done } }),
-  send: (text: string) => request<{ reply: string }>("/api/message", { method: "POST", body: { text } }),
+  /** `saved` : ce qu'Elio a rangé (absent sur un serveur d'avant ELIO-37). */
+  send: (text: string) => request<{ reply: string; saved?: SavedItem[] }>("/api/message", { method: "POST", body: { text } }),
   /** Message, capture ou lien partagé depuis iOS (ELIO-19). */
   share: (body: ShareBody) => request<ShareResult>("/api/share", { method: "POST", body }),
   people: () => request<Person[]>("/api/people"),

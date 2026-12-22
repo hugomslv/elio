@@ -15,6 +15,7 @@ import { api, ApiError } from "./api";
 import { SITE_URL } from "./env";
 import { chatNotice, errorMessage } from "./errors";
 import { usePeople } from "./people";
+import type { SavedItem } from "./shareLogic";
 import { useToday } from "./today";
 
 export type ChatMessage = {
@@ -25,14 +26,17 @@ export type ChatMessage = {
   action?: { label: string; url: string };
 };
 
+/** Issue d'un envoi : la réponse d'Elio et ce qu'il a rangé, ou l'avis d'erreur affiché. */
+export type SendOutcome = { ok: true; reply: string; saved: SavedItem[] } | { ok: false; error: string };
+
 type ChatState = {
   messages: ChatMessage[];
   thinking: boolean;
   /** Texte en cours dans la zone de saisie (partagé pour pouvoir la préremplir). */
   draft: string;
   setDraft: Dispatch<SetStateAction<string>>;
-  /** Envoie un message ; renvoie false en cas d'échec (le texte peut être rendu à l'utilisateur). */
-  send: (text: string) => Promise<boolean>;
+  /** Envoie un message ; en cas d'échec (ok: false), le texte peut être rendu à l'utilisateur. */
+  send: (text: string) => Promise<SendOutcome>;
 };
 
 const KEEP = 12; // échanges affichés : les plus récents
@@ -60,24 +64,25 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const push = useCallback((m: ChatMessage) => setMessages((list) => [...list, m].slice(-KEEP)), []);
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string): Promise<SendOutcome> => {
       const clean = text.trim();
-      if (!clean) return false;
+      if (!clean) return { ok: false, error: "Message vide." };
       push(msg({ from: "me", text: clean }));
       setThinking(true);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       try {
-        const { reply } = await api.send(clean);
+        const { reply, saved = [] } = await api.send(clean);
         push(msg({ from: "elio", text: reply }));
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         // Elio a pu planifier une tâche ou retenir quelqu'un : on recharge les deux.
         refresh();
         refreshPeople();
-        return true;
+        return { ok: true, reply, saved };
       } catch (err) {
-        push(noticeFor(err));
+        const notice = noticeFor(err);
+        push(notice);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        return false;
+        return { ok: false, error: notice.text };
       } finally {
         setThinking(false);
       }

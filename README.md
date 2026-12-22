@@ -297,6 +297,16 @@ par Claude Haiku, qui trouve le titre, relie les personnes et notes **existantes
 la note est ensuite créée comme les autres (liens recalculés). Comme un message : abonnement requis, plafonds appliqués,
 coût compté (`usage.kind = 'note'`, migration 012). Si Claude ne rend rien d'utilisable, le texte dicté est gardé tel quel.
 
+## Apps de l'iPhone : Calendrier, Rappels, Contacts (ELIO-51)
+
+Sans Google ni mot de passe : l'accès est donné sur le téléphone, et c'est l'app qui synchronise à chaque ouverture.
+
+- `POST /api/device/sync` reçoit la photo de l'agenda, les rappels et ce que l'utilisateur a changé dans les événements d'Elio ; il
+  renvoie ce qui doit figurer sur le téléphone. L'app compare et corrige, donc une synchronisation rejouée ne crée pas de doublon.
+- Côté serveur, l'iPhone est un agenda comme les autres (`lib/calendars/iphone.ts`). Côté app, seul `lib/iphoneDevice.ts` touche
+  aux modules natifs ; il passe par `expo-calendar/legacy`, la seule version qui marche dans Expo Go au SDK 58.
+- `POST /api/device/birthdays` crée ou complète les fiches avec le nom et la date, rien d'autre.
+
 ## Autres agendas : iCloud et Outlook (ELIO-26)
 
 Elio lit tous les agendas reliés (Google, iCloud, Outlook, plus HyperPlanning) pour trouver les créneaux libres et prévenir des conflits,

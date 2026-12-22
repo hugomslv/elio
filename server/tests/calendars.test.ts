@@ -85,9 +85,9 @@ describe("état des agendas pour l'app", () => {
       google: { connected: true },
       accounts: [{ provider: "icloud", account: "icloud@exemple.ch", primary: true }],
       hyperplanningConnected: false,
-      available: { icloud: true, outlook: false },
+      available: { icloud: true, outlook: false, iphone: true },
     });
-    expect(calendarsView(false, true, [], {}).available).toEqual({ icloud: false, outlook: false });
+    expect(calendarsView(false, true, [], {}).available).toEqual({ icloud: false, outlook: false, iphone: true });
   });
 });
 

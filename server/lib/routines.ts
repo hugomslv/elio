@@ -4,7 +4,7 @@
 import { connectedProfiles, connectedProfilesPage, db, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { checkReceipts, notify, type ReceiptsReport } from "./push";
 import { morningMail } from "./mail";
-import { applyMoves, coverTasks, loadBusy, loadCtx, openTasks, SCHOOL_UNAVAILABLE, toFlex, type Ctx } from "./orchestrator";
+import { applyMoves, calendarsOf, coverTasks, NO_CALENDAR, loadBusy, loadCtx, openTasks, SCHOOL_UNAVAILABLE, toFlex, type Ctx } from "./orchestrator";
 import { rollover } from "./planner";
 import { toPlaceLine, unplaced } from "./toPlace";
 import { recordLeftovers } from "./streak";
@@ -102,6 +102,11 @@ export async function eveningRollover(ctx: Ctx, now = Date.now(), today = todayL
   const tomorrow = addDays(today, 1);
   // Avant le report : le jour garde la trace de ses tâches non faites (série, ELIO-42).
   await recordLeftovers(ctx, unfinished.map((t) => t.scheduled_start));
+  // Agenda délié entre-temps : rien à déplacer, on le dit au lieu d'échouer à chaque tick.
+  if (!(await calendarsOf(ctx)).primary) {
+    await notify(ctx.userId, "Bilan du soir", NO_CALENDAR, "/");
+    return NO_CALENDAR;
+  }
   const state = { busy: await loadBusy(ctx, now), tasks };
   // Lit l'agenda aussi loin que les dates limites des tâches à reporter (ELIO-38).
   await coverTasks(ctx, state, unfinished.map((t) => ({ ...toFlex(t), earliest: tomorrow })), now, tomorrow);
@@ -229,7 +234,7 @@ async function runDue(p: Profile, ran: Set<string>, now: number, report: TickRep
 }
 
 /**
- * Tick (toutes les 15 min) : pour chaque utilisateur connecté à Google, lance les routines dont
+ * Tick (toutes les 15 min) : pour chaque compte actif (agenda relié ou introduction faite), lance les routines dont
  * l'heure locale vient de passer. La ligne de routine_runs est insérée avant de lancer : jamais deux fois
  * le même jour. Si la routine échoue, la réservation est retirée pour que le tick suivant réessaie.
  *

@@ -10,7 +10,7 @@ export type PlanTask = { id: string; title: string; time: string; durationMin: n
 export type TodayPlan = {
   date: string; // "AAAA-MM-JJ"
   googleConnected: boolean;
-  /** Au moins un agenda relié : Google, iCloud ou Outlook (ELIO-26 ; absent d'un ancien serveur). */
+  /** Au moins un agenda relié : Google, iCloud, Outlook ou iPhone (ELIO-26 ; absent d'un ancien serveur). */
   calendarConnected?: boolean;
   /** HyperPlanning n'a pas répondu : les cours manquent à la journée (ELIO-38 ; absent d'un ancien serveur). */
   schoolUnavailable?: boolean;
@@ -117,7 +117,7 @@ export type Pricing = { monthly: number; yearly: number; trialDays: number };
 export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean };
 
 /** Agendas qu'Elio sait lire et remplir (ELIO-26). */
-export type CalendarProvider = "google" | "icloud" | "outlook";
+export type CalendarProvider = "google" | "icloud" | "outlook" | "iphone";
 
 /** GET /api/calendars : agendas reliés et agenda principal (celui qui reçoit ce qu'Elio crée). Jamais de secret. */
 export type CalendarsStatus = {
@@ -126,7 +126,7 @@ export type CalendarsStatus = {
   accounts: { provider: Exclude<CalendarProvider, "google">; account: string | null; primary: boolean }[];
   hyperplanningConnected: boolean;
   /** Ce que le serveur sait relier (clés présentes). */
-  available: { icloud: boolean; outlook: boolean };
+  available: { icloud: boolean; outlook: boolean; iphone?: boolean };
 };
 
 /** Corps de PATCH /api/profile : tout est facultatif, on n'envoie que ce qui change. */

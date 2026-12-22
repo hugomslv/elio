@@ -9,7 +9,7 @@ import { PROVIDER_LABELS, type LinkedProviderId, type ProviderId } from "./types
 export async function saveAccount(
   userId: string,
   provider: LinkedProviderId,
-  input: { label: string | null; secret: string; calendarId?: string | null; readCalendars?: string[] },
+  input: { label: string | null; secret: string | null; calendarId?: string | null; readCalendars?: string[] },
 ): Promise<void> {
   unwrap(
     await db()
@@ -19,7 +19,7 @@ export async function saveAccount(
           owner: userId,
           provider,
           account_label: input.label,
-          secret_enc: seal(input.secret),
+          secret_enc: input.secret === null ? null : seal(input.secret),
           calendar_id: input.calendarId ?? null,
           read_calendars: input.readCalendars ?? [],
           updated_at: new Date().toISOString(),
@@ -50,7 +50,7 @@ export type CalendarsView = {
   accounts: { provider: LinkedProviderId; account: string | null; primary: boolean }[];
   hyperplanningConnected: boolean;
   /** Ce que le serveur sait relier (clés présentes) : l'app n'affiche que ce qui peut marcher. */
-  available: { icloud: boolean; outlook: boolean };
+  available: { icloud: boolean; outlook: boolean; iphone: boolean };
 };
 
 /** Ce que l'app voit : jamais un secret, seulement les identifiants et l'agenda principal. */
@@ -67,6 +67,6 @@ export function calendarsView(
     google: { connected: googleConnected },
     accounts: rows.map((r) => ({ provider: r.provider, account: r.account_label, primary: r.provider === primary })),
     hyperplanningConnected,
-    available: { icloud: keyOk, outlook: keyOk && !!env.MICROSOFT_CLIENT_ID && !!env.MICROSOFT_CLIENT_SECRET },
+    available: { icloud: keyOk, outlook: keyOk && !!env.MICROSOFT_CLIENT_ID && !!env.MICROSOFT_CLIENT_SECRET, iphone: true },
   };
 }

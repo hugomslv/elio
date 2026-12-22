@@ -172,7 +172,7 @@ export function Chat({ id, access, app, ai, onMood, onMoved, onClose }: { id: st
             </button>
           </div>
           <p id={`${id}-note`}>
-            {VISITOR_LIMIT} questions par jour. Réponses d&apos;une IA, elle peut se tromper. N&apos;écris rien de privé. <a href="/mentions-legales#chat">En savoir plus</a>
+            {VISITOR_LIMIT} questions par jour. Réponses d&apos;une IA, elle peut se tromper. N&apos;écris rien de privé. <a href="/confidentialite#chat">En savoir plus</a>
           </p>
         </form>
       )}

@@ -12,6 +12,7 @@ Deux voies pour l'iPhone, à choisir à l'étape 8 :
 | Icône Elio sur l'écran d'accueil | non, Elio s'ouvre dans Expo Go | oui |
 | Notifications (to-do du matin, bilan du soir) | oui sur iPhone, après `eas init` (Expo Go ne les a plus sur Android depuis le SDK 53) | oui |
 | Bouton Partager d'iOS vers Elio (à venir, ELIO-12/19) | non | oui |
+| Parler à Elio à voix haute (dictée dans la mascotte, ELIO-34) | non : micro du clavier iPhone | oui |
 | Le Mac doit rester allumé | oui, l'app est servie par le Mac | non |
 
 Conseil : commence par la voie A pour essayer tout de suite, et lance l'inscription Apple (étape 9.1) en parallèle, car
@@ -80,7 +81,7 @@ par mois, soit environ 6 USD si chaque passage compte pour une minute. Le reste 
 Ce fichier est fait pour un projet neuf. Plus tard, quand une nouvelle migration arrive (ex. `009_....sql`), colle
 seulement ce nouveau fichier de `server/supabase/migrations/`, pas tout `all_migrations.sql`.
 
-### 2.3 Les e-mails de connexion (code à 6 chiffres)
+### 2.3 Les e-mails de connexion (code à 8 chiffres)
 
 L'app te connecte avec un code reçu par e-mail. Deux réglages de Supabase bloquent ça au départ :
 l'envoi d'e-mails intégré ne part que vers les membres de l'équipe Supabase, 2 e-mails par heure au maximum,
@@ -335,6 +336,21 @@ Il arrive avec le premier build qui le contient (`npx testflight`, ou un build d
    **Écran verrouillé** > zone des widgets > **Elio**.
 4. Toucher une case coche la tâche tout de suite (iOS 17 ou plus) ; Elio l'envoie au serveur à la prochaine ouverture de
    l'app (ou tout de suite si elle tourne). Toucher le reste du widget ouvre Aujourd'hui.
+
+### 9.7 Parler à Elio à voix haute
+
+La vraie dictée (toucher la mascotte et parler, comme à une personne) a besoin de la vraie app : **elle n'existe pas dans
+Expo Go**, où « Parler » ouvre la saisie et où tu dictes avec le micro du clavier iPhone.
+
+1. Fais un nouveau build qui contient le module (`npx testflight`, ou un build de développement 9.5). Rien à configurer
+   chez Apple : les autorisations sont déjà dans l'app.
+2. Premier appui sur **Parler** : iOS demande l'accès au **micro** puis à la **reconnaissance vocale** : accepte les deux.
+   Refusé par erreur ? **Réglages** > **Elio** > active **Micro** et **Reconnaissance vocale**.
+3. Parle, puis tais-toi ~1,5 s : la phrase part toute seule. Touche à nouveau la mascotte pour l'envoyer tout de suite,
+   ou le bouton clavier pour corriger avant d'envoyer.
+4. Si la dictée est indisponible : **Réglages** > **Siri** (ou **Général** > **Clavier**) > active **Dictée**.
+5. Pour plus tard : le lien `elio://talk?listen=1` ouvre Elio directement en écoute (raccourci Siri « Parler à Elio »,
+   bouton Action, widget).
 
 ## 10. Stripe : les abonnements (30 min, frais par paiement seulement)
 

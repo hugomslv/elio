@@ -16,7 +16,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
     <section className="section section-narrow center auth">
       <Logo size={56} />
       <h1 className="section-title">Content de te voir.</h1>
-      <p className="section-lead">Entre ton e-mail : on t&apos;envoie un code à 6 chiffres. Pas de mot de passe à retenir.</p>
+      <p className="section-lead">Entre ton e-mail : on t&apos;envoie un code à 8 chiffres. Pas de mot de passe à retenir.</p>
       <LoginForm next={next} />
     </section>
   );

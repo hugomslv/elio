@@ -1,5 +1,6 @@
 // Logique pure de l'écran Courrier : dates de livraison, statuts des colis, aperçus.
 
+import { relativeDate } from "./relativeTime";
 import type { MailDraft, Parcel, ParcelStatus } from "./types";
 
 const DAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -43,10 +44,9 @@ const STATUS: Record<ParcelStatus, string> = {
   delivered: "Livré",
 };
 
-/** Ligne secondaire : statut, transporteur et ce qui est commandé. */
-export function parcelDetail(p: Pick<Parcel, "status" | "carrier" | "description" | "merchant">): string {
-  const parts = [STATUS[p.status], p.carrier, p.merchant ? p.description : null].filter(Boolean);
-  return parts.join(" · ");
+/** Statut lisible du colis (lu par VoiceOver sur la barre d'avancement). */
+export function parcelStatusLabel(status: ParcelStatus): string {
+  return STATUS[status];
 }
 
 /** Étape du colis sur 4 (commandé, expédié, en livraison, livré), pour la petite barre de progression. */
@@ -76,4 +76,60 @@ export function sendConfirm(d: Pick<MailDraft, "toName" | "to" | "subject">): { 
 /** Titre de section avec le nombre d'éléments. */
 export function countLabel(n: number, one: string, many: string): string {
   return `${n} ${n > 1 ? many : one}`;
+}
+
+/** Titre d'un colis sur la planche : « Zalando · baskets », sinon le marchand ou le libellé. */
+export function parcelHeading(p: Pick<Parcel, "merchant" | "description" | "label">): string {
+  if (p.merchant && p.description) return `${p.merchant} · ${p.description}`;
+  return p.merchant ?? p.label;
+}
+
+/** Ligne sous la barre d'un colis : ce qu'Elio en fait dans la to-do (colis → to-do). */
+export function parcelTodoNote(p: Pick<Parcel, "expectedDate" | "status">, today: string): string {
+  if (p.status === "delivered") return "Livré : touche « Reçu » pour le ranger.";
+  const n = daysUntil(p.expectedDate, today);
+  if (p.status === "out_for_delivery" || n === 0) return "Dans ta to-do d'aujourd'hui.";
+  if (n === 1) return "Ajouté à ta to-do de demain.";
+  if (n !== null && n < 0) return "En retard : il reste dans ta to-do jusqu'à ce que tu le reçoives.";
+  return "Il rejoindra ta to-do la veille de la livraison.";
+}
+
+/** Petite ligne au-dessus du titre « Boîte » : « 2 à valider · 1 colis · 3 à voir ». */
+export function mailEyebrow(counts: { drafts: number; parcels: number; important: number }): string | null {
+  const parts = [
+    counts.drafts ? `${counts.drafts} à valider` : null,
+    counts.parcels ? `${counts.parcels} colis` : null,
+    counts.important ? `${counts.important} à voir` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+/** Heure d'une réponse préparée : « 09:12 » le jour même, sinon une date relative (« hier »). */
+export function draftTime(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  if (d.toDateString() === now.toDateString()) {
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+  return relativeDate(iso, now);
+}
+
+/** Icône d'un mail important selon la catégorie donnée par Elio. */
+export function mailIcon(category: string | null): "cal" | "note" | "box" | "school" | "user" | "mail" {
+  switch (category) {
+    case "rendez-vous":
+      return "cal";
+    case "facture":
+    case "administratif":
+      return "note";
+    case "commande":
+    case "colis":
+      return "box";
+    case "ecole-travail":
+      return "school";
+    case "personnel":
+      return "user";
+    default:
+      return "mail";
+  }
 }

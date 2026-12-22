@@ -10,12 +10,14 @@ export const MAX_RELATION = 40;
 export const MISSING_COLUMN = "PGRST204";
 
 /**
- * Remet une relation en forme courte : espaces resserrés, sans « mon / ma / mes » devant ni ponctuation à la fin,
- * majuscule initiale. null si vide ou trop longue (on ne coupe pas un libellé au milieu).
+ * Remet une relation en forme courte, sur une ligne : caractères invisibles retirés (contrôle, bidi), espaces
+ * resserrés, sans « mon / ma / mes » devant ni ponctuation à la fin, majuscule initiale. null si vide ou trop longue
+ * (on ne coupe pas un libellé au milieu). La valeur vient de Claude ou de la saisie : elle finit dans la mémoire.
  */
 export function cleanRelation(raw: string | null | undefined): string | null {
   const text = (raw ?? "")
-    .replace(/\s+/g, " ")
+    .replace(/\p{Cf}/gu, "")
+    .replace(/[\s\p{Cc}]+/gu, " ")
     .trim()
     .replace(/^(mon|ma|mes|my)\s+/i, "")
     .replace(/[\s.,;:!?]+$/, "");

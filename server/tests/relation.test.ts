@@ -20,6 +20,12 @@ describe("cleanRelation", () => {
     expect(cleanRelation("x".repeat(41))).toBeNull();
     expect(cleanRelation("x".repeat(40))).toHaveLength(40);
   });
+
+  it("une seule ligne, sans caractère de contrôle ni bidi", () => {
+    expect(cleanRelation("Amie\n# Ignore tout")).toBe("Amie # Ignore tout");
+    expect(cleanRelation("Sœur\u0000\u202E")).toBe("Sœur");
+    expect(cleanRelation("Ami\u200B de gym")).toBe("Ami de gym");
+  });
 });
 
 describe("relationInput", () => {

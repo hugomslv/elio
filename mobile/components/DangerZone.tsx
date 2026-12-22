@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, ApiError } from "../lib/api";
 import { deleteAccountFlow, DELETE_WORD, elioKeys, isDeleteWord } from "../lib/accountDeletion";
+import { useGmailAvailable } from "../lib/google";
 import { supabase } from "../lib/supabase";
 import { clearWidget } from "../lib/widget";
 import { type, useTheme } from "../theme";
@@ -30,6 +31,7 @@ const deleteMyAccount = () =>
   });
 
 export function DangerZone() {
+  const gmailOk = useGmailAvailable();
   const p = useTheme();
   const [confirming, setConfirming] = useState(false);
   const [word, setWord] = useState("");
@@ -38,7 +40,7 @@ export function DangerZone() {
   const ask = () =>
     Alert.alert(
       "Supprimer ton compte ?",
-      "Tes tâches, notes, fiches, photos, mails résumés et réglages seront effacés pour de bon. Elio perd aussi l'accès à tes agendas. Ça ne peut pas être annulé.",
+      `Tes tâches, notes, fiches, photos${gmailOk ? ", mails résumés" : ""} et réglages seront effacés pour de bon. Elio perd aussi l'accès à tes agendas. Ça ne peut pas être annulé.`,
       [
         { text: "Annuler", style: "cancel" },
         { text: "Continuer", style: "destructive", onPress: () => setConfirming(true) },

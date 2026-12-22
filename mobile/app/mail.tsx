@@ -3,7 +3,7 @@
 // Rien ne part sans confirmation : « Envoyer » ouvre toujours une alerte de validation.
 
 import * as Haptics from "expo-haptics";
-import { router, useFocusEffect } from "expo-router";
+import { Redirect, router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,7 +14,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { Button, Card, Chip, ErrorBanner, IconButton, SectionLabel, Title } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import { localIsoDate } from "../lib/format";
-import { useGoogleAvailable, useGoogleConnect } from "../lib/google";
+import { useGmailAvailable, useGoogleConnect } from "../lib/google";
 import {
   deliveryLabel,
   draftPreview,
@@ -65,22 +65,6 @@ function ConnectGmail({ onDone }: { onDone: () => void }) {
       <Button label="Connecter Gmail" onPress={connect} busy={busy} />
       <Text style={[type.footnote, { color: p.ink3, textAlign: "center", marginTop: 12 }]}>
         Elio ne modifie rien dans ta boîte et n'envoie jamais un mail sans ton accord.
-      </Text>
-    </Card>
-  );
-}
-
-/** Serveur sans les clés Google : pas de bouton qui échouerait, juste ce qui arrive. */
-function GmailSoon() {
-  const p = useTheme();
-  return (
-    <Card style={styles.connect}>
-      <View style={[styles.connectIcon, { borderColor: p.edge }]}>
-        <Icon name="mail" size={26} color={p.accent} />
-      </View>
-      <Text style={[type.title, { color: p.ink, textAlign: "center" }]}>Tes mails, bientôt</Text>
-      <Text style={[type.callout, { color: p.ink2, textAlign: "center", marginTop: 6 }]}>
-        La connexion à Gmail n'est pas encore ouverte. Elio te le dira ici dès qu'elle l'est.
       </Text>
     </Card>
   );
@@ -341,11 +325,14 @@ export default function MailScreen() {
   const draftGone = (id: string) => setData((d) => (d ? { ...d, drafts: d.drafts.filter((x) => x.id !== id) } : d));
 
   const connected = data?.connected ?? profile?.gmailConnected;
-  const googleOk = useGoogleAvailable();
+  const gmailOk = useGmailAvailable();
   const nothing = data?.connected && !data.parcels.length && !data.important.length && !data.drafts.length;
   const eyebrow = data?.connected
     ? mailEyebrow({ drafts: data.drafts.length, parcels: data.parcels.length, important: data.important.length })
     : null;
+
+  // Gmail pas en service : cet écran n'existe pas, même par une vieille notification ou un lien.
+  if (!connected && gmailOk === false) return <Redirect href="/" />;
 
   return (
     <ScrollView
@@ -367,7 +354,7 @@ export default function MailScreen() {
 
       {!data && !error ? <Skeleton variant="person" rows={3} /> : null}
 
-      {data && !connected ? googleOk === false ? <GmailSoon /> : <ConnectGmail onDone={onConnected} /> : null}
+      {data && !connected && gmailOk ? <ConnectGmail onDone={onConnected} /> : null}
 
       {data?.drafts.length ? (
         <>

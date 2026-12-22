@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { googleAvailable,
+import {
+  gmailAvailable,
+  googleAvailable,
   accountOf,
   calendarOutcome,
   calendarOutcomeMessage,
@@ -82,5 +84,15 @@ describe("googleAvailable", () => {
   });
   it("propose Google avec un serveur plus ancien, sans le champ", () => {
     expect(googleAvailable(status(undefined))).toBe(true);
+  });
+});
+
+describe("gmailAvailable", () => {
+  const status = (gmail?: boolean) => ({ available: { google: true, gmail, icloud: false, outlook: false } }) as CalendarsStatus;
+  it("suit le serveur, et reste caché sans réponse claire", () => {
+    expect(gmailAvailable(status(true))).toBe(true);
+    expect(gmailAvailable(status(false))).toBe(false);
+    expect(gmailAvailable(status(undefined))).toBe(false);
+    expect(gmailAvailable(null)).toBeNull();
   });
 });

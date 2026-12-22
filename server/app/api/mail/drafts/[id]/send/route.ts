@@ -1,4 +1,5 @@
 import { HttpError, route } from "@/lib/api";
+import { gmailOn } from "@/lib/gmailSwitch";
 import { sendDraft } from "@/lib/mail";
 import { idAfter } from "@/lib/mail-views";
 
@@ -10,7 +11,7 @@ export const POST = route(async (ctx, req) => {
   const id = idAfter(req, "drafts");
   const body = (await req.json().catch(() => null)) as { confirm?: unknown } | null;
   if (body?.confirm !== true) throw new HttpError(400, "Confirmation requise pour envoyer ce mail");
-  if (!ctx.google || !ctx.profile.gmail_enabled) throw new HttpError(409, "Connecte Gmail dans les réglages pour envoyer des réponses.");
+  if (!ctx.google || !gmailOn(ctx.profile)) throw new HttpError(409, "Connecte Gmail dans les réglages pour envoyer des réponses.");
   let sent;
   try {
     sent = id ? await sendDraft(ctx, id) : null;

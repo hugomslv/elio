@@ -36,7 +36,6 @@ export function AiConsentProvider({ userId, children }: { userId: string; childr
 
   const withdraw = useCallback(async () => {
     await withdrawConsent({
-      gmailConnected: async () => (await api.profile()).gmailConnected,
       disconnectGmail: api.gmailDisconnect,
       telegramLinked: async () => (await api.telegram()).linked,
       unlinkTelegram: api.telegramUnlink,

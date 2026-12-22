@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ElioMascot } from "../components/ElioMascot";
 import { Icon, type IconName } from "../components/Icon";
 import { Button, Title } from "../components/ui";
+import { useGmailAvailable } from "../lib/google";
 import { openPrivacy, useAiConsent } from "../lib/aiConsent";
 import { signOutAndForgetDevice } from "../lib/pushDevice";
 import { font, type, useTheme } from "../theme";
@@ -21,6 +22,7 @@ export default function ConsentScreen() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
   const { accept } = useAiConsent();
+  const gmailOk = useGmailAvailable();
   const [leaving, setLeaving] = useState(false);
 
   const refuse = async () => {
@@ -40,7 +42,7 @@ export default function ConsentScreen() {
           Il envoie ces données à Claude, l'IA de la société Anthropic, aux États-Unis :
         </Text>
         <View style={styles.list}>
-          {SENT.map((s) => (
+          {SENT.filter((s) => s.icon !== "mail" || gmailOk).map((s) => (
             <View key={s.icon} style={styles.row}>
               <Icon name={s.icon} size={20} color={p.accent} />
               <Text style={[type.callout, styles.rowText, { color: p.ink }]}>{s.text}</Text>

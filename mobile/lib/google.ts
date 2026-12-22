@@ -5,7 +5,7 @@ import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { api, ApiError } from "./api";
-import { googleAvailable } from "./calendars";
+import { gmailAvailable, googleAvailable } from "./calendars";
 import { API_URL } from "./env";
 import { GOOGLE_RETURN_URL, googleOutcome, googleOutcomeMessage, type GoogleOutcome } from "./googleResult";
 
@@ -47,27 +47,25 @@ export function useGoogleConnect(onDone: () => void, opts: { gmail?: boolean } =
   return { connect, busy };
 }
 
-// Dernière réponse connue, partagée par tous les écrans : relue à chaque montage, pour que Google réapparaisse
-// dès que le serveur a ses clés.
-let knownAvailable: boolean | null = null;
+type Available = { google: boolean | null; gmail: boolean | null };
 
-/**
- * Google peut-il être proposé ? Faux quand le serveur n'a pas les clés (GET /api/calendars, `available.google`) ;
- * `null` tant que la première réponse n'est pas là. Sans réseau, on garde la dernière réponse connue.
- */
-export function useGoogleAvailable(): boolean | null {
-  const [available, setAvailable] = useState<boolean | null>(knownAvailable);
+// Dernière réponse connue, partagée par tous les écrans : relue à chaque montage, pour que Google réapparaisse
+// dès que le serveur a ses clés, et Gmail dès qu'il est en service.
+let known: Available = { google: null, gmail: null };
+
+function useAvailable(): Available {
+  const [available, setAvailable] = useState(known);
   useEffect(() => {
     let alive = true;
     api.calendars().then(
       (status) => {
-        knownAvailable = googleAvailable(status);
-        if (alive) setAvailable(knownAvailable);
+        known = { google: googleAvailable(status), gmail: gmailAvailable(status) };
+        if (alive) setAvailable(known);
       },
       () => {
-        // Serveur sans /api/calendars (404) : ancien comportement, Google proposé.
-        if (knownAvailable === null) knownAvailable = true;
-        if (alive) setAvailable(knownAvailable);
+        // Serveur sans /api/calendars (404) : ancien comportement, Google proposé. Gmail reste caché.
+        if (known.google === null) known = { google: true, gmail: false };
+        if (alive) setAvailable(known);
       },
     );
     return () => {
@@ -76,3 +74,12 @@ export function useGoogleAvailable(): boolean | null {
   }, []);
   return available;
 }
+
+/**
+ * Google peut-il être proposé ? Faux quand le serveur n'a pas les clés (GET /api/calendars, `available.google`) ;
+ * `null` tant que la première réponse n'est pas là. Sans réseau, on garde la dernière réponse connue.
+ */
+export const useGoogleAvailable = (): boolean | null => useAvailable().google;
+
+/** Gmail est-il en service (`available.gmail`) ? `null` tant qu'on ne sait pas : ne rien en montrer. */
+export const useGmailAvailable = (): boolean | null => useAvailable().gmail;

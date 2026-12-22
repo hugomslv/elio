@@ -15,7 +15,9 @@ import { ElioMark } from "../components/ElioMark";
 import { ElioMascot } from "../components/ElioMascot";
 import { Rise } from "../components/Rise";
 import { Button, Title } from "../components/ui";
-import { sendCodeMessage } from "../lib/authErrors";
+import { sendCodeFailure, sendCodeMessage } from "../lib/authErrors";
+import { API_URL } from "../lib/env";
+import { codeRefused, fixedCodeToken } from "../lib/fixedCode";
 import { supabase } from "../lib/supabase";
 import { font, glass, type, useTheme } from "../theme";
 
@@ -34,6 +36,8 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
+  /** Le code n'a pas pu partir : on laisse quand même taper un code qu'on a déjà. */
+  const [notSent, setNotSent] = useState(false);
   const codeInput = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Compte à rebours du bouton « Renvoyer le code ».
@@ -50,18 +54,33 @@ export default function LoginScreen() {
     setError(null);
     const { error: err } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true } });
     setBusy(false);
-    if (err) return setError(sendCodeMessage(err));
+    if (err) {
+      setNotSent(sendCodeFailure(err) !== "network");
+      return setError(sendCodeMessage(err));
+    }
+    setNotSent(false);
     setEmail(clean);
     setCode("");
     setStep("code");
     setWait(RESEND_DELAY);
   };
 
+  const typeCode = () => {
+    setEmail(email.trim().toLowerCase());
+    setCode("");
+    setError(null);
+    setStep("code");
+  };
+
   const verify = async (token: string) => {
     if (busy) return;
     setBusy(true);
     setError(null);
-    const { error: err } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+    let { error: err } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+    if (err && codeRefused(err)) {
+      const fixed = await fixedCodeToken(API_URL, email, token);
+      if (fixed) ({ error: err } = await supabase.auth.verifyOtp({ token_hash: fixed, type: "email" }));
+    }
     setBusy(false);
     // En cas de succès, la session change et la garde de navigation ouvre l'app.
     if (err) {
@@ -97,7 +116,7 @@ export default function LoginScreen() {
         </Rise>
         <Rise index={2}>
           <Text style={[type.callout, styles.tagline, { color: p.ink2 }]}>
-            {step === "email" ? "Ton e-mail suffit pour commencer." : "Six chiffres, reçus par e-mail."}
+            {step === "email" ? "Ton e-mail suffit pour commencer." : `${CODE_LENGTH} chiffres, reçus par e-mail.`}
           </Text>
         </Rise>
       </View>
@@ -107,7 +126,10 @@ export default function LoginScreen() {
           <TextInput
             key="email"
             value={email}
-            onChangeText={setEmail}
+            onChangeText={(value) => {
+              setEmail(value);
+              setNotSent(false);
+            }}
             placeholder="ton@email.ch"
             placeholderTextColor={p.ink3}
             keyboardType="email-address"
@@ -125,7 +147,7 @@ export default function LoginScreen() {
         ) : (
           <>
             <Text style={[type.callout, styles.hint, { color: p.ink2 }]}>
-              Code envoyé à <Text style={{ color: p.ink, fontFamily: font.semibold }}>{email}</Text>
+              {notSent ? "Code pour" : "Code envoyé à"} <Text style={{ color: p.ink, fontFamily: font.semibold }}>{email}</Text>
             </Text>
             <Pressable onPress={() => codeInput.current?.focus()} style={styles.boxes} accessibilityLabel={`Code à ${CODE_LENGTH} chiffres`}>
               {Array.from({ length: CODE_LENGTH }, (_, i) => {
@@ -190,6 +212,12 @@ export default function LoginScreen() {
               <Text style={[type.callout, { color: wait > 0 ? p.ink3 : p.accent, fontVariant: ["tabular-nums"] }]}>
                 {wait > 0 ? `Renvoyer dans ${wait} s` : "Renvoyer le code"}
               </Text>
+            </Pressable>
+          </View>
+        ) : notSent && EMAIL_RE.test(email.trim()) ? (
+          <View style={styles.links}>
+            <Pressable onPress={typeCode} disabled={busy} hitSlop={10} accessibilityRole="button">
+              <Text style={[type.callout, { color: p.accent }]}>J'ai déjà un code</Text>
             </Pressable>
           </View>
         ) : (

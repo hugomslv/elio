@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { db, unwrap } from "@/lib/db";
 import { exchangeCode, gmailUpdate, hasGmailScopes } from "@/lib/gcal";
+import { gmailEnabled } from "@/lib/gmailSwitch";
 import { consumeToken, type TokenPurpose } from "@/lib/googleLink";
 import { googleTokenKey, sealGoogleToken } from "@/lib/googleToken";
 import { callbackUrl, SCOPE_COOKIE, STATE_COOKIE } from "@/lib/googleOAuth";
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
   const state = url.searchParams.get("state");
   const jar = await cookies();
   const expected = jar.get(STATE_COOKIE)?.value;
-  const gmailRequested = jar.get(SCOPE_COOKIE)?.value === "gmail";
+  const gmailRequested = jar.get(SCOPE_COOKIE)?.value === "gmail" && gmailEnabled();
   const flow = state && state === expected ? await consumeToken(state, ["web", "app"]) : null;
   if (!flow) return done(req, null, "expired");
 

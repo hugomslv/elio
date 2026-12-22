@@ -3,6 +3,7 @@
 
 import { useCallback, useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { CalendarsSection } from "../../components/CalendarsSection";
 import { CheckCircle } from "../../components/CheckCircle";
 import { Icon } from "../../components/Icon";
@@ -24,6 +25,7 @@ export default function CalendarStep() {
     refreshToday();
   }, [refresh, refreshToday]);
   const google = useGoogleConnect(onGoogleDone);
+  const reduceMotion = useReducedMotion();
   const [icalOpen, setIcalOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,7 +49,8 @@ export default function CalendarStep() {
   };
 
   const openIcal = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    // « Réduire les animations » : le champ apparaît sans glisser.
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setIcalOpen(true);
   };
 

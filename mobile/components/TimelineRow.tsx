@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   bar: { width: 3, alignSelf: "stretch", minHeight: 34, borderRadius: 2 },
   body: { flex: 1, minWidth: 0 },
   struck: { textDecorationLine: "line-through" },
-  past: { opacity: 0.6 },
+  past: { opacity: 0.72 },
   pressed: { transform: [{ scale: 0.985 }] },
   now: { flexDirection: "row", alignItems: "center", gap: 8, marginVertical: 2 },
   nowTime: { fontSize: 11, letterSpacing: 0.9, fontFamily: font.monoSemibold },

@@ -10,9 +10,11 @@ import { useDockSpace } from "../../components/Dock";
 import { Icon } from "../../components/Icon";
 import { Skeleton } from "../../components/Skeleton";
 import { kindColor, TimelineRow } from "../../components/TimelineRow";
-import { Card, EmptyState, ErrorBanner, Eyebrow, IconButton, Title } from "../../components/ui";
+import { ElioSays } from "../../components/ElioSays";
+import { Button, Card, EmptyState, ErrorBanner, Eyebrow, IconButton, Title } from "../../components/ui";
 import {
   addDaysIso,
+  agendaChange,
   assignLanes,
   blockFrame,
   dayHeader,
@@ -21,16 +23,19 @@ import {
   isoWeek,
   mondayOf,
   shortDay,
+  syncLabel,
   toHours,
   weekLabel,
   type Agenda,
   type AgendaDay,
 } from "../../lib/agenda";
 import { api, ApiError } from "../../lib/api";
+import { useChat } from "../../lib/chat";
 import { localIsoDate, localTime } from "../../lib/format";
 import { useProfile } from "../../lib/profile";
 import { buildTimeline, isPast } from "../../lib/timeline";
 import { useToday } from "../../lib/today";
+import type { CalendarsStatus } from "../../lib/types";
 import { font, glass, type, useTheme } from "../../theme";
 
 const HOUR = 24;
@@ -145,6 +150,10 @@ export default function AgendaScreen() {
   const [data, setData] = useState<Agenda | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [calendars, setCalendars] = useState<CalendarsStatus | null>(null);
+  const { messages, setDraft } = useChat();
+  /** Mot d'Elio déjà validé d'un « Parfait » : il ne revient plus. */
+  const [seen, setSeen] = useState<string | null>(null);
   const requested = useRef(monday);
 
   const load = useCallback(
@@ -169,6 +178,12 @@ export default function AgendaScreen() {
     useCallback(() => {
       load();
     }, [load]),
+  );
+  // Agendas reliés, pour la ligne « Synchronisé avec… » (Apple et Outlook ne sont pas dans le profil).
+  useFocusEffect(
+    useCallback(() => {
+      api.calendars().then(setCalendars, () => undefined);
+    }, []),
   );
   // Changement de semaine : on efface l'ancienne pour ne pas la montrer sous le nouveau titre.
   useEffect(() => setData(null), [monday]);
@@ -201,7 +216,17 @@ export default function AgendaScreen() {
   const day = data?.days.find((d) => d.date === selected);
   const items = day ? buildTimeline(day) : [];
   const clock = localTime();
-  const sources = [profile?.googleConnected ? "Google" : null, profile?.hyperplanningConnected ? "HyperPlanning" : null].filter(Boolean);
+  const has = (provider: "icloud" | "outlook") => !!calendars?.accounts.some((a) => a.provider === provider);
+  const sync = syncLabel(
+    [
+      (calendars?.google.connected ?? profile?.googleConnected) ? "Google" : null,
+      has("icloud") ? "Apple" : null,
+      has("outlook") ? "Outlook" : null,
+      (calendars?.hyperplanningConnected ?? profile?.hyperplanningConnected) ? "HyperPlanning" : null,
+    ].filter((x): x is string => !!x),
+  );
+  // Elio vient de changer l'agenda : sa phrase s'affiche sous la grille, à valider ou à annuler.
+  const change = agendaChange(messages, seen);
 
   return (
     <ScrollView
@@ -212,18 +237,17 @@ export default function AgendaScreen() {
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Eyebrow>{view === "week" ? `Semaine ${isoWeek(monday)}` : selected === today ? "Aujourd'hui" : "Jour"}</Eyebrow>
-          <Title size={24}>{view === "week" ? weekLabel(monday) : shortDay(selected)}</Title>
+          <Title size={26}>{view === "week" ? weekLabel(monday) : shortDay(selected)}</Title>
         </View>
         <Segmented value={view} onChange={setView} />
       </View>
 
       <View style={styles.nav}>
-        <IconButton icon="back" label={view === "week" ? "Semaine précédente" : "Jour précédent"} size={36} onPress={() => (view === "week" ? shiftWeek(-1) : shiftDay(-1))} />
-        {sources.length ? (
+        {sync ? (
           <View style={styles.sync}>
             <Icon name="check" size={14} color={p.accent} strokeWidth={2.4} />
-            <Text style={[type.footnote, { color: p.ink2 }]} numberOfLines={1}>
-              Synchro {sources.join(" · ")}
+            <Text style={[type.footnote, { color: p.ink2, flex: 1 }]} numberOfLines={1}>
+              {sync}
             </Text>
           </View>
         ) : (
@@ -232,7 +256,8 @@ export default function AgendaScreen() {
             <Text style={[type.footnote, { color: p.accent }]}>Connecter un agenda</Text>
           </Pressable>
         )}
-        <IconButton icon="chev" label={view === "week" ? "Semaine suivante" : "Jour suivant"} size={36} onPress={() => (view === "week" ? shiftWeek(1) : shiftDay(1))} />
+        <IconButton icon="back" label={view === "week" ? "Semaine précédente" : "Jour précédent"} size={32} onPress={() => (view === "week" ? shiftWeek(-1) : shiftDay(-1))} />
+        <IconButton icon="chev" label={view === "week" ? "Semaine suivante" : "Jour suivant"} size={32} onPress={() => (view === "week" ? shiftWeek(1) : shiftDay(1))} />
       </View>
 
       {error ? <ErrorBanner message={error} onRetry={() => load(true)} /> : null}
@@ -284,6 +309,24 @@ export default function AgendaScreen() {
           <Text style={[type.subhead, { color: p.ink, flex: 1 }]}>Revenir à aujourd'hui</Text>
         </Card>
       ) : null}
+
+      {data && change ? (
+        <View style={styles.elio}>
+          <ElioSays text={change.text} size={26}>
+            <Button label="Parfait" kind="glass" small onPress={() => setSeen(change.id)} />
+            <Button
+              label="Annuler"
+              kind="ghost"
+              small
+              accessibilityLabel="Annuler ce changement avec Elio"
+              onPress={() => {
+                setDraft("Annule ce que tu viens de changer dans mon agenda");
+                router.push("/talk");
+              }}
+            />
+          </ElioSays>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -294,8 +337,8 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, gap: 9 },
   segmented: { flexDirection: "row", height: 36, padding: 3, borderRadius: 18 },
   segment: { paddingHorizontal: 12, borderRadius: 15, justifyContent: "center" },
-  nav: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 16, marginBottom: 16 },
-  sync: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  nav: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, marginBottom: 14, paddingLeft: 4 },
+  sync: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
   grid: { flexDirection: "row", gap: 3 },
   hours: { width: 26, marginTop: 52 },
   hour: { position: "absolute", fontFamily: font.mono, fontSize: 9.5 },
@@ -311,5 +354,6 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   list: { gap: 8 },
+  elio: { marginTop: 16 },
   back: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 16 },
 });

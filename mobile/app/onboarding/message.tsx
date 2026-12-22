@@ -7,6 +7,7 @@ import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated"
 import { ElioMascot } from "../../components/ElioMascot";
 import { Icon, type IconName } from "../../components/Icon";
 import { OnboardingFrame } from "../../components/Onboarding";
+import { ReportReply } from "../../components/ReportReply";
 import { useChat } from "../../lib/chat";
 import { FIRST_MESSAGE_MAX, firstMessageIssue, firstMessageMood, recapSubtitle, recapTitle } from "../../lib/onboarding";
 import { useProfile } from "../../lib/profile";
@@ -83,6 +84,7 @@ export default function FirstMessageStep() {
           <Text style={[type.callout, styles.reply, { color: p.ink2 }]} accessibilityLabel={`Elio répond : ${result.reply}`}>
             {result.reply}
           </Text>
+          <ReportReply reply={result.reply} />
         </View>
       </OnboardingFrame>
     );

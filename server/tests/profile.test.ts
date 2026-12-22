@@ -3,6 +3,7 @@ import type { Profile } from "@/lib/db";
 import { looksLikeIcal } from "@/lib/hyperplanning";
 import { PRICING, TRIAL_DAYS } from "@/lib/billing-core";
 import { DEFAULT_SETTINGS } from "@/lib/planner";
+import { LEGAL } from "@/lib/legal";
 import { checkSettings, firstIssue, mergeSettings, ProfilePatch, profileView } from "@/lib/profile";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -101,6 +102,7 @@ describe("GET /api/profile", () => {
       googleConnected: true,
       hyperplanningConnected: false,
       onboarded: false,
+      supportEmail: LEGAL.email.trim() || null,
     });
     expect(profileView({ ...profile, onboarded_at: "2026-12-21T08:00:00Z" }, null).onboarded).toBe(true);
     expect(view.settings).toEqual({ ...DEFAULT_SETTINGS, bufferMin: 5 });

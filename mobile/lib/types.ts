@@ -94,6 +94,8 @@ export type Profile = {
   hyperplanningConnected: boolean;
   /** Introduction terminée ou passée sur un appareil du compte (absent d'un ancien serveur). */
   onboarded?: boolean;
+  /** Adresse d'aide, pour « Signaler cette réponse » (null tant qu'elle n'est pas remplie ; absente d'un ancien serveur). */
+  supportEmail?: string | null;
   settings: Settings;
 };
 

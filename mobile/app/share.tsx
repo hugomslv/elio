@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ElioMark } from "../components/ElioMark";
 import { Icon, type IconName } from "../components/Icon";
 import { Rise } from "../components/Rise";
+import { ReportReply } from "../components/ReportReply";
 import { Button, Eyebrow, IconButton } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { chatNotice, type Notice } from "../lib/errors";
@@ -244,6 +245,7 @@ function Result({ result, onDone }: { result: ShareResult; onDone: () => void })
           <ElioMark size={26} />
           <View style={[styles.bubble, glass(p)]}>
             <Text style={[type.callout, { color: p.ink }]}>{result.reply}</Text>
+            <ReportReply reply={result.reply} />
           </View>
         </View>
       </Rise>
@@ -338,7 +340,7 @@ function Nothing() {
       </View>
       {!SHARE_AVAILABLE ? (
         <Text style={[type.footnote, { color: p.ink3, marginTop: 12 }]}>
-          Le bouton Partager marche dans l'app installée, pas dans Expo Go.
+          Le bouton Partager marche dans l'app installée.
         </Text>
       ) : null}
     </Rise>

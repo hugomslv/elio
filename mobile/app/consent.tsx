@@ -7,7 +7,8 @@ import { ElioMascot } from "../components/ElioMascot";
 import { Icon, type IconName } from "../components/Icon";
 import { Button, Title } from "../components/ui";
 import { useGmailAvailable } from "../lib/google";
-import { openPrivacy, useAiConsent } from "../lib/aiConsent";
+import { useAiConsent } from "../lib/aiConsent";
+import { openPrivacy } from "../lib/sitePages";
 import { signOutAndForgetDevice } from "../lib/pushDevice";
 import { font, type, useTheme } from "../theme";
 

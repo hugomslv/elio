@@ -18,7 +18,8 @@ import { MoveModePicker, RhythmFields } from "../components/RhythmFields";
 import { RowAction, RowValue, SettingRow, SettingRows, StatusChip } from "../components/SettingRow";
 import { TelegramSection } from "../components/TelegramSection";
 import { Button, Card, Divider, ErrorBanner, Header, IconButton, SectionLabel } from "../components/ui";
-import { openPrivacy, useAiConsent } from "../lib/aiConsent";
+import { useAiConsent } from "../lib/aiConsent";
+import { openHelp, openPrivacy } from "../lib/sitePages";
 import { ApiError } from "../lib/api";
 import { useGmailAvailable, useGoogleConnect } from "../lib/google";
 import { signOutAndForgetDevice } from "../lib/pushDevice";
@@ -306,6 +307,7 @@ function PrivacySection() {
       <Card style={styles.group}>
         <SettingRows>
           <SettingRow icon="lock" label="Confidentialité" right={<Icon name="chev" size={18} color={p.ink3} />} onPress={openPrivacy} />
+          <SettingRow icon="mail" label="Aide et contact" right={<Icon name="chev" size={18} color={p.ink3} />} onPress={openHelp} />
           <SettingRow icon="spark" label="Retirer mon accord pour l'IA" labelColor={p.danger} onPress={ask} busy={busy} />
         </SettingRows>
       </Card>

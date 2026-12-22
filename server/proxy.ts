@@ -46,7 +46,7 @@ export async function proxy(req: NextRequest) {
   return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(pathname)}`, req.url));
 }
 
-/** Fichiers publics pour les moteurs et les aperçus (robots.txt, sitemap.xml, llms.txt, image de partage) : jamais de connexion. */
+/** Fichiers publics (robots.txt, sitemap.xml, llms.txt, image de partage, images de public/landing/) : jamais de connexion. */
 export const config = {
-  matcher: ["/((?!login|manifest.webmanifest|sw.js|icon|apple-icon|robots.txt|sitemap.xml|llms.txt|opengraph-image|_next/).*)"],
+  matcher: ["/((?!login|manifest.webmanifest|sw.js|icon|apple-icon|robots.txt|sitemap.xml|llms.txt|opengraph-image|landing/|_next/).*)"],
 };

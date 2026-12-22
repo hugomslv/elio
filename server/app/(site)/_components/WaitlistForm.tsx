@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { signupContext, track } from "@/lib/analytics";
 import type { FormPlacement, SignupError } from "@/lib/analytics-events";
-import { CONSENT_TEXT, CONSENT_VERSION, HONEYPOT, type WaitlistBody } from "@/lib/waitlist-form";
+import { CONSENT_TEXT, CONSENT_VERSION, HONEYPOT, WAITLIST_JOINED, type WaitlistBody } from "@/lib/waitlist-form";
 
 const MESSAGES: Record<SignupError, string> = {
   invalide: "Cette adresse e-mail ne semble pas valide.",
@@ -65,6 +65,7 @@ export function WaitlistForm({ placement, submitLabel = "Me prévenir" }: { plac
     }
     setState("done");
     track("inscription_reussie", { emplacement: placement });
+    window.dispatchEvent(new Event(WAITLIST_JOINED));
   }
 
   if (state === "done") {

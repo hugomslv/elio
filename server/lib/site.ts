@@ -14,13 +14,13 @@ export type PublicPage = "/" | "/prix" | "/mentions-legales" | "/cgv";
  */
 export const INDEXED_PAGES: readonly PublicPage[] = ["/"];
 
-export const HOME_TITLE = "Elio · Parle. Elio s'occupe du reste.";
+export const HOME_TITLE = "Elio, l'assistant qui remplit ton agenda tout seul";
 export const HOME_DESCRIPTION =
-  "Dis-lui ta semaine en vrac : Elio remplit ton agenda, le recale quand tout bouge, t'envoie ta to-do chaque matin et se souvient de tes proches.";
+  "Dis ta semaine en vrac, Elio la range dans ton Google Agenda et décale tes tâches quand ça bouge. Pour les étudiants et les apprentis.";
 
 /** Titre, description, adresse canonique (sans ?v= ni UTM) et aperçus de partage d'une page. */
 export function pageMetadata(path: PublicPage, title: string, description?: string): Metadata {
-  const image = { url: "/opengraph-image", width: 1200, height: 630, alt: "Elio : parle, Elio s'occupe du reste." };
+  const image = { url: "/opengraph-image", width: 1200, height: 630, alt: "Elio, une petite planète bleue avec des yeux : dis ta semaine, Elio la range." };
   return {
     title,
     description,

@@ -15,7 +15,7 @@ const runsProxy = (url: string) => unstable_doesMiddlewareMatch({ config, nextCo
 
 describe("proxy.ts", () => {
   it("laisse les fichiers des moteurs hors de l'authentification", () => {
-    for (const path of ["/robots.txt", "/sitemap.xml", "/llms.txt", "/opengraph-image"]) expect(runsProxy(path), path).toBe(false);
+    for (const path of ["/robots.txt", "/sitemap.xml", "/llms.txt", "/opengraph-image", "/landing/today.webp"]) expect(runsProxy(path), path).toBe(false);
     for (const path of ["/compte", "/api/people", "/api/waitlist"]) expect(runsProxy(path), path).toBe(true);
   });
 

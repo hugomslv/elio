@@ -12,7 +12,7 @@ export const EXPERIMENT_KEY = "landing-ab";
 export type SectionId = "hero" | "comment" | "benefices" | "etudiants" | "faq" | "liste_attente" | "cta_final" | "prix";
 
 /** Emplacement des boutons principaux. */
-export type CtaId = "hero" | "hero_secondaire" | "cta_final" | "prix_mensuel" | "prix_annuel";
+export type CtaId = "entete" | "elio" | "hero" | "hero_secondaire" | "cta_final" | "prix_mensuel" | "prix_annuel";
 
 /** Où le formulaire de liste d'attente est posé. */
 export type FormPlacement = "hero" | "section" | "cta_final";
@@ -34,6 +34,11 @@ export type AnalyticsEvents = {
   inscription_reussie: { emplacement: FormPlacement };
   inscription_erreur: { emplacement: FormPlacement; raison: SignupError };
   faq_ouverte: { question: string };
+  /** L'animation d'entrée est finie : regardée jusqu'au bout ou passée d'un geste. */
+  intro: { fin: "vue" | "passee" };
+  /** Le visiteur a touché Elio et ouvert le petit chat. */
+  elio_ouvert: Record<never, never>;
+  elio_question: { question: string };
 };
 
 export type EventName = keyof AnalyticsEvents;

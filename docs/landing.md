@@ -7,7 +7,7 @@ puis **redéployer** : les variables `NEXT_PUBLIC_` sont lues au build).
 | --- | --- |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Mesure d'audience, bandeau de consentement, lien « Cookies et mesure » en pied de page |
 | `NEXT_PUBLIC_WAITLIST=1` | Affiche la liste d'attente et ouvre `POST /api/waitlist` (coller d'abord `015_waitlist.sql` dans Supabase) |
-| `LANDING_EXPERIMENT=1` | Lance le test A/B. **Laisser à 0 tant que la version B n'existe pas** |
+| `LANDING_EXPERIMENT=1` | Lance le test A/B. Les deux versions sont prêtes |
 | `LANDING_AB_SALT` | `openssl rand -hex 32`. Sans elle, le test reste éteint. Ne pas la changer pendant un test |
 | `NEXT_PUBLIC_SITE_URL` | Doit être le vrai domaine : adresses canoniques, sitemap et image de partage en dépendent |
 
@@ -23,6 +23,19 @@ puis **redéployer** : les variables `NEXT_PUBLIC_` sont lues au build).
 
 À faire relire avant la mise en ligne : le texte du bandeau et les mentions légales (`[À compléter]`), surtout la mesure sans cookie
 qui tourne avant la réponse au bandeau. Mettre une vraie adresse de contact avant d'ouvrir la liste d'attente.
+
+## Elio sur la page
+
+Le code est dans `server/app/(landing)/`. Tout le reste du site garde `server/app/(site)/`.
+
+- **Intro** (`Intro.tsx`, déroulé dans `landing.css`) : en CSS, elle se termine donc même sans JavaScript. Elle ne joue pas au rechargement,
+  au retour arrière, avec une ancre, depuis une autre page du site, ni si le visiteur a demandé moins d'animations. Toucher, défiler ou
+  appuyer sur une touche la passe.
+- **Elio** (`Companion.tsx`, calculs testés dans `lib/companion.ts`) : il se pose sur le `<Perch />` le mieux placé à l'écran, sinon il
+  attend en bas à droite. Pour lui donner un nouvel arrêt, poser un `<Perch />` dans la page ; sa largeur en CSS donne la taille d'Elio.
+- **Ce qu'il dit** : `lib/elio-lines.ts`. Une section a une ou deux phrases. Le petit chat propose les questions de la FAQ avec des réponses
+  écrites à l'avance : aucune IA n'est appelée, un visiteur ne coûte rien. Changer une réponse de la FAQ demande de relire celle d'Elio.
+- **Images de l'app** : `server/public/landing/*.webp`, 780 × 1688, avec des prénoms de démonstration. À refaire quand l'app change.
 
 ## Ce qui est mesuré, et quand
 
@@ -52,6 +65,9 @@ Noms et types : `server/lib/analytics-events.ts`.
 | `inscription_reussie` | `emplacement` | Réponse positive (aussi si l'adresse était déjà inscrite) |
 | `inscription_erreur` | `emplacement`, `raison` : invalide, debit, serveur, reseau | Échec après envoi |
 | `faq_ouverte` | `question` (identifiant court) | Ouverture d'une question |
+| `intro` | `fin` : vue, passee | L'animation d'entrée va au bout, ou le visiteur la passe d'un geste |
+| `elio_ouvert` | | Elio est touché, le petit chat s'ouvre |
+| `elio_question` | `question` (même identifiant que la FAQ) | Question choisie dans le petit chat |
 | `$pageview`, `$pageleave`, `$web_vitals` | celles de PostHog | Automatique |
 
 Ajoutées à tous : `variante`, `source`, `utm_*`, `consentement` (`sans_reponse`, `refuse`, `accepte`) et, pendant l'expérience,
@@ -74,8 +90,9 @@ Le serveur choisit la version avant le rendu : moitié-moitié, à partir d'une 
 stockée. Après consentement, un cookie garde la même version. `?v=a` et `?v=b` forcent une version pour l'aperçu, même test éteint, et
 n'envoient aucune statistique. Les robots voient toujours A.
 
-Pour brancher B : dans `server/app/(site)/page.tsx`, afficher la version selon `landing.variant`, garder `<LandingMarker landing={landing} />`
-et poser les mêmes `trackSection`, `trackCta` et `<Faq>`. Passer à `homeJsonLd()` la liste de questions réellement affichée.
+A (« la démo ») et B (« la tête pleine ») ne diffèrent que par le haut de page, la première phrase d'Elio et l'écran montré dans
+« Ta to-do ». L'intro est la même des deux côtés, elle ne fausse donc pas la comparaison. En revanche elle retarde tout le monde de
+4,7 secondes : surveiller la part de `intro` = passee et les départs (`$pageleave`) avant `section_vue` (comment).
 
 ### Dans PostHog
 
@@ -134,6 +151,6 @@ version dans `server/lib/waitlist-form.ts`, ne pas modifier l'ancienne.
   d'entraînement (GPTBot, ClaudeBot...) suivent la règle générale, donc autorisés : à changer dans `server/app/robots.ts` si ce n'est pas voulu.
 - Indexée pour l'instant : `/` seulement. `/prix` et les pages légales sont en noindex jusqu'à ce que le prix soit décidé et les
   `[À compléter]` remplis (`INDEXED_PAGES` dans `server/lib/site.ts`).
-- `/sitemap.xml`, `/llms.txt`, `/opengraph-image` (image provisoire, à refaire avec le nouveau design).
+- `/sitemap.xml`, `/llms.txt`, `/opengraph-image`.
 - Contenu, questions fréquentes et données structurées : `server/lib/site.ts`. La FAQ affichée et le JSON-LD viennent de la même liste.
 - Quand l'app sortira sur l'App Store, mettre à jour `homeJsonLd()` et `llmsTxt()`, qui disent qu'elle est en préparation.

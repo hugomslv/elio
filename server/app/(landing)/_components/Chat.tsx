@@ -1,0 +1,94 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { track } from "@/lib/analytics";
+import { trackCta } from "@/lib/analytics-events";
+import { CHAT, type ChatEntry, type Mood } from "@/lib/elio-lines";
+import { french } from "@/lib/typography";
+
+/** Petit chat à questions choisies. Les réponses sont écrites à l'avance (lib/elio-lines.ts). */
+export function Chat({ id, waitlist, onMood, onClose }: { id: string; waitlist: boolean; onMood: (mood: Mood) => void; onClose: () => void }) {
+  const [asked, setAsked] = useState<ChatEntry[]>([]);
+  const [thinking, setThinking] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    panel.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
+  }, [asked, thinking]);
+
+  useEffect(() => {
+    if (!thinking) return;
+    const answer = setTimeout(() => {
+      setThinking(false);
+      onMood("joie");
+    }, 750);
+    return () => clearTimeout(answer);
+  }, [thinking, onMood]);
+
+  function ask(entry: ChatEntry) {
+    track("elio_question", { question: entry.id });
+    setAsked((list) => [...list, entry]);
+    setThinking(true);
+    onMood("pense");
+    // Le bouton touché disparaît : sans ça, le focus retomberait en haut de la page.
+    panel.current?.focus({ preventScroll: true });
+  }
+
+  const left = CHAT.filter((c) => !asked.includes(c));
+  return (
+    <section
+      className="chat"
+      id={id}
+      ref={panel}
+      role="dialog"
+      aria-label="Discuter avec Elio"
+      tabIndex={-1}
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+    >
+      <header className="chat-head">
+        <span className="chat-perch" data-elio-chat aria-hidden />
+        <strong>Elio</strong>
+        <button type="button" className="chat-close" onClick={onClose} aria-label="Fermer">
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </header>
+      <div className="chat-log" ref={log} role="log" aria-live="polite">
+        <p className="chat-elio">Salut&nbsp;! Tu veux savoir quoi&nbsp;?</p>
+        {asked.map((c, i) => (
+          <div key={c.id} className="chat-turn">
+            <p className="chat-me">{french(c.q)}</p>
+            {thinking && i === asked.length - 1 ? (
+              <p className="chat-elio chat-dots" aria-label="Elio réfléchit">
+                <i />
+                <i />
+                <i />
+              </p>
+            ) : (
+              <p className="chat-elio">{french(c.a)}</p>
+            )}
+          </div>
+        ))}
+        {!thinking && left.length === 0 && <p className="chat-elio">Voilà, tu sais tout sur moi.</p>}
+      </div>
+      <div className="chat-choices">
+        {left.map((c) => (
+          <button key={c.id} type="button" onClick={() => ask(c)} disabled={thinking}>
+            {french(c.q)}
+          </button>
+        ))}
+      </div>
+      {waitlist && (
+        <a className="lp-btn chat-join" href="#liste" onClick={onClose} {...trackCta("elio")}>
+          Rejoindre la liste
+        </a>
+      )}
+    </section>
+  );
+}

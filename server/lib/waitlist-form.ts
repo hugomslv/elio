@@ -6,6 +6,9 @@ import type { Variant } from "./landing-types";
 /** La liste d'attente est-elle ouverte ? (NEXT_PUBLIC_WAITLIST=1) */
 export const waitlistOpen = () => process.env.NEXT_PUBLIC_WAITLIST === "1";
 
+/** Événement envoyé sur `window` après une inscription : Elio réagit sur la page d'accueil. */
+export const WAITLIST_JOINED = "elio:inscrit";
+
 /** Nom du pot de miel : crédible pour un robot, et pas un champ que les navigateurs remplissent seuls. */
 export const HONEYPOT = "site_web";
 

@@ -261,7 +261,8 @@ export default function Privacy() {
       <ul>
         <li>
           <strong>Ton compte et son contenu</strong> : tant que le compte existe. Tu peux aussi effacer une fiche (avec ses
-          photos et ses souvenirs), une note, une photo ou un souvenir dans l&apos;app. Pour effacer un message, écris-nous.
+          photos et ses souvenirs), une note, une photo ou un souvenir dans l&apos;app. Le nom d&apos;une
+          personne effacée peut rester dans tes notes et dans d&apos;autres fiches. Pour effacer un message, écris-nous.
         </li>
         <li>
           <strong>Calendrier de l&apos;iPhone</strong> : la dernière copie seulement, remplacée à chaque synchronisation et effacée quand tu le
@@ -311,7 +312,8 @@ export default function Privacy() {
 
       <h2 id="securite">Sécurité</h2>
       <p>
-        Les échanges avec nos serveurs sont chiffrés. Les accès à tes agendas sont chiffrés dans la base, et les photos sont dans un espace privé.
+        Les échanges avec nos serveurs sont chiffrés. {agendas.length > 0 && `Les accès à tes agendas (${agendas.join(", ")}) sont chiffrés dans la base. `}
+        Le lien de ton horaire HyperPlanning y est gardé tel quel, sans ce chiffrement. Les photos sont dans un espace privé.
         Les autres données ne sont pas chiffrées de bout en bout : la personne qui exploite {APP} peut techniquement y accéder. Elle n&apos;ouvre
         tes contenus que pour réparer une panne, répondre à ta demande ou respecter la loi.
       </p>

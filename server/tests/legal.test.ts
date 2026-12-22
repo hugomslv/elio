@@ -112,6 +112,15 @@ describe("pages légales", () => {
     for (const name of ["Google Agenda, Outlook, iCloud", "Gmail et Telegram sont alors coupés", "Google, Microsoft, Telegram"]) expect(html).toContain(name);
   });
 
+  it("dit la vérité sur le chiffrement (HyperPlanning en clair) et sur ce qui reste d'une fiche effacée", async () => {
+    const off = (await render(FILLED)).confidentialite;
+    expect(off).toContain("Le lien de ton horaire HyperPlanning y est gardé tel quel, sans ce chiffrement");
+    expect(off).not.toContain("Les accès à tes agendas");
+    expect(off).toMatch(/peut rester dans tes notes et dans d(&#x27;|')autres fiches/);
+    setSwitches(true);
+    expect((await render(FILLED)).confidentialite).toContain("Les accès à tes agendas (Google Agenda, Outlook, iCloud) sont chiffrés");
+  });
+
   it("ouvertes par l'app, les pages ne mènent qu'à des pages sans menu", async () => {
     vi.resetModules();
     const { default: InAppLayout } = await import("@/app/(app)/layout");

@@ -117,6 +117,7 @@ describe("upcomingAge et 29 février", () => {
 describe("deletePersonText", () => {
   it("prévient que l'import des Contacts peut recréer une fiche avec anniversaire", () => {
     expect(deletePersonText({ birthday: "03-12" })).toContain("réimportes");
+    expect(deletePersonText({ birthday: null })).toContain("son nom peut rester dans tes notes et dans d'autres fiches");
     expect(deletePersonText({ birthday: null })).not.toContain("réimportes");
   });
 });

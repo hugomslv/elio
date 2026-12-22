@@ -240,7 +240,8 @@ une explication. Les messages passent par le même chemin que l'app (abonnement,
 **Éteint dans la première version.** Sans `GMAIL_ENABLED=1` sur le serveur, l'app ne parle ni de Gmail ni de Courrier, personne ne peut
 le relier et le tick ne lit aucun mail ; Google Agenda reste possible. Avant de l'allumer : validation de Google (plus bas), ligne Gmail de
 nouveau dans les mentions légales, et `AI_CONSENT_VERSION` augmenté dans `mobile/lib/aiConsentLogic.ts` (nouvelle version de l'app), car
-l'accord donné jusque-là ne parle pas des mails. Tout ce qui suit décrit Gmail allumé.
+l'accord donné jusque-là ne parle pas des mails. Avant de rallumer, remettre aussi `gmail_enabled` à false pour tous
+(`update profiles set gmail_enabled = false where gmail_enabled;`), sinon la lecture reprendrait sans nouvel accord. Tout ce qui suit décrit Gmail allumé.
 
 Elio lit les nouveaux mails à chaque tick (toutes les 15 min) : rendez-vous dans l'agenda, tâches placées par le planificateur,
 infos dans les fiches et les notes, **colis à venir** (Galaxus, Zalando, Amazon, La Poste, DHL, DPD, UPS, Planzer…) avec un rappel

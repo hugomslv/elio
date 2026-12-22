@@ -543,12 +543,13 @@ code fixes, qui n'ouvrent qu'un seul compte, rempli d'exemples. Sans les deux va
    ```
 
    La commande ne touche que ce compte et s'arrête si l'adresse appartient déjà à quelqu'un.
-5. **Essaie-le toi-même** : dans l'app, tape l'adresse, puis le code. Si l'e-mail ne part pas, touche **J'ai déjà un code**.
+5. **Essaie-le toi-même** : dans l'app, tape l'adresse, puis le code. Si un message d'erreur s'affiche à la place, touche
+   **J'ai déjà un code** : le bouton apparaît après toute erreur d'envoi.
 6. Dans App Store Connect > **App Review Information** : coche **Sign-in required**, mets l'adresse dans *User name*, le code dans
    *Password*, et explique dans les notes (en anglais) :
 
    > Enter the user name as the email address, tap "Recevoir un code", then type the 8-digit password as the code. No email access is needed.
-   > If the app says the email could not be sent, tap "J'ai déjà un code" and type the same code.
+   > If an error appears instead (the email could not be sent), tap "J'ai déjà un code" and type the same code.
 
 À savoir :
 
@@ -582,5 +583,6 @@ code fixes, qui n'ouvrent qu'un seul compte, rempli d'exemples. Sans les deux va
 - [ ] Stripe : demande TWINT envoyée
 - [ ] Autres agendas (facultatif) : `CALENDAR_SECRET_KEY`, migration 013, app Microsoft (client ID, Value du secret, URI `/api/microsoft/callback`)
 - [ ] Avant d'envoyer à Apple : `DEMO_ACCOUNT_EMAIL` et `DEMO_ACCOUNT_CODE` sur Vercel, `npm run demo:seed -- --oui`, connexion essayée (étape 13)
+- [ ] Avant de rallumer Gmail un jour : remettre `gmail_enabled` à `false` pour tous (SQL dans README, partie Gmail)
 - [ ] Première version : `GMAIL_ENABLED` et `ICLOUD_ENABLED` absents ou vides sur Vercel
 - [ ] Avant de vendre : Vercel Pro, Stripe en mode réel, domaine vérifié dans Resend, app Google publiée

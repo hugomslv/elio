@@ -334,12 +334,14 @@ et crée ses rendez-vous et tâches dans un seul : l'**agenda principal** (Régl
   fournisseur (`google.ts` = l'ancien code de `gcal.ts`, `caldav.ts` pour iCloud, `outlook.ts` pour Microsoft Graph), `ics.ts`
   (lecture et écriture iCalendar, heures en UTC), `secret.ts` (chiffrement), `index.ts` (agenda principal, union des créneaux).
   Un agenda secondaire en panne est ignoré ; si l'agenda principal ne répond pas, Elio le dit, comme avant avec Google.
-- **iCloud** : CalDAV sur `https://caldav.icloud.com` avec l'identifiant Apple et un **mot de passe pour app** (account.apple.com >
+- **iCloud** (éteint par défaut, `ICLOUD_ENABLED=1` pour permettre de nouvelles liaisons) : CalDAV sur `https://caldav.icloud.com` avec l'identifiant Apple et un **mot de passe pour app** (account.apple.com >
   Connexion et sécurité > Mots de passe pour app). `POST /api/calendars/icloud` vérifie auprès d'iCloud avant d'enregistrer,
   `DELETE` délie. Les identifiants ne partent que vers `*.icloud.com` en https, redirections comprises.
 - **Outlook / Microsoft 365** : OAuth Microsoft (point d'accès `common` : comptes d'école, d'entreprise et personnels), scopes
   `Calendars.ReadWrite offline_access openid email`. Même schéma que Google : `POST /api/microsoft/link` (lien à usage unique),
   `/api/microsoft/start` (page de confirmation), `/api/microsoft/callback` (state à usage unique + cookie), `DELETE /api/microsoft`.
+- **Sans agenda relié** : rendez-vous et tâches vont dans l'agenda interne (`elio_events`). Il reste lu après une liaison, et l'iPhone
+  le recopie dès qu'il est relié.
 - **Agenda principal** : `GET /api/calendars` (état, jamais de secret), `PATCH /api/calendars` `{ "primary": "icloud" }`.
   Une tâche dont l'événement est dans l'ancien agenda principal y est retirée et recréée dans le nouveau au prochain déplacement.
 - **Secrets** : mot de passe pour app et refresh token Microsoft chiffrés en AES-256-GCM avec `CALENDAR_SECRET_KEY`

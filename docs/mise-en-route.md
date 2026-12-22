@@ -464,9 +464,13 @@ Le mot de passe iCloud et le jeton Outlook sont chiffrés en base (AES-256-GCM).
 1. Dans le Terminal : `openssl rand -hex 32`. Copie la valeur dans Vercel : `CALENDAR_SECRET_KEY`.
 2. **Ne la change plus ensuite** : sinon chacun doit relier iCloud et Outlook à nouveau.
 3. Supabase > SQL Editor : colle `server/supabase/migrations/013_calendars.sql` > **Run** (projet neuf : `all_migrations.sql` suffit).
-4. **Redeploy**. `/api/health` doit montrer `"calendars": true`. La ligne iCloud apparaît dans les réglages de l'app.
+4. **Redeploy**. `/api/health` doit montrer `"calendars": true`. La ligne iCloud n'apparaît que si iCloud est allumé (11.2).
 
-### 11.2 iCloud : rien à configurer côté serveur
+### 11.2 iCloud : éteint par défaut
+
+Pour la version de l'App Store, laisse `ICLOUD_ENABLED` vide : le Calendrier de l'iPhone contient déjà iCloud, et l'examen d'Apple
+peut refuser une app qui demande un mot de passe pour app. Un iCloud déjà relié continue de marcher et peut être délié.
+Pour l'ouvrir quand même : `ICLOUD_ENABLED=1` sur Vercel, puis **Redeploy**. Le reste de cette partie ne sert que dans ce cas.
 
 Apple n'a pas de connexion « OAuth » pour l'agenda : chaque utilisateur crée un **mot de passe pour app** et le colle dans Elio
 (Réglages > Agenda > iCloud > Relier). Elio le vérifie tout de suite auprès d'iCloud (CalDAV, `caldav.icloud.com`).
@@ -550,7 +554,7 @@ code fixes, qui n'ouvrent qu'un seul compte, rempli d'exemples. Sans les deux va
 
 - **Relance la commande juste avant chaque envoi à Apple** : les dates sont calculées par rapport au jour où tu la lances.
 - L'examinateur testera sûrement **Supprimer mon compte** : le compte disparaît pour de bon. S'il doit revenir, relance la commande.
-- Aujourd'hui affiche « Reconnecte le Calendrier de l'iPhone » : c'est normal, son téléphone n'a pas encore donné l'accès.
+- Aujourd'hui affiche « Connecte ton agenda » : c'est normal, Elio range tout dans son agenda interne tant qu'aucun n'est relié.
 - 20 essais par jour en tout, réussis ou non. Au-delà, même le bon code est refusé jusqu'à minuit ; les journaux de Vercel disent
   `demo-access plafond d'essais du jour atteint`.
 - L'app acceptée, **vide les deux variables** sur Vercel et redéploie. Pour la mise à jour suivante, remets-les avec un nouveau code.
@@ -578,5 +582,5 @@ code fixes, qui n'ouvrent qu'un seul compte, rempli d'exemples. Sans les deux va
 - [ ] Stripe : demande TWINT envoyée
 - [ ] Autres agendas (facultatif) : `CALENDAR_SECRET_KEY`, migration 013, app Microsoft (client ID, Value du secret, URI `/api/microsoft/callback`)
 - [ ] Avant d'envoyer à Apple : `DEMO_ACCOUNT_EMAIL` et `DEMO_ACCOUNT_CODE` sur Vercel, `npm run demo:seed -- --oui`, connexion essayée (étape 13)
-- [ ] Première version : `GMAIL_ENABLED` absent ou vide sur Vercel
+- [ ] Première version : `GMAIL_ENABLED` et `ICLOUD_ENABLED` absents ou vides sur Vercel
 - [ ] Avant de vendre : Vercel Pro, Stripe en mode réel, domaine vérifié dans Resend, app Google publiée

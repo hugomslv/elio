@@ -3,6 +3,7 @@
 import { db, unwrap } from "../db";
 import { choosePrimary, type CalendarAccountRow } from ".";
 import { gmailEnabled } from "../gmailSwitch";
+import { icloudEnabled } from "../icloudSwitch";
 import { parseKey, seal } from "./secret";
 import { PROVIDER_LABELS, type LinkedProviderId, type ProviderId } from "./types";
 
@@ -73,6 +74,9 @@ export function calendarsView(
     available: {
       google,
       gmail: google && gmailEnabled(env),
-      icloud: keyOk, outlook: keyOk && !!env.MICROSOFT_CLIENT_ID && !!env.MICROSOFT_CLIENT_SECRET, iphone: true },
+      icloud: keyOk && icloudEnabled(env),
+      outlook: keyOk && !!env.MICROSOFT_CLIENT_ID && !!env.MICROSOFT_CLIENT_SECRET,
+      iphone: true,
+    },
   };
 }

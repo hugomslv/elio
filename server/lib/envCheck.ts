@@ -207,6 +207,12 @@ export const ENV_GROUPS: EnvGroup[] = [
     impact: "seul Google Agenda peut être relié",
     vars: [
       SECRET_KEY,
+      {
+        name: "ICLOUD_ENABLED",
+        where: "1 pour laisser relier iCloud par mot de passe pour app ; vide pour la version de l'App Store",
+        optional: true,
+        check: onOff,
+      },
       { name: "MICROSOFT_CLIENT_ID", where: "portal.azure.com > App registrations > Elio > Application (client) ID", optional: true, check: guid },
       {
         name: "MICROSOFT_CLIENT_SECRET",

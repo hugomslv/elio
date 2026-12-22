@@ -79,19 +79,23 @@ describe("union des créneaux", () => {
 describe("état des agendas pour l'app", () => {
   it("ne renvoie jamais un secret et dit ce qui peut être relié", () => {
     const view = calendarsView(true, false, [row("icloud", true)], { CALENDAR_SECRET_KEY: "a".repeat(64) });
+    // iCloud éteint : le compte déjà relié reste visible (et déliable), mais plus proposé.
     expect(JSON.stringify(view)).not.toContain("SECRET");
     expect(view).toEqual({
       primary: "icloud",
       google: { connected: true },
       accounts: [{ provider: "icloud", account: "icloud@exemple.ch", primary: true }],
       hyperplanningConnected: false,
-      available: { google: false, gmail: false, icloud: true, outlook: false, iphone: true },
+      available: { google: false, gmail: false, icloud: false, outlook: false, iphone: true },
     });
     expect(calendarsView(false, true, [], {}).available).toEqual({ google: false, gmail: false, icloud: false, outlook: false, iphone: true });
     const key = { CALENDAR_SECRET_KEY: "a".repeat(64) };
     expect(calendarsView(false, false, [], { ...key, GOOGLE_CLIENT_ID: "id" }).available.google).toBe(false);
     expect(calendarsView(false, false, [], { ...key, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" }).available.google).toBe(true);
     expect(calendarsView(false, false, [], { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" }).available.google).toBe(false);
+    expect(calendarsView(false, false, [], { ...key, ICLOUD_ENABLED: "1" }).available.icloud).toBe(true);
+    expect(calendarsView(false, false, [], { ...key, ICLOUD_ENABLED: "0" }).available.icloud).toBe(false);
+    expect(calendarsView(false, false, [], { ICLOUD_ENABLED: "1" }).available.icloud).toBe(false);
     // Gmail : son interrupteur en plus des clés Google.
     const google = { ...key, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" };
     expect(calendarsView(false, false, [], google).available).toMatchObject({ google: true, gmail: false });

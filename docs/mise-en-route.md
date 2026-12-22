@@ -10,7 +10,7 @@ Deux voies pour l'iPhone, à choisir à l'étape 8 :
 | Prix | gratuit | 99 USD par an (Apple Developer Program) |
 | Délai | 10 min après le serveur | 1 à 3 jours (validation Apple), puis 30 min |
 | Icône Elio sur l'écran d'accueil | non, Elio s'ouvre dans Expo Go | oui |
-| Notifications (to-do du matin, bilan du soir) | oui sur iPhone, après `eas init` (Expo Go ne les a plus sur Android depuis le SDK 53) | oui |
+| Notifications (to-do du matin, bilan du soir) | oui sur iPhone, après `eas init` (9.2 ; Expo Go ne les a plus sur Android depuis le SDK 53) | oui |
 | Bouton Partager d'iOS vers Elio (à venir, ELIO-12/19) | non | oui |
 | Parler à Elio à voix haute (dictée dans la mascotte, ELIO-34) | non : micro du clavier iPhone | oui |
 | Le Mac doit rester allumé | oui, l'app est servie par le Mac | non |
@@ -232,74 +232,149 @@ et un audit de sécurité pour Gmail (voir le backlog).
    Si rien ne se passe, arrête avec `Ctrl+C` et relance avec `npx expo start --go --tunnel`.
 5. Connecte-toi avec ton e-mail (celui du compte Resend) et tape le code reçu.
 
-Sur iPhone, les notifications marchent dans Expo Go une fois `eas init` fait (étape Expo). Sinon, la to-do du matin reste visible dans l'onglet Aujourd'hui.
+Sur iPhone, les notifications marchent dans Expo Go une fois `eas init` fait (9.2). Sinon, la to-do du matin reste visible dans l'onglet Aujourd'hui.
 
 ## 9. Voie B : la vraie app sur l'iPhone, avec TestFlight
 
 ### 9.1 Apple Developer Program (99 USD par an, validation de quelques heures à quelques jours)
 
-Sans ce compte payant, impossible d'installer une app hors d'Expo Go sur un iPhone (ni TestFlight, ni installation directe).
+Sans ce compte payant, pas de TestFlight, pas d'App Store et pas de notifications push. (L'installation gratuite par câble avec
+Xcode reste possible, mais elle expire tous les 7 jours et ne passe jamais par TestFlight.)
 
 1. Sur l'iPhone ou le Mac : app **Apple Developer** ou developer.apple.com/programs/enroll > **Start your enrollment**.
 2. Connecte-toi avec ton identifiant Apple (double authentification obligatoire). Choisis **Individual / Sole proprietor**
    et ton nom légal exact (pas de pseudo ni de nom d'entreprise : ça retarde la validation).
-   Le compte organisation demande un numéro D-U-N-S et prend plus de temps : à faire plus tard pour l'App Store.
 3. Paie (99 USD par an, montant affiché en CHF). Attends l'e-mail de bienvenue d'Apple.
 
-### 9.2 Expo : relier le projet (10 min, gratuit)
+### 9.2 Avant le jour J : tout ce qui se fait sans compte Apple (20 min, gratuit)
 
-1. expo.dev > **Sign up** (compte gratuit).
-2. Sur le Mac :
+À faire dans le dossier `mobile/` du dépôt normal, à jour (`git pull`). **Pas** dans la copie faite pour l'installation gratuite :
+son identifiant (`ch.elio.app.perso`) n'est pas celui de l'App Store. Joe tape lui-même ses mots de passe et ses codes.
 
-   ```bash
-   cd mobile
-   npx eas-cli@latest login
-   npx eas-cli@latest init
-   ```
+1. Compte gratuit : expo.dev > **Sign up**.
+2. `npm ci` : les paquets. Attendu : « added ... packages », sans `ERR`.
+3. `npx expo-doctor` : attendu, `20/20 checks passed`. Un paquet pas à jour : `npx expo install --check`, réponds `Y`, puis recommence.
+4. `npx eas-cli@latest login` : e-mail (ou nom d'utilisateur) et mot de passe **Expo** (pas Apple).
+5. `npx eas-cli@latest init`
 
-   `init` crée le projet sur expo.dev et écrit `extra.eas.projectId` dans `mobile/app.json` (nécessaire pour les notifications).
-   Commite ce changement : `git add app.json && git commit -m "chore(mobile): projet EAS" && git push`
-   (ou envoie-le à l'équipe).
-3. Donne à EAS les variables publiques de l'app (le fichier `.env` n'est pas envoyé aux serveurs d'Expo, il est ignoré par git) :
+   | Question | Réponse |
+   | --- | --- |
+   | Which account should own this project? | ton compte |
+   | Would you like to create a project for @ton-compte/elio? | `Y` |
+   | Existing project found... Link this project? (si tu l'as déjà lancé) | `Y` |
+
+   La commande écrit `extra.eas.projectId` dans `app.json`. Vérifie : `git diff app.json` montre un `projectId`. Puis
+   `git add app.json && git commit -m "chore(mobile) : projet EAS"` et pousse le commit.
+   Tant que ce n'est pas fait, rien ne plante : l'app démarre, elle ne demande juste pas les notifications push.
+6. Ouvre `mobile/.env` et vérifie les trois valeurs :
+   - `EXPO_PUBLIC_API_URL` = l'adresse **https** du serveur en ligne, jamais `http://192.168...` (elle ne marcherait que chez toi) ;
+   - `EXPO_PUBLIC_SUPABASE_URL` et `EXPO_PUBLIC_SUPABASE_ANON_KEY` (Publishable key, jamais la Secret key) ;
+   - supprime les lignes vides comme `EXPO_PUBLIC_SITE_URL=`.
+7. Envoie-les à Expo (`.env` est ignoré par git, donc jamais envoyé avec le code) :
 
    ```bash
    npx eas-cli@latest env:push --environment production --environment preview --environment development --path .env
+   npx eas-cli@latest env:list --environment production
    ```
 
-   Si on te demande la visibilité, choisis **Plain text** (ces valeurs sont publiques, elles finissent dans l'app).
-   Variante sans terminal : expo.dev > projet **elio** > **Environment variables** > **Add variable**, pour chacune des trois
-   `EXPO_PUBLIC_...`, environnements Production, Preview et Development.
+   Attendu : « Uploaded env file to production, preview, development. », puis les trois variables dans la liste.
+   Si elles existent déjà, il demande s'il faut les remplacer : `Y`. **Sans elles, le build réussit mais l'app ne se connecte pas.**
 
-### 9.3 Construire et envoyer sur TestFlight (30 à 60 min, presque tout en attente)
+### 9.3 Jour J : construire et envoyer sur TestFlight (10 min de questions, puis 30 à 60 min d'attente)
 
-```bash
-npx testflight
-```
+Quand : l'e-mail de bienvenue d'Apple est arrivé **et** appstoreconnect.apple.com s'ouvre sans demander de payer.
 
-La commande (de la documentation Expo) crée les certificats, construit l'app en profil `production` sur les serveurs d'Expo
-et l'envoie sur TestFlight pour les testeurs internes. Réponds aux questions :
+1. appstoreconnect.apple.com : si un bandeau demande d'accepter un contrat, accepte-le. Sinon l'étape 3 échoue.
+2. Dans `mobile/` : `git status` (attendu : rien à commiter) et `npx eas-cli@latest whoami` (attendu : ton compte Expo).
+3. Lance `npx testflight`. C'est un raccourci de `npx eas-cli@latest build -p ios --submit` : mêmes questions, même résultat.
 
-- connexion à ton compte Apple : oui, avec ton identifiant Apple ;
-- identifiant de l'app : garde `ch.elio.app` ;
-- création du certificat et du profil : oui ;
-- **notifications push** : oui (EAS crée la clé APNs et la confie à Expo).
+   Une session Claude sur le Mac peut lancer la commande, mais **joe répond lui-même** à l'identifiant Apple, au mot de passe et
+   au code à 6 chiffres. Ne les écris jamais dans une conversation. Le mot de passe va à Apple, pas aux serveurs d'Expo ;
+   il est gardé dans le Trousseau du Mac.
 
-L'app contient deux extensions en plus de l'app : le partage « Ranger avec Elio » (`ch.elio.app.share-extension`) et le widget
-« To-do du jour » (`ch.elio.app.widgets`). EAS crée seul leurs identifiants chez Apple, avec l'App Group `group.ch.elio.app`
-qu'elles partagent avec l'app : accepte quand il propose de les créer ou de synchroniser les capacités. Voir 9.6.
+   Questions dans l'ordre (textes d'EAS CLI 28.5 ; une version plus récente peut les tourner autrement) :
 
-Variante équivalente : `npx eas-cli@latest build --platform ios --profile production --auto-submit`.
+   | Question | Réponse |
+   | --- | --- |
+   | Do you want to log in to your Apple account? | `Y` |
+   | Apple ID / Password | l'identifiant du compte développeur, puis son mot de passe |
+   | Code de double authentification | les 6 chiffres affichés sur l'iPhone |
+   | Choix d'une équipe (seulement s'il y en a plusieurs) | celle à ton nom, **Individual** |
+   | Generate a new Apple Distribution Certificate? | `Y` |
+   | Generate a new Apple Provisioning Profile? (3 fois : app, widget, partage) | `Y` |
+   | Would you like to set up Push Notifications for your project? | **Yes** |
+   | Generate a new Apple Push Notifications service key? | `Y` |
+   | Generate a new App Store Connect API Key? | `Y` |
+   | Select role for the generated API key | **APP_MANAGER** (suffit pour envoyer l'app) |
+   | Reuse this ...? (aux lancements suivants) | `Y` |
 
-Le build gratuit attend dans une file lente (souvent 10 à 30 minutes), puis Apple traite l'envoi (5 à 10 minutes en général,
-sans garantie) et t'écrit un e-mail.
+   Il ne doit **pas** demander l'identifiant de l'app ni le chiffrement : ils sont dans `app.json`. S'il les demande, tu n'es pas
+   dans le bon dossier : `Ctrl+C`.
+4. Attendu ensuite : une ligne « Synced capabilities » par cible, un lien expo.dev vers le build, puis un lien vers l'envoi.
+   Tu peux fermer le Terminal : la suite se passe chez Expo. File d'attente gratuite, compilation, envoi, puis traitement par
+   Apple (5 à 10 minutes en général) et e-mail d'Apple.
+5. Dans le build sur expo.dev, étape **Spin up build environment** : l'image doit indiquer **Xcode 27**.
+6. Note l'**Apple ID** de l'app (App Store Connect > l'app > **App Information**, un nombre) et ajoute-le dans `eas.json`,
+   sous `submit.production.ios` : `"ascAppId": "1234567890"`. Commite. Les envois suivants ne cherchent plus l'app.
+
+#### Ce qui est créé tout seul, et ce qui reste à la main
+
+| Créé par la commande | À faire à la main |
+| --- | --- |
+| Identifiants `ch.elio.app`, `ch.elio.app.widgets`, `ch.elio.app.share-extension` | Payer le compte, accepter les contrats Apple |
+| App Group `group.ch.elio.app`, relié aux trois | Vérifier et corriger le nom de la fiche |
+| Certificat, 3 profils, droit push de production | Description, captures, mots-clés, catégorie, âge, prix, pays |
+| Clé APNs (confiée à Expo) et clé App Store Connect | Questionnaire « Confidentialité de l'app », adresse de la politique |
+| L'app dans App Store Connect, en français | Inviter des testeurs externes, puis attendre l'examen bêta d'Apple |
+| Groupe interne « Team (Expo) », avec toi dedans | Compte de démo pour l'examinateur, choix du build, **Envoyer pour examen** |
+| Numéro de build, augmenté à chaque fois | Changer `version` dans `app.json` après chaque sortie (1.0.0, puis 1.0.1) |
+
+`npx testflight` et `eas submit` envoient le build à TestFlight. **Ils ne publient jamais l'app sur l'App Store.**
+
+Le nom de la fiche vient de `submit.production.ios.appName` dans `eas.json`, et ne sert qu'à la création. S'il est déjà pris,
+EAS crée la fiche sous « nom (a1b2c3) » : change-le dans App Store Connect > **App Information**. Le nom sous l'icône est `name`
+dans `app.json`.
+
+#### Si ça échoue
+
+| Message | Quoi faire |
+| --- | --- |
+| « agree to the latest Program License Agreement », « agreement updates » | Accepte les contrats sur developer.apple.com/account et App Store Connect, attends quelques minutes, relance |
+| Aucune équipe trouvée, « not enrolled » | Le compte n'est pas encore actif, ou ce n'est pas le bon identifiant Apple |
+| Identifiant `ch.elio.app` « is not available » | Quelqu'un l'a déjà. Choisis-en un autre (par ex. `app.helloelio.ios`) et remplace `ch.elio.app` **partout** dans `app.json`, widget et App Group compris. Impossible à changer après le premier envoi |
+| Trop de certificats (3 au plus) ou de clés APNs (2 au plus) | Il propose de réutiliser ou de révoquer : réutilise. Ne révoque que ce que tu reconnais |
+| « Failed to sync capabilities » | Relance une fois. Sinon developer.apple.com > **Identifiers** > les trois identifiants : coche **App Groups** (`group.ch.elio.app`), et **Push Notifications** sur `ch.elio.app` seulement ; relance |
+| Le build échoue sur expo.dev | Ouvre la première étape rouge et donne ses 50 dernières lignes à Claude. Ne relance pas en boucle : 15 builds iOS gratuits par mois |
+| Build vert, envoi rouge | Pas besoin de reconstruire : `npx eas-cli@latest submit --platform ios --latest` |
+| E-mail Apple ITMS-90683 (« Missing purpose string ») | Un texte d'autorisation manque : ajoute la clé citée dans `ios.infoPlist` d'`app.json`, puis `npx testflight` |
+| E-mail Apple ITMS-91053 (« Missing API declaration ») | Ajoute la raison citée dans `ios.privacyManifests` (app) ou `mobile/plugins/withExtensionPrivacy.js` (widget, partage), puis `npx testflight` |
+| « Unsupported SDK or Xcode version » | L'image d'Expo est trop vieille ou trop récente pour Apple : fixe `"ios": { "image": "..." }` dans le profil `production`, avec une version de la page Expo ci-dessous |
+| Build bloqué sur « Missing Compliance » | Ne devrait pas arriver (`usesNonExemptEncryption: false`). Sinon, TestFlight > le build > **Manage** |
+| L'app s'ouvre mais ne se connecte pas | Variables absentes : refais 9.2 point 7, puis `npx testflight` |
+
+Vérifié le 22.12.2026 dans la doc Expo ([npx testflight](https://docs.expo.dev/build-reference/npx-testflight/),
+[TestFlight](https://docs.expo.dev/submit/testflight/), [droits synchronisés](https://docs.expo.dev/build-reference/ios-capabilities/),
+[eas.json](https://docs.expo.dev/eas/json/), [images de build](https://docs.expo.dev/build-reference/infrastructure/)) et dans le
+code d'EAS CLI 28.5.0. Jamais essayé avec un vrai compte Apple.
+
+#### Versions exigées par Apple
+
+- Aujourd'hui : Xcode 26 et SDK iOS 26 au minimum. À partir d'avril 2027 : SDK iOS 27, et une app qui vise iOS 15 ou plus
+  ([exigences](https://developer.apple.com/support/upcoming-requirements), [avril 2027](https://developer.apple.com/app-store/submissions/)).
+- Elio est déjà bon pour les deux : le SDK 58 d'Expo est construit avec Xcode 27.1 et vise iOS 16.4. `eas.json` ne fixe pas
+  d'image, Expo prend celle du SDK.
+- **Passer au SDK 59 n'est pas nécessaire pour l'App Store.** Il ne l'est que pour continuer avec Expo Go (voie A), dès début
+  janvier 2027. Le plus sûr : sortir la 1.0 avec le SDK 58, puis monter.
 
 ### 9.4 Installer sur l'iPhone (5 min)
 
 1. App Store > **TestFlight** > Obtenir.
-2. appstoreconnect.apple.com > **Apps** > **Elio** > **TestFlight** : ton compte est dans le groupe de test interne créé par
-   Expo ; sinon, **+** à côté de **Internal Testing**, ajoute-toi.
+2. appstoreconnect.apple.com > **Apps** > l'app > **TestFlight** : tu es dans le groupe interne « Team (Expo) » ; sinon, **+** à côté
+   de **Internal Testing**, ajoute-toi.
 3. Ouvre l'e-mail d'invitation sur l'iPhone > **View in TestFlight** > **Install**. L'icône Elio apparaît.
-4. Ouvre Elio, connecte-toi, accepte les notifications.
+   L'ancienne version installée par câble est une autre app : supprime-la pour ne pas les confondre.
+4. Vérifie, dans cet ordre : connexion par code, notifications acceptées, une phrase dictée, le widget (9.6), Partager >
+   « Ranger avec Elio » depuis une autre app, puis partage de la série > **Enregistrer l'image**.
 
 Chaque nouvelle version : relance `npx testflight` dans `mobile/`, TestFlight propose la mise à jour.
 Un build TestFlight expire après 90 jours. Pas de vérification d'Apple pour les testeurs internes (jusqu'à 100).

@@ -42,6 +42,7 @@ function world(opts: { profile?: Profile | null; photos?: number; failOnce?: key
     removePhotos: step("removePhotos", (paths: string[]) => {
       photos = photos.filter((p) => !paths.includes(p));
     }),
+    leaveWaitlist: step("leaveWaitlist", () => undefined),
     deleteAuthUser: step("deleteAuthUser", () => {
       authUser = false;
     }),
@@ -58,7 +59,7 @@ describe("suppression de compte", () => {
     process.env.CALENDAR_SECRET_KEY = key.toString("hex");
     const w = world();
     const report = await deleteAccount("u1", w.deps);
-    expect(w.calls).toEqual(["profile", "closeBilling", "revokeGoogle", "cutAccess", "photoPaths", "removePhotos", "deleteAuthUser"]);
+    expect(w.calls).toEqual(["profile", "closeBilling", "revokeGoogle", "cutAccess", "photoPaths", "removePhotos", "leaveWaitlist", "deleteAuthUser"]);
     expect(report).toEqual({ stripe: "done", googleRevoked: true, photosRemoved: 3 });
     expect(w.photos()).toEqual([]);
     expect(w.authUser()).toBe(false);
@@ -103,7 +104,7 @@ describe("suppression de compte", () => {
     const w = world({ profile: profile({ stripe_customer_id: null, stripe_subscription_id: null }), photos: 0 });
     // Pas de clé : le jeton chiffré est illisible, on ne peut pas le révoquer mais on l'efface.
     expect(await deleteAccount("u1", w.deps)).toEqual({ stripe: "none", googleRevoked: null, photosRemoved: 0 });
-    expect(w.calls).toEqual(["profile", "cutAccess", "photoPaths", "deleteAuthUser"]);
+    expect(w.calls).toEqual(["profile", "cutAccess", "photoPaths", "leaveWaitlist", "deleteAuthUser"]);
   });
 
   it("profil absent (déjà effacé) : supprime quand même l'utilisateur", async () => {
@@ -135,7 +136,8 @@ describe("listTree", () => {
 
 describe("les données suivent l'utilisateur", () => {
   // Tables sans propriétaire, qui ne gardent rien de personnel : identifiants d'événements Stripe et Telegram.
-  const GLOBAL = new Set(["stripe_events", "telegram_updates"]);
+  // « waitlist » garde une adresse, sans compte : deleteAccount la retire à part (leaveWaitlist).
+  const GLOBAL = new Set(["stripe_events", "telegram_updates", "waitlist"]);
   const dir = join(__dirname, "../supabase/migrations");
   const sql = readdirSync(dir)
     .filter((f) => f.endsWith(".sql"))

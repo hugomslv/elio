@@ -7,7 +7,7 @@ export type EnvSource = Record<string, string | undefined>;
 export type Level = "requis" | "fonction" | "facultatif";
 
 export type EnvGroup = {
-  id: "supabase" | "claude" | "site" | "cron" | "google" | "stripe" | "webPush" | "telegram" | "calendars" | "options";
+  id: "supabase" | "claude" | "site" | "cron" | "google" | "stripe" | "webPush" | "telegram" | "calendars" | "landing" | "options";
   label: string;
   level: Level;
   /** Ce qui ne marche pas si le groupe manque (affiché pour « fonction »). */
@@ -44,6 +44,8 @@ const guid = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? null : "doit être un identifiant de la forme 1234abcd-...";
 
 const positiveNumber = (value: string) => (Number(value) > 0 ? null : "doit être un nombre positif");
+
+const onOff = (value: string) => (value === "1" || value === "0" ? null : "doit être 1 (allumé) ou 0 (éteint)");
 
 /** Clé de chiffrement en base : jeton Google (ELIO-40), mots de passe iCloud, jetons Outlook. */
 const SECRET_KEY: EnvVar = {
@@ -157,6 +159,29 @@ export const ENV_GROUPS: EnvGroup[] = [
     vars: [
       { name: "TELEGRAM_BOT_TOKEN", where: "Telegram > @BotFather > /newbot > le jeton donné" },
       { name: "TELEGRAM_WEBHOOK_SECRET", where: "une longue chaîne au hasard (openssl rand -hex 32), la même dans la commande setWebhook" },
+    ],
+  },
+  {
+    id: "landing",
+    label: "Page d'accueil (mesure d'audience, liste d'attente, test A/B)",
+    level: "fonction",
+    impact: "pas de statistiques sur le site public",
+    vars: [
+      { name: "NEXT_PUBLIC_POSTHOG_KEY", where: "PostHog (région UE) > Settings > Project > Project API key", check: prefix("phc_") },
+      { name: "NEXT_PUBLIC_WAITLIST", where: "1 pour afficher la liste d'attente (migration 015 requise)", optional: true, check: onOff },
+      {
+        name: "NEXT_PUBLIC_APP_LINK",
+        where: "lien App Store ou invitation TestFlight, seulement quand l'app est disponible",
+        optional: true,
+        check: (v) => (/^https:\/\/(apps\.apple\.com\/.+\/id\d+|testflight\.apple\.com\/join\/\w+)/.test(v) ? null : "doit être un lien apps.apple.com/.../id123 ou testflight.apple.com/join/..."),
+      },
+      { name: "LANDING_EXPERIMENT", where: "1 pour lancer le test A/B", optional: true, check: onOff },
+      {
+        name: "LANDING_AB_SALT",
+        where: "à générer : openssl rand -hex 32 (sans elle, le test A/B reste éteint)",
+        optional: true,
+        check: (v) => (v.length >= 32 ? null : "trop court : au moins 32 caractères"),
+      },
     ],
   },
   {

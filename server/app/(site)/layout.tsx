@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Analytics } from "./_components/Analytics";
+import { ConsentBanner, ConsentLink } from "./_components/Consent";
+import { waitlistOpen } from "@/lib/waitlist-form";
 import { Logo } from "./_components/Logo";
 
 /** Habillage du site public : en-tête collant et pied de page. */
@@ -13,10 +16,11 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </Link>
           <div className="site-links">
             <Link href="/#etudiants">Étudiants</Link>
-            <Link href="/prix">Prix</Link>
-            <Link href="/compte" className="site-pill">
+            {!waitlistOpen() && <Link href="/prix">Prix</Link>}
+            {/* Chargement complet exprès : la mesure d'audience ne suit jamais le visiteur dans son compte. */}
+            <a href="/compte" className="site-pill">
               Mon compte
-            </Link>
+            </a>
           </div>
         </nav>
       </header>
@@ -29,13 +33,16 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </div>
           <p>Ton assistant de la vie de tous les jours. Pensé en Suisse.</p>
           <nav>
-            <Link href="/prix">Prix</Link>
-            <Link href="/compte">Mon compte</Link>
+            {!waitlistOpen() && <Link href="/prix">Prix</Link>}
+            <a href="/compte">Mon compte</a>
             <Link href="/mentions-legales">Mentions légales</Link>
             <Link href="/cgv">CGV</Link>
+            <ConsentLink />
           </nav>
         </div>
       </footer>
+      <ConsentBanner />
+      <Analytics />
     </div>
   );
 }

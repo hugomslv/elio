@@ -13,6 +13,7 @@ import { font, glass, type, useTheme } from "../theme";
 
 const MOMENTS = [
   { time: "Le matin", text: "ta to-do du jour, dans l'ordre" },
+  { time: "Dans la journée", text: "10 min avant, puis pour savoir si c'est fait" },
   { time: "Le soir", text: "le bilan, et ce qui glisse à demain" },
   { time: "Avant un anniversaire", text: "un rappel, avec des idées de cadeau" },
 ];
@@ -73,7 +74,7 @@ export default function NotificationsScreen() {
           <Text style={[type.largeTitle, styles.title, { color: p.ink, fontSize: 26, lineHeight: 32 }]} accessibilityRole="header">
             Elio t'envoie ta journée chaque matin
           </Text>
-          <Text style={[type.body, styles.lead, { color: p.ink2 }]}>Trois moments, pas plus. Jamais de pub.</Text>
+          <Text style={[type.body, styles.lead, { color: p.ink2 }]}>Tu choisis lesquelles tu gardes dans les réglages. Jamais de pub.</Text>
         </Rise>
 
         <Rise index={2} style={styles.moments}>

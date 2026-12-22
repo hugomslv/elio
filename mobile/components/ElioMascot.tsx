@@ -9,7 +9,7 @@
 // autre onglet), tout s'arrête : capteur, minuteurs et animations.
 
 import { useIsFocused } from "expo-router";
-import { memo, useEffect, useId } from "react";
+import { memo, useEffect, useId, type ReactNode } from "react";
 import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -214,6 +214,9 @@ export function ElioMascot({
   ring = size >= 40,
   follow = size >= 40,
   halo = true,
+  moon: moonLook,
+  behind,
+  front,
   style,
 }: {
   mood?: Mood;
@@ -226,6 +229,11 @@ export function ElioMascot({
   follow?: boolean;
   /** La lueur douce sous la bille (retirée là où l'écran doit rester tout noir, ex. l'introduction). */
   halo?: boolean;
+  /** Autre lune que la petite cyan : rayon (fraction de la bille) et dessin, qui remplit son carré (formes d'Elio, ELIO-42). */
+  moon?: { radius: number; art: ReactNode };
+  /** Décor qui flotte avec lui, derrière et devant la bille (anneaux et lunes des formes, ELIO-42). */
+  behind?: ReactNode;
+  front?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   const reduceMotion = useReducedMotion();
@@ -359,7 +367,7 @@ export function ElioMascot({
   const ringStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${-18 + (sway.value - 0.5) * 6}deg` }] }));
 
   const ringSize = size * RING;
-  const moonSize = (2 * MOON_R * ringSize) / 100;
+  const moonSize = moonLook ? 2 * moonLook.radius * size : (2 * MOON_R * ringSize) / 100;
   const moon = (front: boolean) => {
     "worklet";
     const a = orbit.value;
@@ -381,7 +389,7 @@ export function ElioMascot({
   const blinkStyle = useAnimatedStyle(() => ({ transform: [{ scaleY: blink.value }] }));
 
   const ringBox = { width: ringSize, height: ringSize, left: (size - ringSize) / 2, top: (size - ringSize) / 2 };
-  const moonBox = { width: moonSize, height: moonSize, borderRadius: moonSize / 2 };
+  const moonBox = { width: moonSize, height: moonSize, borderRadius: moonSize / 2, backgroundColor: moonLook ? "transparent" : CYAN };
 
   return (
     <Animated.View
@@ -401,10 +409,11 @@ export function ElioMascot({
             <Halo size={size} />
           </Animated.View>
         ) : null}
+        {behind}
         {ring ? (
           <Animated.View style={[styles.abs, ringBox, ringStyle]}>
             <RingArt size={size} front={false} />
-            <Animated.View style={[styles.moon, moonBox, moonBack]} />
+            <Animated.View style={[styles.moon, moonBox, moonBack]}>{moonLook?.art}</Animated.View>
           </Animated.View>
         ) : null}
         <Body size={size} />
@@ -420,9 +429,10 @@ export function ElioMascot({
         {ring ? (
           <Animated.View style={[styles.abs, ringBox, ringStyle]}>
             <RingArt size={size} front />
-            <Animated.View style={[styles.moon, moonBox, moonFront]} />
+            <Animated.View style={[styles.moon, moonBox, moonFront]}>{moonLook?.art}</Animated.View>
           </Animated.View>
         ) : null}
+        {front}
       </Animated.View>
     </Animated.View>
   );
@@ -430,6 +440,6 @@ export function ElioMascot({
 
 const styles = StyleSheet.create({
   abs: { position: "absolute" },
-  moon: { position: "absolute", left: 0, top: 0, backgroundColor: CYAN },
+  moon: { position: "absolute", left: 0, top: 0 },
   blink: { transformOrigin: "50% 46%" },
 });

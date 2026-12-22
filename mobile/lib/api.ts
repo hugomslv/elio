@@ -23,6 +23,7 @@ import type {
   PlaceResult,
   Profile,
   ProfilePatch,
+  Streak,
   TelegramStatus,
   TodayPlan,
   VoiceNoteBody,
@@ -106,12 +107,14 @@ export const api = {
   /** Plusieurs jours d'agenda (écran Agenda, ELIO-20) : rendez-vous, cours et tâches. */
   agenda: (start: string, days: number) =>
     request<Agenda>(`/api/agenda?start=${encodeURIComponent(start)}&days=${days}`),
-  setTaskDone: (id: string, done: boolean) => request<{ ok: true }>("/api/tasks", { method: "POST", body: { id, done } }),
+  setTaskDone: (id: string, done: boolean) => request<{ ok: true; streak?: Streak | null }>("/api/tasks", { method: "POST", body: { id, done } }),
   /** « Trouve-moi un créneau » pour une tâche à placer (ELIO-41). */
   placeTask: (id: string) => request<PlaceResult>(`/api/tasks/${encodeURIComponent(id)}/place`, { method: "POST" }),
   /** Supprime une tâche à placer (ELIO-41). */
   deleteTask: (id: string) => request<{ ok: true }>(`/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" }),
   /** `saved` : ce qu'Elio a rangé (absent sur un serveur d'avant ELIO-37). */
+  /** La série de jours tenus (ELIO-42). */
+  streak: () => request<Streak>("/api/streak"),
   send: (text: string) => request<{ reply: string; saved?: SavedItem[] }>("/api/message", { method: "POST", body: { text } }),
   /** Message, capture ou lien partagé depuis iOS (ELIO-19). */
   share: (body: ShareBody) => request<ShareResult>("/api/share", { method: "POST", body }),

@@ -38,6 +38,7 @@ const PATHS = {
   scan: "<path d=\"M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4\"/>",
   logout: "<path d=\"M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10\"/>",
   alert: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7.5v5.5M12 16.5h.01\"/>",
+  share: "<path d=\"M12 15V4M8 7.5L12 3.5l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7\"/>",
   minus: "<path d=\"M5 12h14\"/>",
   school: "<path d=\"M2 9l10-5 10 5-10 5z\"/><path d=\"M6 11v5c2 2 10 2 12 0v-5\"/>",
   camera: "<path d=\"M4 8h3l2-3h6l2 3h3v11H4z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/>",

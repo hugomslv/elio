@@ -53,6 +53,7 @@ export function fakeDb(initial: Record<string, Row[]> = {}): FakeDb {
     let head = false;
     let order: { col: string; asc: boolean } | null = null;
     let limit = Infinity;
+    let offset = 0;
     const preds: Pred[] = [];
     const rows = () => (tables[table] ??= []);
     const conflict = (item: Row, cols: string[]) => rows().find((r) => cols.every((c) => r[c] === item[c]));
@@ -67,7 +68,7 @@ export function fakeDb(initial: Record<string, Row[]> = {}): FakeDb {
             const { col, asc } = order;
             out = [...out].sort((a, b) => (cmp(a[col], b[col]) ?? 0) * (asc ? 1 : -1));
           }
-          out = out.slice(0, limit);
+          out = out.slice(offset, offset + limit);
           return { data: head ? null : out.map((r) => ({ ...r })), count: out.length, error: null };
         }
         case "insert": {
@@ -129,6 +130,7 @@ export function fakeDb(initial: Record<string, Row[]> = {}): FakeDb {
       ilike: (c: string, v: string) => (preds.push((r) => String(r[c]).toLowerCase() === v.toLowerCase()), q),
       order: (col: string, o: { ascending?: boolean } = {}) => ((order = { col, asc: o.ascending !== false }), q),
       limit: (n: number) => ((limit = n), q),
+      range: (from: number, to: number) => ((offset = from), (limit = to - from + 1), q),
       maybeSingle: () => Promise.resolve(run()).then((r) => ({ ...r, data: r.data?.[0] ?? null })),
       single: () => Promise.resolve(run()).then((r) => ({ ...r, data: r.data?.[0] ?? null })),
       then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => Promise.resolve().then(run).then(ok, ko),

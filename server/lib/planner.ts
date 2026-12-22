@@ -39,6 +39,8 @@ export type Settings = {
   moveMode: "auto" | "ask";
   /** none = rien pendant les cours ; small = petites tâches (≤ 20 min, marquées schoolOk) autorisées. */
   schoolTasks: "none" | "small";
+  /** Jours de repos (1 = lundi … 7 = dimanche) : ils ne cassent jamais la série (ELIO-42). */
+  restDays: number[];
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   eveningTime: "21:00",
   moveMode: "auto",
   schoolTasks: "none",
+  restDays: [7],
 };
 
 /** Durée maximale d'une tâche qu'on peut glisser pendant un cours. */

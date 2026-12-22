@@ -24,6 +24,26 @@ export type ToPlaceTask = { id: string; title: string; durationMin: number; dead
 /** POST /api/tasks/:id/place : « Trouve-moi un créneau ». */
 export type PlaceResult = { placed: boolean; message: string };
 
+/** GET /api/streak : la série de jours tenus (server/lib/streak-core.ts, ELIO-42). */
+export type DayStatus = "held" | "perfect" | "joker" | "missed";
+export type Streak = {
+  today: string; // "AAAA-MM-JJ"
+  current: number;
+  best: number;
+  /** Jours tenus depuis le début : fait évoluer Elio, ne baisse jamais. */
+  total: number;
+  jokers: number;
+  maxJokers: number;
+  heldToday: boolean;
+  perfectToday: boolean;
+  /** Les tâches du jour sont déjà passées à demain et rien n'est coché : la série est en jeu. */
+  leftoverToday?: boolean;
+  /** Dernière série terminée, tant qu'une nouvelle n'a pas commencé. */
+  broken: { length: number; day: string } | null;
+  /** Jours du mois en cours qui ne sont pas neutres. */
+  days: Record<string, DayStatus>;
+};
+
 /** GET /api/people : une personne de l'entourage. */
 export type Person = {
   id: string;
@@ -50,6 +70,8 @@ export type Settings = {
   eveningTime: string;
   moveMode: MoveMode;
   schoolTasks: "none" | "small";
+  /** Jours de repos, 1 = lundi … 7 = dimanche (ELIO-42 ; absent d'un ancien serveur). */
+  restDays?: number[];
 };
 
 /** Rythme de la journée réglé dans l'introduction et les réglages. */
@@ -91,7 +113,7 @@ export type CalendarsStatus = {
 export type ProfilePatch = {
   first_name?: string | null;
   hyperplanning_url?: string | null;
-  settings?: Partial<Pick<Settings, "dayStart" | "dayEnd" | "morningTime" | "moveMode">>;
+  settings?: Partial<Pick<Settings, "dayStart" | "dayEnd" | "morningTime" | "moveMode" | "restDays">>;
   onboarded?: true;
 };
 

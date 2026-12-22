@@ -137,7 +137,7 @@ export default function AgendaScreen() {
   const insets = useSafeAreaInsets();
   const dockSpace = useDockSpace();
   const { profile } = useProfile();
-  const { refresh: refreshToday } = useToday();
+  const { refresh: refreshToday, saveDone } = useToday();
   const today = localIsoDate();
   const [view, setView] = useState<"day" | "week">("week");
   const [monday, setMonday] = useState(() => mondayOf(today));
@@ -189,8 +189,7 @@ export default function AgendaScreen() {
       d && { ...d, days: d.days.map((x) => ({ ...x, tasks: x.tasks.map((t) => (t.id === id ? { ...t, done: value } : t)) })) };
     setData((d) => patch(d, done));
     if (done) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    api
-      .setTaskDone(id, done)
+    saveDone(id, done)
       .then(() => refreshToday())
       .catch(() => {
         // Échec : on remet la case dans son état d'origine.

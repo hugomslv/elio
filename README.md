@@ -72,6 +72,19 @@ est content quand c'est fait et dort la nuit. L'app n'utilise pas le micro elle-
 celle du clavier iPhone, sans autorisation à donner.
 Avec « Réduire les animations » (Réglages iOS > Accessibilité), il reste immobile.
 
+### La série, façon Duolingo
+
+Cocher une seule tâche suffit à tenir sa journée. La carte en haut d'Aujourd'hui ouvre « Ma série » : jours d'affilée, jokers,
+calendrier du mois, jours de repos et forme d'Elio (Étincelle, Orbite, Lune, Système, Galaxie).
+
+- **Ne casse jamais la série** : un jour de repos (dimanche par défaut), un jour sans tâche en plan, une tâche reportée
+  un jour où une autre a été cochée.
+- **Jokers** : 2 au maximum, posés tout seuls un jour où rien n'est coché ; 7 jours d'affilée en rendent un.
+- **Évolution** : Elio grandit avec le total de jours tenus, qui ne baisse jamais.
+- **Partager** : une image 1080 × 1920 fabriquée sur le téléphone, sans aucune tâche dessus.
+- Règles dans `server/lib/streak-core.ts` (pur, testé). Coller `server/supabase/migrations/016_streak.sql` dans Supabase
+  **avant** de déployer ; sans elle, l'app marche mais n'affiche pas la série.
+
 ### Notifications sur l'iPhone
 
 La to-do du matin, le bilan du soir et les anniversaires arrivent comme de vraies notifications.

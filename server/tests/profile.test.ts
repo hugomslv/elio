@@ -30,6 +30,14 @@ describe("PATCH /api/profile : validation", () => {
     expect(error({ settings: { bufferMin: 7.5 } })).toMatch(/entier/);
   });
 
+  it("jours de repos : 1 à 7, sans doublon, au moins un jour actif", () => {
+    expect(ProfilePatch.parse({ settings: { restDays: [6, 7] } })).toEqual({ settings: { restDays: [6, 7] } });
+    expect(ProfilePatch.parse({ settings: { restDays: [] } })).toEqual({ settings: { restDays: [] } });
+    expect(error({ settings: { restDays: [0] } })).toMatch(/inconnu/);
+    expect(error({ settings: { restDays: [7, 7] } })).toMatch(/double/);
+    expect(error({ settings: { restDays: [1, 2, 3, 4, 5, 6, 7] } })).toMatch(/un jour actif/);
+  });
+
   it("refuse les valeurs inconnues de moveMode et schoolTasks", () => {
     expect(error({ settings: { moveMode: "parfois" } })).toMatch(/auto/);
     expect(error({ settings: { schoolTasks: "all" } })).toMatch(/small/);

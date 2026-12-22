@@ -7,6 +7,7 @@ import { morningMail } from "./mail";
 import { applyMoves, coverTasks, loadBusy, loadCtx, openTasks, SCHOOL_UNAVAILABLE, toFlex, type Ctx } from "./orchestrator";
 import { rollover } from "./planner";
 import { toPlaceLine, unplaced } from "./toPlace";
+import { recordLeftovers } from "./streak";
 import { dueRoutines, runKey, type RoutineName } from "./schedule";
 import { addDays, localToMs, msToLocal, todayLocal, userTimeZone } from "./time";
 
@@ -99,6 +100,8 @@ export async function eveningRollover(ctx: Ctx, now = Date.now(), today = todayL
     return "rien à reporter";
   }
   const tomorrow = addDays(today, 1);
+  // Avant le report : le jour garde la trace de ses tâches non faites (série, ELIO-42).
+  await recordLeftovers(ctx, unfinished.map((t) => t.scheduled_start));
   const state = { busy: await loadBusy(ctx, now), tasks };
   // Lit l'agenda aussi loin que les dates limites des tâches à reporter (ELIO-38).
   await coverTasks(ctx, state, unfinished.map((t) => ({ ...toFlex(t), earliest: tomorrow })), now, tomorrow);

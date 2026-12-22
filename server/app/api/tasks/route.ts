@@ -1,10 +1,11 @@
 import { route } from "@/lib/api";
 import { db, unwrap } from "@/lib/db";
 import { todayPlan } from "@/lib/routines";
+import { loadStreak } from "@/lib/streak";
 
 export const GET = route((ctx) => todayPlan(ctx));
 
-/** Cocher ou décocher une tâche. */
+/** Cocher ou décocher une tâche. Renvoie la série à jour (ELIO-42), ou null si elle n'a pas pu être lue. */
 export const POST = route(async (ctx, req) => {
   const { id, done } = (await req.json()) as { id: string; done: boolean };
   unwrap(
@@ -15,5 +16,9 @@ export const POST = route(async (ctx, req) => {
       .eq("owner", ctx.userId)
       .select(),
   );
-  return { ok: true };
+  const streak = await loadStreak(ctx).catch((err: Error) => {
+    console.error("streak failed", ctx.userId, err.message);
+    return null; // la tâche est bien enregistrée : la série se relira plus tard
+  });
+  return { ok: true, streak };
 });

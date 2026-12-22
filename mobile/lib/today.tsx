@@ -6,7 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from "react-native";
 import { api, ApiError } from "./api";
 import { withTaskDone } from "./timeline";
-import type { TodayPlan } from "./types";
+import { celebrationFor, type Celebration } from "./streak";
+import type { Streak, TodayPlan } from "./types";
 import { useProfile } from "./profile";
 import { clearWidget, dropWidgetToggle, flushWidgetToggles, onWidgetPress, refreshWidgetParcels, writeWidget } from "./widget";
 
@@ -17,6 +18,13 @@ type TodayState = {
   /** Recharge la journée. `pull` affiche le spinner du tirer-pour-rafraîchir. */
   refresh: (pull?: boolean) => Promise<void>;
   toggle: (id: string, done: boolean) => void;
+  /** La série de jours tenus (ELIO-42) ; null tant qu'elle n'a pas pu être lue. */
+  streak: Streak | null;
+  /** Relit la série ; l'erreur est à montrer par l'écran qui en dépend. */
+  refreshStreak: () => Promise<void>;
+  /** Jour tenu ou journée parfaite à fêter, une fois par jour chacun. */
+  celebration: Celebration | null;
+  dismissCelebration: () => void;
 };
 
 const TodayContext = createContext<TodayState | null>(null);
@@ -28,12 +36,32 @@ export function TodayProvider({ children }: { children: ReactNode }) {
   const planRef = useRef<TodayPlan | null>(null);
   planRef.current = plan;
 
+  const [streak, setStreak] = useState<Streak | null>(null);
+  const [celebration, setCelebration] = useState<Celebration | null>(null);
+  const streakRef = useRef<Streak | null>(null);
+  /** Numéro de la dernière demande : une réponse plus ancienne, arrivée en retard, est ignorée. */
+  const streakSeq = useRef(0);
+  const celebrated = useRef(new Set<string>());
+
+  const applyStreak = useCallback((seq: number, next: Streak) => {
+    if (seq !== streakSeq.current) return false;
+    streakRef.current = next;
+    setStreak(next);
+    return true;
+  }, []);
+
+  const refreshStreak = useCallback(async () => {
+    const seq = ++streakSeq.current;
+    applyStreak(seq, await api.streak());
+  }, [applyStreak]);
+
   const refresh = useCallback(async (pull = false) => {
     if (pull) setRefreshing(true);
     try {
       // Les cases cochées dans le widget partent d'abord, pour que la journée rechargée les contienne.
       await flushWidgetToggles();
-      const [next] = await Promise.all([api.today(), refreshWidgetParcels()]);
+      // La série est un plus : la journée s'affiche même si elle ne se charge pas.
+      const [next] = await Promise.all([api.today(), refreshWidgetParcels(), refreshStreak().catch(() => undefined)]);
       setPlan(next);
       setError(null);
     } catch (err) {
@@ -41,7 +69,7 @@ export function TodayProvider({ children }: { children: ReactNode }) {
     } finally {
       if (pull) setRefreshing(false);
     }
-  }, []);
+  }, [refreshStreak]);
 
   const toggle = useCallback((id: string, done: boolean) => {
     const before = planRef.current;
@@ -50,13 +78,27 @@ export function TodayProvider({ children }: { children: ReactNode }) {
     void dropWidgetToggle(id);
     if (done) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     else Haptics.selectionAsync();
-    api.setTaskDone(id, done).catch(() => {
+    const known = streakRef.current;
+    const seq = ++streakSeq.current;
+    api.setTaskDone(id, done).then(({ streak: next }) => {
+      if (!next || !applyStreak(seq, next) || !done) return;
+      const kind = celebrationFor(known, next);
+      const key = `${next.today}:${kind}`;
+      if (!kind || celebrated.current.has(key)) return;
+      celebrated.current.add(key);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setCelebration({ kind, streak: next });
+    }, () => {
       // Échec : on remet la case dans son état d'origine.
       setPlan((p) => (p ? withTaskDone(p, id, !done) : p));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setError("La tâche n'a pas pu être mise à jour. Réessaie.");
+      // Ce cochage a pu faire ignorer la réponse du précédent : on relit la série.
+      refreshStreak().catch(() => undefined);
     });
-  }, []);
+  }, [applyStreak, refreshStreak]);
+
+  const dismissCelebration = useCallback(() => setCelebration(null), []);
 
   useEffect(() => {
     refresh();
@@ -80,7 +122,10 @@ export function TodayProvider({ children }: { children: ReactNode }) {
   // Déconnexion ou changement de compte : le widget ne montre plus les tâches de ce compte.
   useEffect(() => clearWidget, []);
 
-  const value = useMemo(() => ({ plan, error, refreshing, refresh, toggle }), [plan, error, refreshing, refresh, toggle]);
+  const value = useMemo(
+    () => ({ plan, error, refreshing, refresh, toggle, streak, refreshStreak, celebration, dismissCelebration }),
+    [plan, error, refreshing, refresh, toggle, streak, refreshStreak, celebration, dismissCelebration],
+  );
   return <TodayContext.Provider value={value}>{children}</TodayContext.Provider>;
 }
 

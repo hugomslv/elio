@@ -13,6 +13,7 @@ const FILLED: Legal = {
   regionBase: "à Zurich, en Suisse",
   sauvegardes: "7 jours",
   listeAttente: "12 mois après l'ouverture",
+  protection: "Leurs contrats les obligent à protéger tes données au moins aussi bien que cette page.",
 };
 const EMPTY = Object.fromEntries(Object.keys(FILLED).map((k) => [k, ""])) as unknown as Legal;
 
@@ -34,7 +35,26 @@ async function render(legal: Legal): Promise<Record<(typeof PAGES)[number], stri
   return Object.fromEntries(PAGES.map((name, i) => [name, renderToStaticMarkup(createElement(pages[i].default))])) as never;
 }
 
-beforeEach(() => vi.stubEnv("BILLING_ENABLED", ""));
+/** Services éteints en version 1, et ce qui les allume. */
+const SWITCHES = {
+  GOOGLE_CLIENT_ID: "id",
+  GOOGLE_CLIENT_SECRET: "secret",
+  GMAIL_ENABLED: "1",
+  MICROSOFT_CLIENT_ID: "id",
+  MICROSOFT_CLIENT_SECRET: "secret",
+  ICLOUD_ENABLED: "1",
+  TELEGRAM_BOT_TOKEN: "jeton",
+  TELEGRAM_WEBHOOK_SECRET: "secret",
+  CALENDAR_SECRET_KEY: "0".repeat(64),
+};
+const setSwitches = (on: boolean) => {
+  for (const [name, value] of Object.entries(SWITCHES)) vi.stubEnv(name, on ? value : "");
+};
+
+beforeEach(() => {
+  vi.stubEnv("BILLING_ENABLED", "");
+  setSwitches(false);
+});
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.doUnmock("@/lib/legal");
@@ -80,7 +100,32 @@ describe("pages légales", () => {
   it("la confidentialité dit ce qu'Apple exige, et garde les ancres ouvertes par le site et l'app", async () => {
     const html = await render(FILLED);
     for (const id of ["donnees", "ia", "prestataires", "duree", "suppression", "droits", "mesure", "chat"]) expect(html.confidentialite).toContain(`id="${id}"`);
-    for (const name of ["Supabase", "Vercel", "Anthropic", "Resend", "Expo", "Apple", "Google", "Microsoft", "Telegram", "PostHog"]) expect(html.confidentialite).toContain(name);
+    for (const name of ["Supabase", "Vercel", "Anthropic", "Resend", "Expo", "Apple", "HyperPlanning", "PostHog"]) expect(html.confidentialite).toContain(name);
     expect(html["mentions-legales"]).toMatch(/id="donnees"[\s\S]*href="\/confidentialite"/);
+  });
+
+  it("ne parle de Google, Gmail, Outlook, iCloud et Telegram que s'ils sont allumés", async () => {
+    const names = /Google|Gmail|Outlook|Microsoft|iCloud|Telegram/;
+    expect((await render(FILLED)).confidentialite).not.toMatch(names);
+    setSwitches(true);
+    const html = (await render(FILLED)).confidentialite;
+    for (const name of ["Google Agenda, Outlook, iCloud", "Gmail et Telegram sont alors coupés", "Google, Microsoft, Telegram"]) expect(html).toContain(name);
+  });
+
+  it("ouvertes par l'app, les pages ne mènent qu'à des pages sans menu", async () => {
+    vi.resetModules();
+    const { default: InAppLayout } = await import("@/app/(app)/layout");
+    const { default: InAppPage, generateStaticParams } = await import("@/app/(app)/dans-app/[page]/page");
+    const linked = new Set<string>();
+    for (const billing of ["", "1"]) {
+      vi.stubEnv("BILLING_ENABLED", billing);
+      for (const params of generateStaticParams()) {
+        const page = await InAppPage({ params: Promise.resolve(params) });
+        const html = renderToStaticMarkup(createElement(InAppLayout, null, page));
+        expect(html, params.page).not.toMatch(/<header|<footer|<nav|consent/);
+        for (const [, href] of html.matchAll(/href="(\/[^"]*)"/g)) linked.add(href);
+      }
+    }
+    expect([...linked].sort()).toEqual(["/aide?app=1", "/aide?app=1#supprimer", "/cgv?app=1", "/confidentialite?app=1", "/confidentialite?app=1#ia"]);
   });
 });

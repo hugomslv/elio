@@ -18,6 +18,7 @@ import { Button, Title } from "../components/ui";
 import { sendCodeFailure, sendCodeMessage } from "../lib/authErrors";
 import { API_URL } from "../lib/env";
 import { codeRefused, fixedCodeToken } from "../lib/fixedCode";
+import { openPrivacy, openTerms } from "../lib/sitePages";
 import { supabase } from "../lib/supabase";
 import { font, glass, type, useTheme } from "../theme";
 
@@ -225,6 +226,20 @@ export default function LoginScreen() {
             Pas de mot de passe : on t'envoie un code à chaque connexion.
           </Text>
         )}
+
+        {step === "email" ? (
+          <Text style={[type.footnote, styles.legal, { color: p.ink3 }]}>
+            En continuant, tu acceptes les{" "}
+            <Text style={{ color: p.ink2, textDecorationLine: "underline" }} onPress={openTerms} accessibilityRole="link">
+              conditions
+            </Text>{" "}
+            et la{" "}
+            <Text style={{ color: p.ink2, textDecorationLine: "underline" }} onPress={openPrivacy} accessibilityRole="link">
+              confidentialité
+            </Text>
+            .
+          </Text>
+        ) : null}
       </View>
     </KeyboardAvoidingView>
   );

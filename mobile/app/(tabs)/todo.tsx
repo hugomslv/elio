@@ -60,7 +60,7 @@ function addWidget() {
     "Widget To-do du jour",
     WIDGET_AVAILABLE
       ? "Sur l'écran d'accueil, appuie longuement sur le fond, touche « Modifier » puis « Ajouter un widget » et choisis Elio."
-      : "Le widget s'ajoute depuis l'écran d'accueil avec la version App Store d'Elio. Il n'existe pas dans Expo Go.",
+      : "Le widget s'ajoute depuis l'écran d'accueil avec la version App Store d'Elio.",
   );
 }
 

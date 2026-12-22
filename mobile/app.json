@@ -103,6 +103,22 @@
             ]
           },
           {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailsOrTextMessages",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeOtherUsageData",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
             "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeOtherUserContent",
             "NSPrivacyCollectedDataTypeLinked": true,
             "NSPrivacyCollectedDataTypeTracking": false,
@@ -139,20 +155,20 @@
         {
           "photosPermission": "Elio ouvre ta photothèque pour ajouter des photos et des souvenirs à tes fiches.",
           "cameraPermission": "Elio n'ouvre pas l'appareil photo dans cette version. L'accès servirait seulement à ajouter à une fiche une photo que tu prends.",
-          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. L'audio n'est pas gardé."
+          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. Elio n'enregistre pas l'audio."
         }
       ],
       [
         "expo-calendar",
         {
-          "calendarPermission": "Elio lit tes rendez-vous pour placer tes tâches dans les vrais trous, et ajoute dans ton calendrier ce que tu lui demandes.",
-          "remindersPermission": "Elio ajoute tes rappels à ta to-do et les coche quand tu les as faits."
+          "calendarPermission": "Elio lit tes rendez-vous et les envoie sur ton compte Elio pour placer tes tâches dans les vrais trous. Il ajoute dans ton calendrier ce que tu lui demandes.",
+          "remindersPermission": "Elio copie tes rappels sur ton compte Elio pour les mettre dans ta to-do, et les coche quand tu les as faits."
         }
       ],
       [
         "expo-contacts",
         {
-          "contactsPermission": "Elio lit le nom et l'anniversaire de tes contacts pour te prévenir à temps."
+          "contactsPermission": "Elio copie sur ton compte Elio le nom et la date des contacts qui ont un anniversaire, pour te prévenir à temps."
         }
       ],
       [
@@ -215,8 +231,8 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. L'audio n'est pas gardé.",
-          "speechRecognitionPermission": "Elio utilise la reconnaissance vocale d'Apple pour transformer ta voix en texte et ranger ce que tu lui dis.",
+          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. Elio n'enregistre pas l'audio.",
+          "speechRecognitionPermission": "Ta voix est transformée en texte par Apple, parfois sur ses serveurs. Elio reçoit seulement le texte, pour ranger ce que tu dis.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox"
           ]

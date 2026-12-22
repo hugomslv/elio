@@ -97,7 +97,7 @@ export function NotificationsSection({ morningTime }: { morningTime: string | nu
           <SettingRow
             icon="bell"
             label="Sur ce téléphone"
-            sub={available ? null : "Indisponible sur cet appareil"}
+            sub={available ? null : "Les notifications ne sont pas disponibles sur cet appareil."}
             right={perm ? on ? <StatusChip label="Activées" /> : <RowAction label={perm.canAskAgain ? "Activer" : "Autoriser"} /> : null}
             onPress={perm && !on ? enable : undefined}
             busy={busy}

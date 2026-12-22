@@ -1,20 +1,20 @@
 // Introduction, écran 5 : ce qu'Elio envoie (brief du matin, rappels de la journée, rappel du soir, anniversaires J-14 et jour J),
-// puis la fenêtre système d'autorisation. Même logique que l'écran /notifications : « Plus tard » est
-// retenu, et l'inscription faite dans app/_layout.tsx (usePushRegistration) reprend après l'introduction.
+// puis la fenêtre système d'autorisation. Un seul bouton, « Continuer » (conseil de design d'Apple) : le choix se fait
+// dans la fenêtre d'iOS. L'inscription faite dans app/_layout.tsx (usePushRegistration) reprend après l'introduction.
 
 import { useEffect, useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { Icon, type IconName } from "../../components/Icon";
 import { goToNextStep, OnboardingFrame } from "../../components/Onboarding";
 import { notificationsView, spokenTime, type NotificationsView } from "../../lib/onboarding";
-import { canNotify, readPermission, rememberDismissed, requestAndRegister } from "../../lib/pushDevice";
+import { canNotify, readPermission, requestAndRegister } from "../../lib/pushDevice";
 import { useProfile } from "../../lib/profile";
 import { font, type, useTheme } from "../../theme";
 
 const NOTE: Record<Exclude<NotificationsView, "ask">, string> = {
   on: "Les notifications sont déjà activées.",
   off: "Les notifications sont coupées pour Elio. Tu peux les rallumer dans les Réglages du téléphone.",
-  unavailable: "Pas de notifications sur cet appareil. Elles marcheront dans l'app installée.",
+  unavailable: "Les notifications ne sont pas disponibles sur cet appareil.",
 };
 
 export default function NotificationsStep() {
@@ -48,21 +48,13 @@ export default function NotificationsStep() {
     next();
   };
 
-  const later = () => {
-    // Même effet que « Plus tard » sur l'écran /notifications : pas de nouvelle demande avant 14 jours.
-    rememberDismissed().catch(() => undefined);
-    next();
-  };
-
   const ask = view === "ask";
   return (
     <OnboardingFrame
       step="notifications"
       title="Je te préviens, sans te déranger"
-      subtitle="Tu choisis lesquelles tu gardes. Jamais de pub."
-      primary={ask ? { label: "Activer les notifications", onPress: enable, busy } : { label: "Continuer", onPress: next, disabled: view === null }}
-      onSkip={ask ? later : next}
-      skipLabel={ask ? "Plus tard" : "Passer"}
+      subtitle="Les rappels de la journée se règlent un par un dans les réglages. Jamais de pub."
+      primary={{ label: "Continuer", onPress: ask ? enable : next, disabled: view === null, busy }}
     >
       <View style={styles.list}>
         {MOMENTS.map((m) => (

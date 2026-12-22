@@ -1,6 +1,6 @@
 // Logique pure des notifications (sans module natif) : testée dans tests/pushLogic.test.ts.
 
-/** Après « Plus tard », Elio ne repropose les notifications qu'au bout de 14 jours. */
+/** Écran fermé sans choisir : Elio ne repropose les notifications qu'au bout de 14 jours. */
 export const ASK_AGAIN_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 
 export type PermissionState = {
@@ -15,7 +15,7 @@ export type PermissionState = {
  * Que faire à l'ouverture de l'app, une fois connecté :
  *  - register : déjà autorisé, on (ré)envoie le jeton au serveur ;
  *  - ask : jamais demandé, on montre l'écran explicatif ;
- *  - wait : refusé, ou « Plus tard » récent : on ne dérange pas.
+ *  - wait : refusé, ou écran fermé sans choisir récemment : on ne dérange pas.
  */
 export function pushStep(perm: PermissionState, dismissedAt: number | null, now: number): "register" | "ask" | "wait" {
   if (perm.granted || perm.provisional) return "register";

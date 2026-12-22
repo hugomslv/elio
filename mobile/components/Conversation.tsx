@@ -11,6 +11,7 @@ import { font, glass, type Palette, radius, type, useTheme } from "../theme";
 import { CheckCircle } from "./CheckCircle";
 import { ElioMark } from "./ElioMark";
 import { Icon } from "./Icon";
+import { ReportReply } from "./ReportReply";
 import { Rise } from "./Rise";
 import { Button, SectionLabel } from "./ui";
 
@@ -67,9 +68,12 @@ function Answer({ m }: { m: ChatMessage }) {
       {m.saved?.length ? <Heard saved={m.saved} /> : null}
       <View style={styles.reply} accessibilityLiveRegion="polite">
         <ElioMark size={22} mood="repos" />
-        <Text style={[type.callout, { color: p.ink2, flex: 1 }]} selectable>
-          {m.text}
-        </Text>
+        <View style={styles.replyText}>
+          <Text style={[type.callout, { color: p.ink2 }]} selectable>
+            {m.text}
+          </Text>
+          <ReportReply reply={m.text} />
+        </View>
       </View>
     </View>
   );
@@ -146,6 +150,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontFamily: font.semibold, fontSize: 15, lineHeight: 20 },
   cardDetail: { fontFamily: font.regular, fontSize: 12.5, lineHeight: 17 },
   reply: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  replyText: { flex: 1 },
   typing: { flexDirection: "row", gap: 5, paddingVertical: 8 },
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   notice: { borderRadius: radius, padding: 14 },

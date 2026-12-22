@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { billingEnabled, GRACE_DAYS, PRICING, TRIAL_DAYS } from "@/lib/billing-core";
 import { APP, LEGAL } from "@/lib/legal";
 import { pageMetadata } from "@/lib/site";
 import { Info } from "../_components/Info";
+import { SiteLink } from "../_components/SiteLink";
 
 /** Version gratuite : conditions d'utilisation, sans prix. Les conditions de vente ne reviennent qu'avec BILLING_ENABLED=1. */
 const title = () => (billingEnabled() ? "Conditions générales de vente" : "Conditions d'utilisation");
@@ -61,7 +61,7 @@ function FreeTerms() {
       <h2>6. Tes contenus</h2>
       <p>
         Ce que tu confies à {APP} t&apos;appartient. Tu nous autorises seulement à l&apos;utiliser pour te fournir le service. Ce qui se passe avec
-        tes données est expliqué dans la <Link href="/confidentialite">page de confidentialité</Link>.
+        tes données est expliqué dans la <SiteLink href="/confidentialite">page de confidentialité</SiteLink>.
       </p>
 
       <h2>7. Disponibilité</h2>
@@ -80,7 +80,7 @@ function FreeTerms() {
 
       <h2>9. Arrêter</h2>
       <p>
-        Tu peux supprimer ton compte quand tu veux, dans l&apos;app ou sur ce site (voir l&apos;<Link href="/aide#supprimer">aide</Link>). Nous
+        Tu peux supprimer ton compte quand tu veux, dans l&apos;app ou sur ce site (voir l&apos;<SiteLink href="/aide#supprimer">aide</SiteLink>). Nous
         pouvons bloquer ou fermer un compte qui enfreint gravement ces conditions.
       </p>
 
@@ -156,7 +156,7 @@ function SaleTerms() {
 
       <h2>8. Données personnelles</h2>
       <p>
-        Le traitement de tes données est décrit dans la <Link href="/confidentialite">page de confidentialité</Link>.
+        Le traitement de tes données est décrit dans la <SiteLink href="/confidentialite">page de confidentialité</SiteLink>.
       </p>
 
       <h2>9. Droit applicable et for</h2>

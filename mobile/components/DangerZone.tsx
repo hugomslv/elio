@@ -125,7 +125,7 @@ export function DangerZone() {
         <DeleteAccount />
       </Card>
       <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>
-        Tout est effacé de nos serveurs : données, photos, accès à Google et Outlook.
+        Tout est effacé de nos serveurs : données, photos et accès à tes agendas. Les rendez-vous déjà ajoutés à ton app Calendrier y restent.
       </Text>
     </>
   );

@@ -23,6 +23,12 @@ export type Legal = {
   sauvegardes: string;
   /** Combien de temps la liste d'attente est gardée, ex. « 12 mois après l'ouverture ». Il faudra vraiment l'effacer. */
   listeAttente: string;
+  /**
+   * Engagement des prestataires, demandé par Apple (5.1.1(i)). À écrire seulement après avoir vérifié et accepté leurs contrats de
+   * données (Supabase, Vercel, Anthropic, Resend, Expo), ex. « Leurs contrats les obligent à protéger tes données au moins
+   * aussi bien que ce qui est décrit ici. »
+   */
+  protection: string;
   /** Facultatif : la ligne ne s'affiche que si elle est remplie. */
   ide?: string;
   tva?: string;
@@ -38,6 +44,7 @@ export const LEGAL: Legal = {
   regionBase: "",
   sauvegardes: "",
   listeAttente: "",
+  protection: "",
 };
 
 export type LegalField = Exclude<keyof Legal, "ide" | "tva">;
@@ -53,6 +60,7 @@ export const LEGAL_HINTS: Record<LegalField, string> = {
   regionBase: "région de la base Supabase",
   sauvegardes: "durée des sauvegardes de la base",
   listeAttente: "durée de conservation de la liste d'attente",
+  protection: "engagement des prestataires, après vérification de leurs contrats de données",
 };
 
 /** Champs encore vides. */

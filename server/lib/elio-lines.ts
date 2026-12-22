@@ -11,7 +11,7 @@ export type Line = { text: string; mood: Mood };
 export function sectionLines(variant: Variant, waitlist: boolean): Partial<Record<SectionId, Line[]>> {
   const ending: Line[] = waitlist
     ? [
-        { text: "Laisse-moi ton e-mail, je te fais signe.", mood: "ecoute" },
+        { text: "Laisse-moi ton adresse, je te fais signe.", mood: "ecoute" },
         { text: "Promis, un seul e-mail.", mood: "joie" },
       ]
     : [{ text: "Je me prépare. À très vite !", mood: "joie" }];

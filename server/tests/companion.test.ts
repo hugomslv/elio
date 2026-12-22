@@ -64,6 +64,14 @@ describe("placeBubble", () => {
     expect(placeBubble({ x: 195, y: 90, size: 120 }, bubble, phone).side).toBe("dessous");
   });
 
+  it("reste au-dessus du bas donné (bandeau de consentement)", () => {
+    for (const y of [300, 450, 499]) {
+      const { top, side } = placeBubble({ x: 340, y, size: 62 }, bubble, { width: 390, height: 500 });
+      expect(side).toBe("gauche");
+      expect(top + bubble.height).toBeLessThanOrEqual(488);
+    }
+  });
+
   it("ne sort jamais de l'écran sur les côtés", () => {
     for (let x = 0; x <= 390; x += 13) {
       const { left } = placeBubble({ x, y: 300, size: 84 }, bubble, phone);

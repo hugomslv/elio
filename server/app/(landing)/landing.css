@@ -1,5 +1,6 @@
 /* Page d'accueil, « Verre de nuit » : tout est rangé sous .lp, le reste du site garde globals.css. */
-:root:has(.lp) {
+/* .lp aussi : les navigateurs sans :has() gardent au moins la page. */
+:root:has(.lp), .lp {
   --bg: #050608;
   --surface: #0e1116;
   --surface-2: rgba(255, 255, 255, 0.08);
@@ -17,7 +18,7 @@ html:has(.lp) { scroll-behavior: smooth; }
 
 .lp {
   --gutter: clamp(20px, 4vw, 40px);
-  position: relative; overflow-x: clip;
+  position: relative; overflow-x: clip; background: var(--bg); color: var(--ink);
   font-family: var(--font-text), system-ui, sans-serif;
 }
 .lp a { color: inherit; text-decoration: none; }
@@ -56,6 +57,8 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-footer p { flex: 1 1 260px; margin: 0; }
 .lp-footer nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .lp-footer :is(a, button) { display: flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 345px) { .lp-header-link { display: none; } }
 
 /* ---------- Elio ---------- */
 .elio { position: relative; display: block; flex-shrink: 0; width: 1em; height: 1em; }
@@ -108,6 +111,8 @@ html:has(.lp) { scroll-behavior: smooth; }
 .perch { display: block; width: 84px; aspect-ratio: 1; }
 .perch-resident { font-size: 84px; }
 .lp[data-live] .perch-resident { visibility: hidden; }
+/* Pendant l'intro il n'est pas encore là : il sort de l'écran à la fin. Sans JavaScript, il apparaît juste après. */
+html:not(.no-intro) .intro ~ .lp-main .perch-resident { animation: companion-in 0.3s ease-out 5s backwards; }
 .perch-on-phone { position: absolute; left: 4%; bottom: calc(100% - 12px); }
 .perch-right { left: auto; right: 4%; }
 .perch-hero-phone { margin: 6px 0 14px 18px; }
@@ -126,12 +131,13 @@ html:has(.lp) { scroll-behavior: smooth; }
   position: fixed; left: 0; top: 0; z-index: 2; width: 148px; height: 148px; border-radius: 50%; font-size: 148px; line-height: 1;
   will-change: transform; animation: companion-in 0.35s ease-out;
 }
+.companion:not([data-ready]) .companion-body { pointer-events: none; }
 .companion-body:focus-visible { outline-width: 5px; outline-offset: 12px; }
 @keyframes companion-in { from { opacity: 0; } }
 .companion-float { display: block; animation: companion-float 2.8s ease-in-out infinite alternate; }
 @keyframes companion-float { from { transform: translateY(3%); } to { transform: translateY(-4%); } }
 .companion-bubble {
-  position: fixed; left: 0; top: 0; z-index: 1; width: max-content; max-width: 200px; margin: 0; padding: 12px 16px;
+  position: fixed; left: 0; top: 0; z-index: 1; width: max-content; max-width: min(200px, calc(100vw - 160px)); margin: 0; padding: 12px 16px;
   border-radius: 20px; background: #f2f5fa; color: #0a0d13; font-size: 15.5px; font-weight: 500; line-height: 1.35; text-wrap: balance;
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5); opacity: 0; scale: 0.6; pointer-events: none; will-change: translate;
   transition: opacity 0.16s ease, scale 0.16s ease;
@@ -148,8 +154,8 @@ html:has(.lp) { scroll-behavior: smooth; }
 
 /* ---------- Petit chat ---------- */
 .chat {
-  position: fixed; right: calc(20px + env(safe-area-inset-right, 0px)); bottom: calc(20px + var(--safe-bottom)); width: min(380px, calc(100vw - 24px));
-  max-height: min(620px, calc(100dvh - 90px)); display: flex; flex-direction: column; border-radius: 28px; background: #0e1116;
+  position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(12px + var(--safe-bottom)); width: min(380px, calc(100vw - 24px));
+  max-height: min(620px, calc(100dvh - 82px)); display: flex; flex-direction: column; border-radius: 28px; background: #0e1116;
   border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7); animation: chat-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 .lp .chat:focus { outline: none; }
@@ -159,7 +165,10 @@ html:has(.lp) { scroll-behavior: smooth; }
 .chat-perch { width: 46px; height: 46px; }
 .chat-close { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 22px; color: var(--ink-2); }
 .chat-close svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.chat-log { flex: 1 1 auto; min-height: 90px; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 6px; display: flex; flex-direction: column; gap: 10px; }
+.chat-scroll { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* Le bandeau revient dès que le chat se ferme : jamais un bouton de consentement à moitié caché. */
+.lp:has(.chat) .consent { visibility: hidden; }
+.chat-log { padding: 18px 18px 6px; display: flex; flex-direction: column; gap: 10px; }
 .chat-turn { display: flex; flex-direction: column; gap: 10px; }
 .chat-log p { margin: 0; max-width: 88%; padding: 11px 15px; border-radius: 20px; font-size: 15.5px; line-height: 1.42; animation: chat-in 0.28s ease-out; }
 .chat-elio { align-self: flex-start; background: rgba(255, 255, 255, 0.08); border-bottom-left-radius: 5px !important; }
@@ -169,20 +178,20 @@ html:has(.lp) { scroll-behavior: smooth; }
 .chat-dots i:nth-child(2) { animation-delay: 0.15s; }
 .chat-dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes chat-dot { from { opacity: 0.3; transform: translateY(2px); } to { opacity: 1; transform: translateY(-2px); } }
-.chat-choices { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px 18px; }
+.chat-choices { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px 18px; }
 .chat-choices button { min-height: 44px; padding: 0 15px; border-radius: 22px; border: 1px solid rgba(59, 232, 255, 0.45); color: var(--accent); font-size: 14.5px; font-weight: 500; }
 .chat-choices button:disabled { opacity: 0.45; }
 .chat-choices:empty { display: none; }
-.chat-join { flex-shrink: 0; margin: 0 18px 18px; }
+.lp .chat-join { flex-shrink: 0; margin: 12px 18px 18px; }
 
 /* ---------- Téléphones ---------- */
 .phone {
-  --w: 300px;
+  --w: min(300px, calc(100vw - 54px));
   display: block; box-sizing: content-box; width: var(--w); height: calc(var(--w) * 2.1641); overflow: hidden; border: 7px solid #15181f;
   border-radius: calc(var(--w) * 0.118 + 7px); outline: 1px solid rgba(255, 255, 255, 0.16); background: var(--bg);
 }
 .phone img { display: block; width: 100%; height: auto; }
-.phone-cropped { height: 400px; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.phone-cropped { --w: min(300px, calc(100vw - 104px)); height: 400px; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .lp-stage { position: relative; display: block; width: max-content; margin-inline: auto; }
 
 /* ---------- Haut de page ---------- */
@@ -311,14 +320,14 @@ html:has(.lp) { scroll-behavior: smooth; }
 .intro { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: var(--bg); cursor: pointer; animation: intro-end 4.7s linear both; }
 @keyframes intro-end { 0%, 93% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 .no-intro .intro { display: none; }
-.intro-skipped { animation: none; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+.intro-skipped { animation: none; opacity: 0; transition: opacity 0.3s ease; }
 .intro-scene { position: absolute; inset: 0; display: grid; place-items: center; }
 .intro-scene > * { grid-area: 1 / 1; }
 .intro-camera { animation: intro-arrive 0.85s cubic-bezier(0.2, 1.35, 0.4, 1) both; }
 @keyframes intro-arrive { from { transform: translateY(18vh) scale(0.01); } to { transform: none; } }
 /* L'œil gauche est à 37,5 % et 46 % de la boule : on zoome dessus en le ramenant au centre de l'écran. */
 .intro-elio { font-size: min(46vmin, 380px); transform-origin: 37.5% 46%; will-change: transform; animation: intro-dive 0.85s cubic-bezier(0.75, 0, 0.95, 0.35) 2.65s both; }
-@keyframes intro-dive { from { transform: none; } to { transform: translate(12.5%, 4%) scale(58); } }
+@keyframes intro-dive { from { transform: none; } to { transform: translate(12.5%, 4%) scale(28); } }
 .intro-elio .elio-blink { animation: intro-eyes 2.7s linear both; }
 @keyframes intro-eyes { 0%, 24% { transform: scaleY(0.06); } 29%, 60% { transform: scaleY(1); } 63% { transform: scaleY(0.08); } 66%, 100% { transform: scaleY(1); } }
 .intro-elio .elio-gaze { animation: intro-look 2.7s ease-in-out both; }

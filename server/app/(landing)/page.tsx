@@ -32,7 +32,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <h2>Ça bouge&nbsp;? Elio décale.</h2>
             <p className="lp-text">
               Un rendez-vous tombe pile sur ta révision&nbsp;: Elio la remet dans un autre trou de ta semaine, et il te dit ce qu&apos;il a changé.
-              Si ça te va pas, tu annules.
+              Tu préfères qu&apos;il te demande avant&nbsp;? C&apos;est un réglage.
             </p>
             <p className="lp-text lp-strong">Tes cours et tes rendez-vous restent où ils sont.</p>
           </div>

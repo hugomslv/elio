@@ -47,6 +47,7 @@ Pages suivies : `/`, `/prix`, `/mentions-legales`, `/cgv`. Jamais `/compte`, `/l
 | « Refuser », Do Not Track ou Global Privacy Control | Le refus seulement (rien si c'est le navigateur qui refuse) | Rien. PostHog n'est pas chargé |
 | « Accepter » | Cookie et stockage PostHog, `elio_variante` (90 jours) | En plus : clics automatiques, cartes de chaleur, enregistrements |
 
+Sur la page d'accueil, le bandeau s'affiche au premier défilement, pour ne pas cacher le formulaire sur un petit téléphone.
 Le choix est redemandé après six mois. Un identifiant sans cookie change chaque jour : le nombre de visiteurs uniques sur une semaine
 ou un mois est donc surestimé.
 

@@ -14,6 +14,7 @@ export function ConsentBanner() {
   // Au rendu serveur, on ne sait pas : rien n'est affiché, donc aucun clignotement pour qui a déjà répondu.
   const choice = useSyncExternalStore<Choice | null | undefined>(onChoiceChange, getChoice, () => undefined);
   const [asked, setAsked] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     const open = () => setAsked(true);
@@ -21,7 +22,16 @@ export function ConsentBanner() {
     return () => window.removeEventListener(OPEN, open);
   }, []);
 
+  useEffect(() => {
+    const onScroll = () => window.scrollY > 60 && setScrolled(true);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   if (!analyticsConfigured || choice === undefined) return null;
+  // Sur l'accueil, il attend le premier défilement : sur un petit téléphone il cacherait le formulaire, et seulement dans la version A.
+  if (pathname === "/" && !scrolled && !asked) return null;
   if (!asked && (choice !== null || !isTrackedPath(pathname))) return null;
 
   const answer = (c: Choice) => {

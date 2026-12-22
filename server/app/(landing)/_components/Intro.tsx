@@ -60,8 +60,10 @@ export function Intro() {
       setTimeout(() => setMounted(false), fin === "passee" ? 400 : 0);
     };
     const skip = () => finish("passee");
-    // Défiler, toucher ou appuyer sur une touche : le visiteur veut la page, il l'a.
-    for (const type of ["pointerdown", "wheel", "touchmove", "keydown"]) window.addEventListener(type, skip, { passive: true, signal });
+    // Défiler, toucher ou appuyer sur une touche : le visiteur veut la page, il l'a. Toucher = « click », pas « pointerdown » :
+    // sinon l'intro s'efface sous le doigt et le clic tombe sur ce qu'il y a dessous, par exemple « Accepter » les cookies.
+    el.addEventListener("click", skip, { signal });
+    for (const type of ["wheel", "touchmove", "keydown"]) window.addEventListener(type, skip, { passive: true, signal });
     el.addEventListener("animationend", (e) => e.target === el && finish("vue"), { signal });
     // Le JavaScript est arrivé après la fin : l'animation ne préviendra plus.
     if (getComputedStyle(el).visibility === "hidden") finish("vue");

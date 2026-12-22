@@ -11,14 +11,16 @@ export function Chat({ id, waitlist, onMood, onClose }: { id: string; waitlist: 
   const [asked, setAsked] = useState<ChatEntry[]>([]);
   const [thinking, setThinking] = useState(false);
   const panel = useRef<HTMLElement>(null);
-  const log = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
-    log.current?.scrollTo({ top: log.current.scrollHeight, behavior: "smooth" });
+    // La dernière question en haut : la réponse se lit depuis son début, les autres questions viennent après.
+    const turn = scroller.current?.querySelector<HTMLElement>(".chat-turn:last-child");
+    if (turn) scroller.current!.scrollTo({ top: turn.offsetTop - 14, behavior: "smooth" });
   }, [asked, thinking]);
 
   useEffect(() => {
@@ -59,30 +61,31 @@ export function Chat({ id, waitlist, onMood, onClose }: { id: string; waitlist: 
           </svg>
         </button>
       </header>
-      <div className="chat-log" ref={log} role="log" aria-live="polite">
-        <p className="chat-elio">Salut&nbsp;! Tu veux savoir quoi&nbsp;?</p>
-        {asked.map((c, i) => (
-          <div key={c.id} className="chat-turn">
-            <p className="chat-me">{french(c.q)}</p>
-            {thinking && i === asked.length - 1 ? (
-              <p className="chat-elio chat-dots" aria-label="Elio réfléchit">
-                <i />
-                <i />
-                <i />
-              </p>
-            ) : (
-              <p className="chat-elio">{french(c.a)}</p>
-            )}
-          </div>
-        ))}
-        {!thinking && left.length === 0 && <p className="chat-elio">Voilà, tu sais tout sur moi.</p>}
-      </div>
-      <div className="chat-choices">
-        {left.map((c) => (
-          <button key={c.id} type="button" onClick={() => ask(c)} disabled={thinking}>
-            {french(c.q)}
-          </button>
-        ))}
+      <div className="chat-scroll" ref={scroller}>
+        <div className="chat-log" role="log" aria-live="polite">
+          <p className="chat-elio">Salut&nbsp;! Tu veux savoir quoi&nbsp;?</p>
+          {asked.map((c, i) => (
+            <div key={c.id} className="chat-turn">
+              <p className="chat-me">{french(c.q)}</p>
+              {thinking && i === asked.length - 1 ? (
+                <p className="chat-elio chat-dots" aria-label="Elio réfléchit">
+                  <i />
+                  <i />
+                  <i />
+                </p>
+              ) : (
+                <p className="chat-elio">{french(c.a)}</p>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="chat-choices">
+          {left.map((c) => (
+            <button key={c.id} type="button" onClick={() => ask(c)} disabled={thinking}>
+              {french(c.q)}
+            </button>
+          ))}
+        </div>
       </div>
       {waitlist && (
         <a className="lp-btn chat-join" href="#liste" onClick={onClose} {...trackCta("elio")}>

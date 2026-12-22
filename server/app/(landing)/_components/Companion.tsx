@@ -47,6 +47,7 @@ export function Companion({ variant, waitlist }: { variant: Variant; waitlist: b
   useEffect(() => {
     const page = root.current!.closest<HTMLElement>(".lp")!;
     const perches = [...page.querySelectorAll("[data-elio-perch]")];
+    const forms = page.getElementsByClassName("waitlist");
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     const stop = new AbortController();
     const { signal } = stop;
@@ -64,16 +65,24 @@ export function Companion({ variant, waitlist }: { variant: Variant; waitlist: b
     let pointer: (Point & { at: number }) | null = null;
     let glance: Point = { x: 0, y: 0 };
 
+    /** Haut du bandeau de consentement s'il est affiché, sinon bas de l'écran : Elio et sa bulle restent au-dessus. */
+    const floor = () => page.querySelector(".consent")?.getBoundingClientRect().top ?? window.innerHeight;
     const target = (): Spot => {
       const inChat = page.querySelector("[data-elio-chat]");
       if (inChat) return spotOf(inChat);
-      perch = pickPerch(perches.map(spotOf), perch, window.innerHeight);
+      const bottom = floor();
+      const free = (s: Spot) => (s.y + s.size * 0.8 > bottom ? { ...s, size: 0 } : s);
+      perch = pickPerch(perches.map((p) => free(spotOf(p))), perch, window.innerHeight);
       if (perch >= 0) return spotOf(perches[perch]);
       const corner = spotOf(dock.current!);
-      // Le bandeau de consentement occupe le bas de l'écran : il se pose dessus, pour que sa bulle ne cache jamais « Refuser ».
+      // Il ne cache ni « Refuser » ni « Rejoindre la liste » : il monte sur le bandeau ou sur le formulaire qui passe dessous.
       const banner = page.querySelector(".consent")?.getBoundingClientRect();
-      const overlaps = banner && banner.right > corner.x - corner.size - BUBBLE_ROOM;
-      if (overlaps) corner.y = Math.min(corner.y, banner.top - corner.size * 0.7);
+      if (banner && banner.right > corner.x - corner.size - BUBBLE_ROOM) corner.y = Math.min(corner.y, bottom - corner.size * 0.7);
+      for (const form of forms) {
+        const r = form.getBoundingClientRect();
+        const covers = r.right > corner.x - corner.size && r.bottom > corner.y - corner.size * 0.7 && r.top < corner.y + corner.size * 0.7;
+        if (covers && r.top > corner.size * 2) corner.y = r.top - corner.size * 0.7;
+      }
       return corner;
     };
 
@@ -120,11 +129,13 @@ export function Companion({ variant, waitlist }: { variant: Variant; waitlist: b
       const place = placeBubble(
         { x: x.value, y: y.value, size: size.value },
         bubbleBox,
-        { width: document.documentElement.clientWidth, height: window.innerHeight },
+        { width: document.documentElement.clientWidth, height: floor() },
       );
       bubble.current!.style.transform = `translate3d(${place.left}px, ${place.top}px, 0)`;
       bubble.current!.dataset.side = place.side;
       root.current!.dataset.docked = String(perch < 0);
+      // En sortant de l'intro il couvre l'écran : on ne peut le toucher qu'une fois à sa taille.
+      if (size.value < to.size * 1.25) root.current!.dataset.ready = "true";
 
       const resting =
         Math.hypot(x.velocity, y.velocity, size.velocity) < 2 &&
@@ -259,8 +270,17 @@ export function Companion({ variant, waitlist }: { variant: Variant; waitlist: b
     };
   }, [variant, waitlist]);
 
-  // Le chat vient d'apparaître ou de disparaître : il change de place.
-  useEffect(() => wake.current(), [open, line]);
+  useEffect(() => wake.current(), [line]);
+
+  // Le chat s'ouvre, se ferme ou grandit avec une réponse : il change de place.
+  useEffect(() => {
+    wake.current();
+    if (!open) return;
+    const chat = root.current!.querySelector(".chat")!;
+    const resized = new ResizeObserver(() => wake.current());
+    resized.observe(chat);
+    return () => resized.disconnect();
+  }, [open]);
 
   const toggle = useCallback((next: boolean) => {
     isOpen.current = next;

@@ -15,6 +15,8 @@ export function ConnectCard({ onDone }: { onDone: () => void }) {
   const iphone = useIphoneConnect("calendar");
   const { lost, denied } = useIphone();
   const again = lost || denied.calendar;
+  // Ni Calendrier de l'iPhone ici (Expo Go, Android) ni Google côté serveur : rien à proposer.
+  if (!IPHONE && !googleOk) return null;
 
   return (
     <Card style={styles.card}>

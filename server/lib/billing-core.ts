@@ -35,6 +35,15 @@ export function hasAccess(p: AccessFields, now: number): boolean {
   }
 }
 
+/**
+ * Abonnement en service ? Non par défaut : la première version d'Elio est gratuite pour tout le monde.
+ * BILLING_ENABLED=1 rétablit l'essai, le blocage à la fin de l'essai et la vente sur le site.
+ */
+export const billingEnabled = () => process.env.BILLING_ENABLED === "1";
+
+/** Elio répond à ce compte : toujours tant que l'abonnement n'est pas en service, sinon selon hasAccess. */
+export const canUseElio = (p: AccessFields, now: number): boolean => !billingEnabled() || hasAccess(p, now);
+
 /** Réponse renvoyée par l'API (402) quand l'essai et l'abonnement sont terminés. */
 export function paywall(siteUrl: string) {
   return {

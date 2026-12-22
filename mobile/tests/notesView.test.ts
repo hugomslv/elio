@@ -134,7 +134,7 @@ describe("dictée gardée telle quelle", () => {
   });
 
   it("explique pourquoi la note n'a pas été rangée", () => {
-    expect(keptRawNotice(402)).toMatch(/essai est terminé.*telle quelle/);
+    expect(keptRawNotice(402)).toMatch(/pas disponible.*telle quelle/);
     expect(keptRawNotice(429)).toMatch(/Limite.*telle quelle/);
     expect(keptRawNotice(503)).toBe("Elio n'a pas pu ranger cette note. Elle est enregistrée telle quelle.");
     expect(keptRawNotice(Number.NaN)).toMatch(/telle quelle/);

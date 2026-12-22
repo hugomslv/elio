@@ -68,6 +68,12 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 | ELIO-40 | Jeton Google chiffré + suppression de compte (C3, C4) | #26 | Fait |
 | ELIO-41 | Liste « À placer » pour les tâches sans créneau (I3) | #23 | Fait |
 
+## Vers l'App Store
+
+| Ticket | Sujet | État |
+| --- | --- | --- |
+| ELIO-50 | Version 1 gratuite (abonnement en veille, `BILLING_ENABLED`), accord avant l'IA, lien confidentialité dans l'app | PR ouverte |
+
 ## Sprint 5 (proposé)
 
 | Ticket | Sujet |

@@ -10,6 +10,7 @@ import { useEffect, type ReactNode } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AiConsentProvider, useAiConsent } from "../lib/aiConsent";
 import { ChatProvider } from "../lib/chat";
 import { MascotLookRoot } from "../lib/mascotLook";
 import { NotesProvider } from "../lib/notes";
@@ -23,12 +24,12 @@ import { palette, useTheme } from "../theme";
 
 SplashScreen.preventAutoHideAsync();
 
-/** Pile de navigation : connexion, introduction ou app, selon la session et le profil. */
-function AppStack({ signedIn, onboarding }: { signedIn: boolean; onboarding: boolean }) {
+/** Pile de navigation : connexion, accord pour l'IA, introduction ou app, selon la session et le profil. */
+function AppStack({ signedIn, consent, onboarding }: { signedIn: boolean; consent: boolean; onboarding: boolean }) {
   const p = useTheme();
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
-      <Stack.Protected guard={signedIn && !onboarding}>
+      <Stack.Protected guard={signedIn && consent && !onboarding}>
         <Stack.Screen name="(tabs)" />
         {/* Les écrans de détail ont leur propre barre du haut (boutons ronds en verre). */}
         <Stack.Screen name="person/[id]" />
@@ -43,13 +44,16 @@ function AppStack({ signedIn, onboarding }: { signedIn: boolean; onboarding: boo
         />
         <Stack.Screen name="streak/share" options={{ presentation: "modal" }} />
         <Stack.Screen name="streak/restart" options={{ presentation: "fullScreenModal", animation: "fade" }} />
-        <Stack.Screen name="subscribe" options={{ presentation: "modal" }} />
         <Stack.Screen name="talk" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom" }} />
         <Stack.Screen name="graph" options={{ animation: "fade_from_bottom" }} />
         <Stack.Screen name="notifications" options={{ presentation: "modal" }} />
         <Stack.Screen name="share" options={{ presentation: "modal" }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && onboarding}>
+      {/* Rien ne part vers l'IA avant l'accord (règle 5.1.2 d'Apple) : cet écran passe avant tout le reste. */}
+      <Stack.Protected guard={signedIn && !consent}>
+        <Stack.Screen name="consent" options={{ animation: "fade" }} />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && consent && onboarding}>
         <Stack.Screen name="onboarding" options={{ animation: "fade" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
@@ -61,18 +65,21 @@ function AppStack({ signedIn, onboarding }: { signedIn: boolean; onboarding: boo
 
 /** Compte connecté : on attend le profil (sous l'écran de lancement) pour savoir s'il faut l'introduction. */
 function SignedIn() {
-  const { ready, showOnboarding } = useProfile();
+  const { ready: profileReady, showOnboarding } = useProfile();
+  const { given: consent } = useAiConsent();
+  const ready = profileReady && consent !== null;
+  const open = ready && consent === true && !showOnboarding;
   const { session } = useSession();
   const p = useTheme();
   // Notifications proposées seulement une fois l'introduction terminée (l'écran est hors de sa pile).
-  usePushRegistration(ready && !showOnboarding ? (session?.user.id ?? null) : null);
+  usePushRegistration(open ? (session?.user.id ?? null) : null);
   // Contenu reçu par le bouton Partager d'iOS : ouvert une fois connecté et l'introduction faite.
-  useShareCapture(ready && !showOnboarding);
+  useShareCapture(open);
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
   if (!ready) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
-  return <AppStack signedIn onboarding={showOnboarding} />;
+  return <AppStack signedIn consent={consent === true} onboarding={showOnboarding} />;
 }
 
 /** Données de l'utilisateur connecté ; remontées à neuf à chaque changement de compte. */
@@ -127,10 +134,12 @@ function Root() {
       <StatusBar style="light" />
       {session ? (
         <UserData userId={session.user.id}>
-          <SignedIn />
+          <AiConsentProvider userId={session.user.id}>
+            <SignedIn />
+          </AiConsentProvider>
         </UserData>
       ) : (
-        <AppStack signedIn={false} onboarding={false} />
+        <AppStack signedIn={false} consent={false} onboarding={false} />
       )}
     </ThemeProvider>
   );

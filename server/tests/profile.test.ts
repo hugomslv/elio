@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Profile } from "@/lib/db";
 import { looksLikeIcal } from "@/lib/hyperplanning";
 import { PRICING, TRIAL_DAYS } from "@/lib/billing-core";
 import { DEFAULT_SETTINGS } from "@/lib/planner";
 import { checkSettings, firstIssue, mergeSettings, ProfilePatch, profileView } from "@/lib/profile";
+
+afterEach(() => vi.unstubAllEnvs());
 
 const error = (body: unknown) => {
   const r = ProfilePatch.safeParse(body);
@@ -123,7 +125,11 @@ describe("GET /api/profile", () => {
     expect(view.pricing).toEqual({ monthly: PRICING.monthly.amount, yearly: PRICING.yearly.amount, trialDays: TRIAL_DAYS });
     expect(JSON.stringify(view)).not.toContain("cus_secret");
     expect(JSON.stringify(view)).not.toContain("sub_secret");
-    expect(profileView({ ...profile, trial_ends_at: "2026-12-01T00:00:00Z" }, null, now).subscription.access).toBe(false);
+    // Version gratuite : l'accès ne dépend pas de l'essai.
+    const ended = { ...profile, trial_ends_at: "2026-12-01T00:00:00Z" };
+    expect(profileView(ended, null, now).subscription.access).toBe(true);
+    vi.stubEnv("BILLING_ENABLED", "1");
+    expect(profileView(ended, null, now).subscription.access).toBe(false);
   });
 });
 

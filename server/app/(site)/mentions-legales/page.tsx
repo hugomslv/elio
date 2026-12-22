@@ -36,11 +36,23 @@ export default function LegalNotice() {
         mesure d&apos;audience de ce site passe par PostHog Cloud, dont les serveurs sont dans l&apos;Union européenne.
       </p>
 
-      <h2>Protection des données</h2>
+      <h2 id="donnees">Protection des données</h2>
       <p>
         Les données que tu confies à Elio (agenda, tâches, notes, informations sur tes proches) servent uniquement à faire fonctionner ton
         assistant. Elles ne sont ni vendues ni utilisées à des fins publicitaires. Pour exercer tes droits d&apos;accès, de rectification ou
         de suppression : <Todo>adresse de contact pour la protection des données</Todo>.
+      </p>
+
+      <h2 id="ia">L&apos;IA qui comprend tes messages</h2>
+      <p>
+        Dans l&apos;app, Elio envoie à Claude, l&apos;IA d&apos;Anthropic (États-Unis), ce qu&apos;il faut pour te comprendre et te
+        répondre : tes messages et tes notes dictées, les textes et les images que tu partages avec Elio, et les éléments utiles de ton
+        agenda, de tes tâches, de tes fiches et de tes notes. Si tu relies Gmail, tes mails récents sont lus de la même façon. Anthropic
+        les traite selon ses propres règles de conservation.
+      </p>
+      <p>
+        L&apos;app te demande ton accord avant tout envoi. Tu peux le retirer à tout moment dans Réglages, IA et confidentialité : Gmail et
+        Telegram sont alors coupés, et l&apos;app ne s&apos;ouvre plus tant que tu n&apos;as pas de nouveau accepté.
       </p>
 
       <h2 id="mesure">Mesure d&apos;audience</h2>

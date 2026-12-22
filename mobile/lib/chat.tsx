@@ -21,7 +21,6 @@ export type ChatMessage = {
   id: string;
   from: "me" | "elio" | "notice";
   text: string;
-  /** Bouton facultatif sous un avis (ex. vers la page d'abonnement). */
   /** Réponse d'Elio : ce qu'il a rangé (cartes « J'ai compris » de l'écran Parler). */
   saved?: SavedItem[];
 };

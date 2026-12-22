@@ -117,7 +117,7 @@ export async function eveningRollover(ctx: Ctx, now = Date.now(), today = todayL
   return lines.join("\n");
 }
 
-/** Rappels : 14 jours avant (goûts et idées cadeaux) et le jour J. */
+/** Rappels : 14 jours avant et le jour J. Ni goûts ni idées cadeaux : l'écran verrouillé peut être vu par la personne. */
 export async function birthdayCheck(ctx: Ctx, now = Date.now(), today = todayLocal(now, tzOf(ctx))): Promise<string[]> {
   const in14 = addDays(today, 14);
   const people = unwrap<Person[]>(await db().from("people").select("*").eq("owner", ctx.userId).not("birthday", "is", null));
@@ -128,12 +128,10 @@ export async function birthdayCheck(ctx: Ctx, now = Date.now(), today = todayLoc
       await notify(ctx.userId, `Anniversaire de ${p.name}`, `C'est l'anniversaire de ${p.name} aujourd'hui.`, "/people");
       sent.push(`${p.name} (jour J)`);
     } else if (md === in14.slice(5)) {
-      const likes = p.interests.length ? ` ${p.name} aime : ${p.interests.join(", ")}.` : "";
-      const gifts = p.gift_ideas.length ? ` Idées : ${p.gift_ideas.join(", ")}.` : "";
       await notify(
         ctx.userId,
         `Anniversaire de ${p.name} dans 2 semaines`,
-        `Le ${in14.slice(8)}.${in14.slice(5, 7)}, c'est l'anniversaire de ${p.name}.${likes}${gifts} Tu veux lui offrir quelque chose ?`,
+        `C'est le ${in14.slice(8)}.${in14.slice(5, 7)}. Tu veux lui préparer quelque chose ?`,
         "/people",
       );
       sent.push(`${p.name} (J-14)`);

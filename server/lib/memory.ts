@@ -380,7 +380,7 @@ function remindersFile(ctx: DayContext): MemoryFile {
   const body = [
     `## Les 60 prochains jours\n\n${upcoming.join("\n") || "Aucun rappel."}`,
     `## Tous les anniversaires\n\n${birthdays.join("\n") || "Aucun anniversaire connu."}`,
-    "Elio rappelle chaque anniversaire 14 jours avant (goûts et idées cadeaux) et le jour même, dans la to-do du matin. " +
+    "Elio rappelle chaque anniversaire 14 jours avant et le jour même, dans la to-do du matin. " +
       (ctx.src.mail === false ? "" : `Les colis ont leur propre fichier : ${wikiLink("Colis")}.`),
   ];
   return { path: "Rappels.md", content: `${frontMatter({ type: "rappels", date: today })}\n# Rappels\n\n${body.join("\n\n")}\n` };

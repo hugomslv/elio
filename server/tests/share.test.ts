@@ -211,7 +211,7 @@ describe("summarizeSaved", () => {
   it("liste rendez-vous, personnes, tâches et notes, sans doublon", () => {
     const actions: Action[] = [
       { type: "add_event", title: "Resto avec Neil", date: "2026-12-26", start: "12:00", end: null, durationMin: 90, people: ["Neil"] },
-      { type: "person_info", name: "neil", birthday: null, group: null, facts: [], interests: [], giftIdeas: [], relations: [] },
+      { type: "person_info", name: "neil", birthday: null, group: null, relationToMe: null, facts: [], interests: [], giftIdeas: [], relations: [] },
       { type: "add_task", title: "Réserver la table", durationMin: 10, deadline: "2026-12-24", earliest: null, priority: 2, schoolOk: true },
       { type: "note", text: "Code de la porte : 4821\nau 2e", tags: [] },
       { type: "complete_task", title: "x" },

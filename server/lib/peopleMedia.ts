@@ -3,6 +3,7 @@
 // et renvoie null sinon (la route répond alors 404). La logique pure est dans peopleMedia-core.ts.
 
 import { randomUUID } from "node:crypto";
+import { HttpError } from "./api";
 import { db, unwrap } from "./db";
 import { fetchPreview, type Fetcher } from "./linkPreview";
 import {
@@ -20,6 +21,7 @@ import {
   type PhotoInput,
 } from "./peopleMedia-core";
 import type { Ctx } from "./orchestrator";
+import { MISSING_COLUMN } from "./relation";
 
 type PhotoRow = {
   id: string;
@@ -337,4 +339,20 @@ export async function setIdeas(ctx: Ctx, personId: string, ideas: string[]): Pro
       .maybeSingle(),
   );
   return row ? row.gift_ideas : null;
+}
+
+/**
+ * Change ce que la personne est pour l'utilisateur (ELIO-49), déjà nettoyé par relationInput ; null efface.
+ * Renvoie la valeur enregistrée, ou undefined si la fiche n'est pas à l'utilisateur.
+ */
+export async function setRelation(ctx: Ctx, personId: string, relation: string | null): Promise<string | null | undefined> {
+  const res = await db()
+    .from("people")
+    .update({ relation_to_me: relation, updated_at: new Date().toISOString() })
+    .eq("id", personId)
+    .eq("owner", ctx.userId)
+    .select("id")
+    .maybeSingle();
+  if (res.error?.code === MISSING_COLUMN) throw new HttpError(503, "relation indisponible : migration 018 à appliquer");
+  return unwrap<{ id: string } | null>(res) ? relation : undefined;
 }

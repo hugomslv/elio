@@ -77,6 +77,7 @@ export function mailActions(
       name: p.name,
       birthday: null,
       group: null,
+      relationToMe: null,
       facts: p.facts.map((f) => (when ? `${f} (mail du ${when})` : f)),
       interests: [],
       giftIdeas: [],

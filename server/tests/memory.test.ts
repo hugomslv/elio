@@ -201,6 +201,13 @@ describe("buildMemory", () => {
     expect(f.get("Personnes/Neil.md")).toContain("- en couple avec [[Personnes/Maya Rossi|Maya Rossi]]");
   });
 
+  it("Personnes : ce que la personne est pour moi (ELIO-49)", () => {
+    const files = byPath(buildMemory(source({ people: [person({ id: "p9", name: "Léa", grp: "Gym", relation_to_me: "Amie" })] })));
+    const lea = files.get("Personnes/Léa.md")!;
+    expect(lea).toContain('nom: "Léa"\npour_moi: "Amie"\ngroupe: "Gym"');
+    expect(lea).toContain("Pour moi : Amie · Groupe : Gym");
+  });
+
   it("Notes : texte tel quel, liens et rétroliens", () => {
     const trip = f.get("Notes/Vacances au Tessin.md")!;
     expect(trip).toContain('titre: "Vacances au Tessin"\ntags: ["voyage"]');

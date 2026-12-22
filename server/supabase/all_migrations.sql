@@ -1,7 +1,7 @@
 -- Fichier généré par `npm run migrations:bundle` (server/scripts/bundle-migrations.ts) : ne pas modifier à la main.
 -- Toutes les migrations d'Elio dans l'ordre, pour un projet Supabase neuf :
 -- colle tout ce fichier dans Supabase > SQL Editor > New query, puis Run.
--- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql
+-- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 018_relation_to_me.sql
 
 -- ===== 001_init.sql =====
 
@@ -770,3 +770,16 @@ $$;
 
 revoke all on function public.streak_done_days(uuid, text) from public, anon, authenticated;
 grant execute on function public.streak_done_days(uuid, text) to service_role;
+
+-- ===== 018_relation_to_me.sql =====
+
+-- ELIO-49 : ce que la personne est pour l'utilisateur (« Amie », « Frère », « Collègue »…),
+-- affiché sous le nom de la fiche. Rempli par Elio quand on dit « ma sœur Léa », modifiable dans l'app.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+-- 017 est réservée (chat IA).
+alter table people add column if not exists relation_to_me text;
+
+-- Forme courte : 40 caractères au plus (même limite que l'API).
+alter table people drop constraint if exists people_relation_to_me_length;
+alter table people add constraint people_relation_to_me_length
+  check (relation_to_me is null or char_length(relation_to_me) <= 40);

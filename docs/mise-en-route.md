@@ -81,7 +81,7 @@ par mois, soit environ 6 USD si chaque passage compte pour une minute. Le reste 
 Ce fichier est fait pour un projet neuf. Plus tard, quand une nouvelle migration arrive (ex. `009_....sql`), colle
 seulement ce nouveau fichier de `server/supabase/migrations/`, pas tout `all_migrations.sql`.
 
-### 2.3 Les e-mails de connexion (code à 6 chiffres)
+### 2.3 Les e-mails de connexion (code à 8 chiffres)
 
 L'app te connecte avec un code reçu par e-mail. Deux réglages de Supabase bloquent ça au départ :
 l'envoi d'e-mails intégré ne part que vers les membres de l'équipe Supabase, 2 e-mails par heure au maximum,

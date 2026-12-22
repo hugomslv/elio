@@ -189,8 +189,6 @@ export async function seedDemo(client: SupabaseClient, config: DemoConfig, now =
       { onConflict: "user_id" },
     ),
   );
-  // Sans agenda relié, Elio ne pourrait rien placer. Celui de l'iPhone ne demande aucun secret.
-  check("calendar_accounts", await client.from("calendar_accounts").insert({ owner, provider: "iphone" }));
 
   // « AAAA-MM-JJ » en heure suisse.
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ }).format(new Date(now));

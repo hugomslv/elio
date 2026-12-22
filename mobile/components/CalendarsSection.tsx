@@ -270,7 +270,11 @@ export function CalendarsSection() {
           </>
         ) : null}
       </Card>
-      <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>Ce qu'Elio ajoute apparaît aussi dans ton app Calendrier.</Text>
+      {connected.length ? (
+        <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>Ce qu'Elio ajoute apparaît aussi dans ton app Calendrier.</Text>
+      ) : (
+        <View style={styles.gap} />
+      )}
     </>
   );
 }
@@ -346,4 +350,5 @@ const styles = StyleSheet.create({
   choices: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   choice: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 13, minHeight: 32, justifyContent: "center" },
   note: { marginHorizontal: 2, marginBottom: 24 },
+  gap: { height: 14 },
 });

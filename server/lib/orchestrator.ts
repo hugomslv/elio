@@ -3,6 +3,7 @@
 import { answerFromNotes, interpret, type Action } from "./interpret";
 import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { buildCalendars, linkedAccounts, listAllBusy, withoutCopies, type CalendarAccountRow, type Calendars } from "./calendars";
+import { iphoneProvider } from "./calendars/iphone";
 import type { CalendarBusy, EventInput, ProviderId } from "./calendars/types";
 import { agendaBlock, buildTargets, historyBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
 import type { GoogleAccount } from "./gcal";
@@ -42,12 +43,21 @@ export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
   };
 }
 
-export const NO_CALENDAR = "Connecte d'abord un agenda (iPhone, Google, iCloud ou Outlook, dans les Réglages) pour que je puisse remplir ton agenda.";
+export const NO_CALENDAR = "Connecte d'abord le Calendrier de ton iPhone dans les Réglages.";
 
-/** Les agendas de l'utilisateur : Google + comptes reliés. */
+/**
+ * Les agendas de l'utilisateur : Google + comptes reliés, et toujours l'agenda interne d'Elio (elio_events, celui que
+ * l'iPhone recopie une fois relié). Sans rien de relié, c'est lui qui reçoit rendez-vous et tâches ; ensuite il reste lu,
+ * pour que ce qui a été noté avant ne se perde pas. L'app, elle, propose toujours de relier un agenda.
+ */
 export async function calendarsOf(ctx: Ctx): Promise<Calendars> {
   ctx.calendars ??= await linkedAccounts(ctx.userId);
-  return buildCalendars(ctx.google, ctx.calendars);
+  const cals = buildCalendars(ctx.google, ctx.calendars);
+  if (cals.all.some((c) => c.id === "iphone")) return cals;
+  const internal = iphoneProvider(ctx.userId);
+  // Un compte relié mais illisible (clé changée) n'est pas « aucun agenda » : l'erreur doit se voir.
+  const nothingLinked = !ctx.google && !ctx.calendars.length;
+  return { primary: nothingLinked ? internal : cals.primary, all: [...cals.all, internal] };
 }
 
 /** L'agenda qui reçoit ce qu'Elio crée. */

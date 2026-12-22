@@ -1,6 +1,6 @@
 // L'agenda de l'iPhone (ELIO-51). Le serveur ne peut pas ouvrir le téléphone : l'app lui envoie une photo de l'agenda
 // (device_calendars) et recopie dans l'app Calendrier ce qu'Elio a créé (elio_events), voir lib/deviceSync.ts.
-// Pour le reste d'Elio, c'est un agenda comme les autres : tout se lit et s'écrit en base, sans réseau.
+// Sans rien de relié, elio_events sert d'agenda interne (calendarsOf). Pour le reste d'Elio, c'est un agenda comme les autres : tout se lit et s'écrit en base, sans réseau.
 
 import { db, unwrap } from "../db";
 import type { CalendarBusy, CalendarProvider } from "./types";
@@ -27,6 +27,14 @@ export function withoutCopies(busy: CalendarBusy[], others: CalendarBusy[]): Cal
   return busy.filter((b) => !b.id.startsWith(DEVICE_PREFIX) || !slots.has(slotKey(b)));
 }
 
+/** Événements de tâches que leur tâche désigne encore (les autres sont des restes d'un déplacement vers un autre agenda). */
+async function heldEvents(owner: string): Promise<Set<string | null>> {
+  const held = unwrap<{ gcal_event_id: string | null }[]>(
+    await db().from("tasks").select("gcal_event_id").eq("owner", owner).eq("calendar_provider", "iphone").neq("status", "dropped").not("gcal_event_id", "is", null),
+  );
+  return new Set(held.map((t) => t.gcal_event_id));
+}
+
 /**
  * Avant de relier à nouveau l'iPhone : oublie les événements de tâches déplacées dans un autre agenda ou abandonnées
  * entre-temps. Sinon ils reviendraient en double sur le téléphone.
@@ -34,10 +42,7 @@ export function withoutCopies(busy: CalendarBusy[], others: CalendarBusy[]): Cal
 export async function pruneEvents(owner: string): Promise<void> {
   const rows = unwrap<ElioEventRow[]>(await db().from("elio_events").select("*").eq("owner", owner).not("task_id", "is", null));
   if (!rows.length) return;
-  const held = unwrap<{ gcal_event_id: string | null }[]>(
-    await db().from("tasks").select("gcal_event_id").eq("owner", owner).eq("calendar_provider", "iphone").neq("status", "dropped").not("gcal_event_id", "is", null),
-  );
-  const keep = new Set(held.map((t) => t.gcal_event_id));
+  const keep = await heldEvents(owner);
   for (const r of rows) if (!keep.has(r.id)) unwrap(await db().from("elio_events").delete().eq("owner", owner).eq("id", r.id).select("id"));
 }
 
@@ -56,11 +61,12 @@ export function iphoneProvider(owner: string): CalendarProvider {
           .gt("ends_at", iso(from))
           .then(unwrap<ElioEventRow[]>),
       ]);
+      const held = own.some((r) => r.task_id) ? await heldEvents(owner) : null;
       return [
         ...(photo?.events ?? [])
           .filter((e) => e.start < to && e.end > from)
           .map((e): CalendarBusy => ({ id: `${DEVICE_PREFIX}${e.id}:${e.start}`, title: e.title, kind: "fixed", start: e.start, end: e.end })),
-        ...own.map((r): CalendarBusy => {
+        ...own.filter((r) => !r.task_id || held?.has(r.id)).map((r): CalendarBusy => {
           const slot = { title: r.title, start: Date.parse(r.starts_at), end: Date.parse(r.ends_at) };
           return r.task_id ? { id: r.task_id, kind: "flexible", ...slot } : { id: r.id, kind: "fixed", elioEventId: r.id, ...slot };
         }),

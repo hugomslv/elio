@@ -38,10 +38,12 @@ export function choosePrimary(googleConnected: boolean, accounts: Pick<CalendarA
 
 /**
  * Union de ce qui est occupé dans tous les agendas. Une tâche d'Elio peut apparaître dans deux agendas
- * (créée avant un changement d'agenda principal) : on la garde une seule fois, de préférence celle du principal.
+ * (créée avant un changement d'agenda principal) : on la garde une seule fois, de préférence celle de l'agenda interne
+ * (elio_events ne rend que les tâches qu'il porte encore), puis celle du principal.
  */
 export function mergeBusy(sources: { provider: ProviderId; busy: CalendarBusy[] }[], primary: ProviderId | null): CalendarBusy[] {
-  const ordered = [...sources].sort((a, b) => Number(b.provider === primary) - Number(a.provider === primary));
+  const rank = (p: ProviderId) => (p === "iphone" ? 2 : p === primary ? 1 : 0);
+  const ordered = [...sources].sort((a, b) => rank(b.provider) - rank(a.provider));
   const seenTasks = new Set<string>();
   const out: CalendarBusy[] = [];
   for (const source of ordered) {

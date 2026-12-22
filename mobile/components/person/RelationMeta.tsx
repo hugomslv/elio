@@ -30,6 +30,7 @@ export function RelationMeta({ personId, meta, relation, onSaved }: Props) {
   };
 
   const save = async () => {
+    if (saving) return;
     const next = draft.trim();
     if (next === (relation ?? "")) return setEditing(false);
     setSaving(true);

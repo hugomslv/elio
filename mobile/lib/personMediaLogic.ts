@@ -24,15 +24,15 @@ export function findPerson<T extends Named>(name: string, people: T[]): T | null
 
 export type Segment = { text: string; personId: string | null };
 
-/**
- * Découpe un texte en morceaux ; un [[Nom]] ou [[Nom|alias]] qui désigne une fiche devient un lien vers elle
- * (affiché sans crochets). Un [[...]] qui ne désigne personne reste du texte, sans crochets.
- */
 /** Le texte tel qu'on le lit : les [[Nom]] et [[Nom|alias]] sans leurs crochets (vignettes, aperçus). */
 export function plainMentions(text: string): string {
   return mentionSegments(text, []).map((s) => s.text).join("");
 }
 
+/**
+ * Découpe un texte en morceaux ; un [[Nom]] ou [[Nom|alias]] qui désigne une fiche devient un lien vers elle
+ * (affiché sans crochets). Un [[...]] qui ne désigne personne reste du texte, sans crochets.
+ */
 export function mentionSegments(text: string, people: Named[]): Segment[] {
   const out: Segment[] = [];
   const push = (t: string, personId: string | null) => {

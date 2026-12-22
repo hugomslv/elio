@@ -121,3 +121,20 @@ describe("anniversaires sans année (« MM-JJ »)", () => {
     expect(daysUntilBirthday("n'importe quoi", "2027-01-11")).toBe(Number.POSITIVE_INFINITY);
   });
 });
+
+describe("anniversaires : dates impossibles et 29 février", () => {
+  it("refuse un mois ou un jour hors limites", () => {
+    expect(birthdayParts("13-01")).toBeNull();
+    expect(birthdayParts("2004-00-10")).toBeNull();
+    expect(birthdayParts("04-31")).toBeNull();
+    expect(birthdayParts("02-30")).toBeNull();
+    expect(frenchDayMonth("13-01")).toBe("13-01");
+    expect(daysUntilBirthday("2004-04-31", "2027-01-11")).toBe(Number.POSITIVE_INFINITY);
+  });
+  it("garde le 29 février, fêté le 28 les années non bissextiles", () => {
+    expect(birthdayParts("02-29")).toEqual({ year: null, month: 2, day: 29 });
+    expect(daysUntilBirthday("02-29", "2027-02-27")).toBe(1);
+    expect(daysUntilBirthday("2004-02-29", "2028-02-28")).toBe(1);
+    expect(daysUntilBirthday("02-29", "2027-03-01")).toBe(365);
+  });
+});

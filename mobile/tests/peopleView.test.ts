@@ -88,3 +88,14 @@ describe("personHeroMeta", () => {
     expect(personHeroMeta({ grp: "Famille", birthday: null }, "2027-01-11")).toBe("Famille");
   });
 });
+
+describe("upcomingAge et 29 février", () => {
+  it("compte l'âge fêté le 28 février les années non bissextiles", () => {
+    expect(upcomingAge("2004-02-29", "2027-02-28")).toBe(23);
+    expect(upcomingAge("2004-02-29", "2027-12-31")).toBe(24);
+    expect(birthdayIn("2004-02-29", "2027-02-27")).toBe("demain");
+  });
+  it("une année de naissance future ne donne pas d'âge", () => {
+    expect(upcomingAge("2030-05-01", "2027-01-11")).toBeNull();
+  });
+});

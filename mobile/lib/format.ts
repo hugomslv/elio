@@ -36,11 +36,18 @@ export function frenchShortDate(iso: string): string {
   return `${capitalize(DAYS[d.getUTCDay()])} ${day === 1 ? "1er" : day} ${SHORT_MONTHS[d.getUTCMonth()]}`;
 }
 
+/** Jours max par mois (29 en février : un 29 février reste un anniversaire valable). */
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
 /** Un anniversaire est "AAAA-MM-JJ" ou "MM-JJ" (année inconnue) : renvoie ses morceaux, ou null s'il est illisible. */
 export function birthdayParts(birthday: string): { year: number | null; month: number; day: number } | null {
   const m = birthday.trim().match(/^(?:(\d{4})-)?(\d{2})-(\d{2})/);
   if (!m) return null;
-  return { year: m[1] ? Number(m[1]) : null, month: Number(m[2]), day: Number(m[3]) };
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  // Le texte vient d'Elio sans contrôle : un « 13-01 » ou un « 04-31 » est illisible, pas un autre jour.
+  if (month < 1 || month > 12 || day < 1 || day > DAYS_IN_MONTH[month - 1]) return null;
+  return { year: m[1] ? Number(m[1]) : null, month, day };
 }
 
 /** "2004-03-09" ou "03-09" → "9 mars" (l'année de naissance est ignorée). */

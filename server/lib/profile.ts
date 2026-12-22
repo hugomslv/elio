@@ -1,7 +1,7 @@
 // Réglages modifiables par l'utilisateur : validation des changements et vue renvoyée aux apps.
 
 import { z } from "zod";
-import { hasAccess, PRICING, TRIAL_DAYS } from "./billing-core";
+import { canUseElio, PRICING, TRIAL_DAYS } from "./billing-core";
 import type { Profile } from "./db";
 import { googleStatus } from "./googleToken";
 import { DEFAULT_SETTINGS, type Settings } from "./planner";
@@ -93,7 +93,7 @@ export function profileView(p: Profile, email: string | null, now = Date.now()) 
       plan: p.subscription_plan,
       trialEndsAt: p.trial_ends_at,
       currentPeriodEnd: p.current_period_end,
-      access: hasAccess(p, now),
+      access: canUseElio(p, now),
     },
     /** Tarifs du site (CHF), même source que la page /prix : l'app n'en garde aucun en dur. */
     pricing: { monthly: PRICING.monthly.amount, yearly: PRICING.yearly.amount, trialDays: TRIAL_DAYS },

@@ -95,23 +95,7 @@ export type Profile = {
   /** Introduction terminée ou passée sur un appareil du compte (absent d'un ancien serveur). */
   onboarded?: boolean;
   settings: Settings;
-  /** Abonnement (ELIO-46 ; absent d'un ancien serveur). */
-  subscription?: Subscription;
-  /** Tarifs du site en CHF, même source que la page /prix (absents d'un ancien serveur). */
-  pricing?: Pricing;
 };
-
-/** État de l'abonnement, tenu par le webhook Stripe côté serveur. */
-export type Subscription = {
-  status: "trialing" | "active" | "past_due" | "canceled" | "none";
-  plan: "monthly" | "yearly" | null;
-  trialEndsAt: string | null;
-  currentPeriodEnd: string | null;
-  /** Elio répond encore (essai, abonnement actif ou délai de grâce). */
-  access: boolean;
-};
-
-export type Pricing = { monthly: number; yearly: number; trialDays: number };
 
 /** Chat Telegram relié au compte (GET /api/telegram, ELIO-19b). */
 export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean };

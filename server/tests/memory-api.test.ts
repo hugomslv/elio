@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Routes /api/memory et /api/notes/voice : authentification, accès et validation, sans base ni Claude.
 let user: string | null = "u1";
@@ -36,6 +36,8 @@ vi.mock("@/lib/voiceNote", async (importOriginal) => ({
 
 const memoryRoute = await import("@/app/api/memory/route");
 const voiceRoute = await import("@/app/api/notes/voice/route");
+
+afterEach(() => vi.unstubAllEnvs());
 
 beforeEach(() => {
   user = "u1";
@@ -81,7 +83,12 @@ describe("POST /api/notes/voice", () => {
     expect((await post({})).status).toBe(400);
     expect(saveVoiceNote).not.toHaveBeenCalled();
   });
-  it("402 sans abonnement, 429 au-delà du plafond", async () => {
+  it("version gratuite : pas d'abonnement demandé", async () => {
+    subscription = "none";
+    expect((await post({ text: "idée" })).status).toBe(200);
+  });
+  it("abonnement en service : 402 sans abonnement, 429 au-delà du plafond", async () => {
+    vi.stubEnv("BILLING_ENABLED", "1");
     subscription = "none";
     expect((await post({ text: "idée" })).status).toBe(402);
     subscription = "active";

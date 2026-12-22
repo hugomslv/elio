@@ -1,4 +1,4 @@
-import { GRACE_DAYS, PRICING, TRIAL_DAYS } from "@/lib/billing-core";
+import { billingEnabled, GRACE_DAYS, PRICING, TRIAL_DAYS } from "@/lib/billing-core";
 import { pageMetadata } from "@/lib/site";
 import { Todo } from "../_components/Todo";
 
@@ -12,6 +12,13 @@ export default function Terms() {
       <p className="fine">
         Version du <Todo>date</Todo>. Ce modèle doit être relu par joe (et idéalement un juriste) avant la mise en ligne.
       </p>
+
+      {!billingEnabled() && (
+        <p>
+          <strong>Elio est gratuit pour le moment.</strong> Les points 2 à 5 ne s&apos;appliqueront que si un abonnement est proposé et que
+          tu y souscris.
+        </p>
+      )}
 
       <h2>1. Objet</h2>
       <p>

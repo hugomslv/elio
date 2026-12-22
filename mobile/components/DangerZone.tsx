@@ -38,7 +38,7 @@ export function DangerZone() {
   const ask = () =>
     Alert.alert(
       "Supprimer ton compte ?",
-      "Tes tâches, notes, fiches, photos, mails résumés et réglages seront effacés pour de bon. Ton abonnement est annulé et Elio perd l'accès à tes agendas. Ça ne peut pas être annulé.",
+      "Tes tâches, notes, fiches, photos, mails résumés et réglages seront effacés pour de bon. Elio perd aussi l'accès à tes agendas. Ça ne peut pas être annulé.",
       [
         { text: "Annuler", style: "cancel" },
         { text: "Continuer", style: "destructive", onPress: () => setConfirming(true) },
@@ -110,7 +110,7 @@ export function DangerZone() {
         )}
       </Card>
       <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>
-        Tout est effacé de nos serveurs : données, photos, accès à Google et Outlook, abonnement.
+        Tout est effacé de nos serveurs : données, photos, accès à Google et Outlook.
       </Text>
     </>
   );

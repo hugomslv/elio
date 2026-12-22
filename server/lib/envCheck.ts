@@ -133,8 +133,14 @@ export const ENV_GROUPS: EnvGroup[] = [
     id: "stripe",
     label: "Stripe (abonnements)",
     level: "fonction",
-    impact: "impossible de s'abonner : après l'essai de 7 jours, Elio répond 402",
+    impact: "pas d'abonnement (inutile tant que BILLING_ENABLED n'est pas à 1 : Elio est gratuit)",
     vars: [
+      {
+        name: "BILLING_ENABLED",
+        where: "1 pour mettre l'abonnement en service, vide tant qu'Elio est gratuit",
+        optional: true,
+        check: (v) => (v === "1" ? null : "doit valoir 1, ou rester vide"),
+      },
       { name: "STRIPE_SECRET_KEY", where: "Stripe > Développeurs > Clés API > Clé secrète", check: prefix("sk_test_", "sk_live_", "rk_test_", "rk_live_") },
       { name: "STRIPE_WEBHOOK_SECRET", where: "Stripe > Développeurs > Webhooks > ta destination > Clé de signature", check: prefix("whsec_") },
       { name: "STRIPE_PRICE_MONTHLY", where: "Stripe > Catalogue de produits > Elio > prix mensuel", check: prefix("price_") },

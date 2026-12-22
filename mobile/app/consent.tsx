@@ -1,0 +1,68 @@
+// Accord avant l'IA : ce qu'Elio envoie, à qui, et pourquoi. Affiché après la connexion, avant tout envoi.
+
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ElioMascot } from "../components/ElioMascot";
+import { Icon, type IconName } from "../components/Icon";
+import { Button, Title } from "../components/ui";
+import { openPrivacy, useAiConsent } from "../lib/aiConsent";
+import { signOutAndForgetDevice } from "../lib/pushDevice";
+import { font, type, useTheme } from "../theme";
+
+const SENT: { icon: IconName; text: string }[] = [
+  { icon: "mic", text: "Tes messages, tes notes dictées et ce que tu partages avec Elio" },
+  { icon: "cal", text: "Ce qu'il faut de ton agenda, de tes tâches et de tes rappels, y compris ceux de l'iPhone si tu les relies" },
+  { icon: "people", text: "Ce qu'il faut de tes fiches (dont les noms et anniversaires pris dans tes contacts) et de tes notes" },
+  { icon: "mail", text: "Tes mails récents, seulement si tu relies Gmail" },
+];
+
+export default function ConsentScreen() {
+  const p = useTheme();
+  const insets = useSafeAreaInsets();
+  const { accept } = useAiConsent();
+  const [leaving, setLeaving] = useState(false);
+
+  const refuse = async () => {
+    setLeaving(true);
+    await signOutAndForgetDevice().catch(() => undefined);
+    setLeaving(false);
+  };
+
+  return (
+    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 12 }]}>
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          <ElioMascot size={96} halo={false} />
+        </View>
+        <Title size={28}>Elio a besoin d'une IA pour te comprendre</Title>
+        <Text style={[type.body, { color: p.ink2 }]}>
+          Il envoie ces données à Claude, l'IA de la société Anthropic, aux États-Unis :
+        </Text>
+        <View style={styles.list}>
+          {SENT.map((s) => (
+            <View key={s.icon} style={styles.row}>
+              <Icon name={s.icon} size={20} color={p.accent} />
+              <Text style={[type.callout, styles.rowText, { color: p.ink }]}>{s.text}</Text>
+            </View>
+          ))}
+        </View>
+        <Text style={[type.footnote, { color: p.ink3 }]}>Tu peux retirer ton accord à tout moment dans les Réglages.</Text>
+        <Pressable onPress={openPrivacy} hitSlop={10} accessibilityRole="link">
+          <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold }]}>Lire la page de confidentialité</Text>
+        </Pressable>
+      </ScrollView>
+      <Button label="J'accepte" onPress={accept} disabled={leaving} />
+      <Button label="Refuser et me déconnecter" kind="ghost" onPress={refuse} busy={leaving} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, paddingHorizontal: 24 },
+  body: { gap: 16, paddingBottom: 24 },
+  hero: { alignItems: "center", marginBottom: 12 },
+  list: { gap: 14, paddingVertical: 4 },
+  row: { flexDirection: "row", alignItems: "center", gap: 14 },
+  rowText: { flex: 1 },
+});

@@ -354,7 +354,8 @@ Expo Go**, où « Parler » ouvre la saisie et où tu dictes avec le micro du cl
 
 ## 10. Stripe : les abonnements (30 min, frais par paiement seulement)
 
-Pas urgent pour toi : chaque compte a 7 jours d'essai sans carte. Indispensable avant d'ouvrir Elio à d'autres.
+**À sauter pour la première version : Elio est gratuit.** L'abonnement ne s'active qu'avec `BILLING_ENABLED=1` sur Vercel, et pas avant
+que l'app propose l'achat intégré d'Apple.
 Commence en **mode test** (interrupteur en haut du Dashboard), refais les mêmes étapes en mode réel au lancement.
 
 1. stripe.com > crée le compte, pays **Suisse**.

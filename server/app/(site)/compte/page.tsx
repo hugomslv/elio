@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { describeAccess } from "@/lib/billing-core";
+import { billingEnabled, describeAccess } from "@/lib/billing-core";
 import { getProfile } from "@/lib/db";
 import { authClient } from "@/lib/session";
 import { DeleteAccountButton, PortalButton, SignOutButton } from "../_components/AccountActions";
@@ -14,6 +14,7 @@ export default async function Account() {
   if (!data.user) redirect("/login?next=/compte");
   const profile = await getProfile(data.user.id);
   const status = describeAccess(profile, Date.now());
+  const billing = billingEnabled();
   const subscribed = profile.subscription_status !== "none" && profile.subscription_status !== "canceled";
 
   return (
@@ -22,16 +23,19 @@ export default async function Account() {
       <h1 className="section-title">Salut{profile.first_name ? ` ${profile.first_name}` : ""} !</h1>
       <p className="section-lead">Connecté avec {data.user.email}</p>
 
-      <div className={`status-card status-${status.tone}`}>
-        <span className="status-dot" />
-        <div>
-          <strong>{status.title}</strong>
-          {status.detail && <p>{status.detail}</p>}
+      {/* Version gratuite : ni essai ni offre à montrer, sauf à qui a déjà un abonnement. */}
+      {(billing || subscribed) && (
+        <div className={`status-card status-${status.tone}`}>
+          <span className="status-dot" />
+          <div>
+            <strong>{status.title}</strong>
+            {status.detail && <p>{status.detail}</p>}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="account-actions">
-        {!subscribed && (
+        {billing && !subscribed && (
           <Link href="/prix" className="btn btn-primary btn-block">
             Choisir une offre
           </Link>

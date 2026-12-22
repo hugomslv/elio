@@ -4,7 +4,6 @@
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import {
   Image,
@@ -23,7 +22,6 @@ import { Icon, type IconName } from "../components/Icon";
 import { Rise } from "../components/Rise";
 import { Button, Eyebrow, IconButton } from "../components/ui";
 import { ApiError } from "../lib/api";
-import { SITE_URL } from "../lib/env";
 import { chatNotice, type Notice } from "../lib/errors";
 import { usePeople } from "../lib/people";
 import { SHARE_AVAILABLE, usePendingShare, useSendShare } from "../lib/share";
@@ -83,7 +81,7 @@ export default function ShareScreen() {
     } catch (err) {
       setError(
         err instanceof ApiError
-          ? chatNotice(err.status, err.body, SITE_URL)
+          ? chatNotice(err.status, err.body)
           : { text: "Je n'ai pas réussi à préparer ce partage. Réessaie dans un instant." },
       );
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
@@ -312,11 +310,6 @@ function ErrorNotice({ notice }: { notice: Notice }) {
         <Icon name="alert" size={18} color={p.danger} />
         <Text style={[type.footnote, { color: p.ink, flex: 1 }]}>{notice.text}</Text>
       </View>
-      {notice.action ? (
-        <Pressable onPress={() => WebBrowser.openBrowserAsync(notice.action!.url)} hitSlop={8} style={{ marginTop: 8 }}>
-          <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold }]}>{notice.action.label}</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }

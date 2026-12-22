@@ -1,4 +1,4 @@
-import { GRACE_DAYS, PRICING, TRIAL_DAYS } from "@/lib/billing-core";
+import { billingEnabled, GRACE_DAYS, PRICING, TRIAL_DAYS } from "@/lib/billing-core";
 import { trackSection } from "@/lib/analytics-events";
 import { pageMetadata } from "@/lib/site";
 import { CheckoutButton } from "../_components/CheckoutButton";
@@ -6,7 +6,9 @@ import { CheckoutButton } from "../_components/CheckoutButton";
 export const metadata = pageMetadata(
   "/prix",
   "Prix · Elio",
-  `Essaie Elio ${TRIAL_DAYS} jours gratuitement, puis ${PRICING.monthly.amount} CHF par mois, sans engagement.`,
+  billingEnabled()
+    ? `Essaie Elio ${TRIAL_DAYS} jours gratuitement, puis ${PRICING.monthly.amount} CHF par mois, sans engagement.`
+    : "Elio est gratuit pour le moment.",
 );
 
 const FEATURES = [
@@ -19,7 +21,24 @@ const FEATURES = [
 
 const chf = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(2));
 
+/** Première version : gratuite, rien à vendre (BILLING_ENABLED absent). */
+function FreeForNow() {
+  return (
+    <section className="section pricing">
+      <p className="eyebrow">Prix</p>
+      <h1 className="section-title">Gratuit pour le moment.</h1>
+      <p className="section-lead">Tout Elio est ouvert, sans carte ni abonnement.</p>
+      <ul className="ticks plan-features">
+        {FEATURES.map((f) => (
+          <li key={f}>{f}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function Pricing() {
+  if (!billingEnabled()) return <FreeForNow />;
   const yearlyPerMonth = PRICING.yearly.amount / 12;
   const saved = Math.round(12 - PRICING.yearly.amount / PRICING.monthly.amount);
   return (

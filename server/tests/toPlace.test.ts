@@ -65,6 +65,7 @@ describe("sélection des tâches à placer", () => {
       task({ id: "c", title: "Faite", status: "done" }),
       task({ id: "d", title: "Vendredi", deadline: "2026-12-25" }),
       task({ id: "e", title: "Demain", deadline: "2026-12-23", duration_min: 30 }),
+      task({ id: "f", title: "Événement sans créneau", gcal_event_id: "g-1" }),
     ];
     expect(unplaced(rows)).toEqual([
       { id: "e", title: "Demain", durationMin: 30, deadline: "2026-12-23" },
@@ -129,6 +130,15 @@ describe("suppression", () => {
     expect(await deleteUnplaced(ctx, "y")).toBe(false);
     expect(await deleteUnplaced(ctx, task().id)).toBe(true);
     expect(state.db.tables.tasks.map((t) => t.id)).toEqual(["x", "y"]);
+  });
+
+  it("ne supprime ni ne replace une tâche qui a encore un événement dans l'agenda", async () => {
+    state.db = fakeDb({ calendar_accounts: [], tasks: [task({ gcal_event_id: "g-1" })] });
+    const ctx = await loadCtx("u1", profile(true) as never);
+    expect(await deleteUnplaced(ctx, task().id)).toBe(false);
+    expect(await placeTask(ctx, task().id, NOW)).toBeNull();
+    expect(state.db.tables.tasks).toHaveLength(1);
+    expect(state.google.createEvent).not.toHaveBeenCalled();
   });
 });
 

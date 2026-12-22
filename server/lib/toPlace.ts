@@ -1,5 +1,6 @@
 // Liste « À placer » (ELIO-41) : les tâches à faire qu'Elio n'a pas encore pu mettre dans l'agenda
 // (aucun créneau libre, ou aucun agenda relié). Elles restent visibles sur l'écran Aujourd'hui.
+// Une tâche « à placer » n'a ni créneau ni événement dans un agenda : la supprimer ne laisse rien derrière.
 
 import { db, unwrap, type TaskRow } from "./db";
 import { HttpError } from "./api";
@@ -12,7 +13,7 @@ export type ToPlaceItem = { id: string; title: string; durationMin: number; dead
 /** Tâches à faire sans créneau, les plus urgentes d'abord (échéance la plus proche, puis sans échéance). */
 export function unplaced(tasks: TaskRow[]): ToPlaceItem[] {
   return tasks
-    .filter((t) => t.status === "todo" && !t.scheduled_start)
+    .filter((t) => t.status === "todo" && !t.scheduled_start && !t.gcal_event_id)
     .map((t) => ({ id: t.id, title: t.title, durationMin: t.duration_min, deadline: t.deadline }))
     .sort((a, b) => (a.deadline ?? "9999-12-31").localeCompare(b.deadline ?? "9999-12-31"));
 }
@@ -26,7 +27,7 @@ export function toPlaceLine(count: number): string | null {
 /** La tâche, si elle appartient à l'utilisateur et attend encore un créneau. */
 async function unplacedTask(ctx: Ctx, id: string): Promise<TaskRow | null> {
   const rows = unwrap<TaskRow[]>(
-    await db().from("tasks").select("*").eq("owner", ctx.userId).eq("id", id).eq("status", "todo").is("scheduled_start", null),
+    await db().from("tasks").select("*").eq("owner", ctx.userId).eq("id", id).eq("status", "todo").is("scheduled_start", null).is("gcal_event_id", null),
   );
   return rows[0] ?? null;
 }
@@ -52,7 +53,7 @@ export async function placeTask(ctx: Ctx, id: string, now = Date.now()): Promise
 /** Supprime une tâche à placer (elle n'a pas d'événement dans l'agenda). Faux si elle n'existe pas ou n'est plus à placer. */
 export async function deleteUnplaced(ctx: Ctx, id: string): Promise<boolean> {
   const removed = unwrap<TaskRow[]>(
-    await db().from("tasks").delete().eq("owner", ctx.userId).eq("id", id).eq("status", "todo").is("scheduled_start", null).select(),
+    await db().from("tasks").delete().eq("owner", ctx.userId).eq("id", id).eq("status", "todo").is("scheduled_start", null).is("gcal_event_id", null).select(),
   );
   return removed.length > 0;
 }

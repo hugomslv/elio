@@ -1,23 +1,30 @@
-// Logique pure du widget « To-do du jour » (ELIO-25) : ce que l'app écrit dans l'App Group pour le widget,
-// et la file des cases cochées depuis le widget. Testée dans tests/widgetData.test.ts.
+// Logique pure du widget (ELIO-25, refait au niveau de la planche en ELIO-47) : ce que l'app écrit dans
+// l'App Group pour le widget, et la file des cases cochées depuis le widget. Testée dans tests/widgetData.test.ts.
+// Deux tailles comme sur la maquette : la to-do en moyen et en grand, le prochain rendez-vous en petit.
 // Les données passent par UserDefaults (plist) : aucune valeur null, seulement chaînes, nombres, booléens, tableaux.
 
-import { buildTimeline, isPast } from "./timeline";
+import { buildTimeline, endTime, isPast } from "./timeline";
 import type { Parcel, TodayPlan } from "./types";
 
 /** Nom du widget : le même que dans app.json (plugin expo-widgets) et dans widgets/TodayWidget.tsx. */
 export const WIDGET_NAME = "TodayWidget";
 
-/** Le grand widget affiche 6 lignes ; on n'en garde pas plus. */
-export const MAX_WIDGET_ITEMS = 6;
+/** Le grand widget affiche 8 cases ; on n'en garde pas plus. */
+export const MAX_WIDGET_TASKS = 8;
+/** Le petit widget montre le prochain élément de la journée, puis le suivant. */
+export const MAX_WIDGET_NEXT = 2;
 /** Au-delà, un titre est coupé : une ligne de widget n'en montre de toute façon pas plus. */
 export const MAX_TITLE_CHARS = 60;
 export const MAX_WIDGET_PARCELS = 2;
 
-/** task : tâche à cocher (cyan) ; school : cours (violet) ; event : rendez-vous (gris). */
-export type WidgetItemKind = "task" | "school" | "event";
+/** Une case de la to-do du jour. */
+export type WidgetTask = { id: string; title: string; time: string; done: boolean };
 
-export type WidgetItem = { id: string; title: string; time: string; kind: WidgetItemKind; done: boolean };
+/** task : tâche placée (cyan) ; school : cours (violet) ; event : rendez-vous (gris). */
+export type WidgetNextKind = "task" | "school" | "event";
+
+/** Un élément à venir, pour le petit widget « Prochain ». */
+export type WidgetNext = { title: string; time: string; end: string; kind: WidgetNextKind };
 
 /** Une case cochée ou décochée dans le widget, en attente d'être envoyée au serveur. */
 export type WidgetToggle = { id: string; done: boolean };
@@ -25,16 +32,21 @@ export type WidgetToggle = { id: string; done: boolean };
 export type WidgetProps = {
   /** Jour affiché "AAAA-MM-JJ" ; "" quand il n'y a rien à montrer (déconnecté, ou jour passé). */
   date: string;
-  items: WidgetItem[];
-  /** Éléments de la journée qui ne tiennent pas dans les MAX_WIDGET_ITEMS lignes. */
-  more: number;
+  /** To-do du jour, faites comprises (barrées), dans l'ordre de la journée. */
+  tasks: WidgetTask[];
+  /** Tâches du jour qui ne tiennent pas dans les MAX_WIDGET_TASKS cases… */
+  moreTasks: number;
+  /** … dont celles déjà faites (pour le compteur « 2 / 7 »). */
+  moreDone: number;
+  /** Ce qui vient ensuite (rendez-vous, cours ou tâche pas faite). */
+  next: WidgetNext[];
   /** Colis attendus aujourd'hui. */
   parcels: string[];
   /** Cases touchées dans le widget, pas encore envoyées au serveur. */
   pending: WidgetToggle[];
 };
 
-export const EMPTY_WIDGET: WidgetProps = { date: "", items: [], more: 0, parcels: [], pending: [] };
+export const EMPTY_WIDGET: WidgetProps = { date: "", tasks: [], moreTasks: 0, moreDone: 0, next: [], parcels: [], pending: [] };
 
 const shorten = (s: string, max: number) => {
   const t = s.replace(/\s+/g, " ").trim();
@@ -42,22 +54,36 @@ const shorten = (s: string, max: number) => {
 };
 
 /**
- * Ce qui reste à faire : tâches pas encore cochées et rendez-vous pas encore finis à l'heure `now` ("HH:MM"),
- * dans l'ordre de la journée. Une tâche en retard reste affichée tant qu'elle n'est pas faite.
+ * Cases de la to-do : toutes les tâches du jour, dans l'ordre de la journée. S'il y en a trop,
+ * on garde d'abord celles qui restent à faire ; le reste est compté (et combien sont faites).
  */
-export function selectWidgetItems(
-  plan: Pick<TodayPlan, "events" | "tasks">,
-  now: string,
-  max = MAX_WIDGET_ITEMS,
-): { items: WidgetItem[]; more: number } {
-  const remaining = buildTimeline(plan).filter((i) => (i.type === "task" ? !i.done : !isPast(i, now)));
-  const items = remaining.slice(0, max).map(
-    (i): WidgetItem =>
-      i.type === "task"
-        ? { id: i.id, title: shorten(i.title, MAX_TITLE_CHARS), time: i.time, kind: "task", done: false }
-        : { id: i.key, title: shorten(i.title, MAX_TITLE_CHARS), time: i.time, kind: i.kind === "school" ? "school" : "event", done: false },
-  );
-  return { items, more: remaining.length - items.length };
+export function selectWidgetTasks(
+  plan: Pick<TodayPlan, "tasks">,
+  max = MAX_WIDGET_TASKS,
+): { tasks: WidgetTask[]; moreTasks: number; moreDone: number } {
+  const ordered = buildTimeline({ events: [], tasks: plan.tasks }).filter((i) => i.type === "task");
+  const keep = new Set([...ordered.filter((t) => !t.done), ...ordered.filter((t) => t.done)].slice(0, max).map((t) => t.id));
+  const tasks = ordered
+    .filter((t) => keep.has(t.id))
+    .map((t): WidgetTask => ({ id: t.id, title: shorten(t.title, MAX_TITLE_CHARS), time: t.time, done: t.done }));
+  const hidden = ordered.filter((t) => !keep.has(t.id));
+  return { tasks, moreTasks: hidden.length, moreDone: hidden.filter((t) => t.done).length };
+}
+
+/**
+ * Ce qui vient à l'heure `now` ("HH:MM") : rendez-vous et cours pas encore finis, tâches pas encore faites,
+ * dans l'ordre de la journée. Une tâche en retard reste « prochaine » tant qu'elle n'est pas faite.
+ */
+export function selectWidgetNext(plan: Pick<TodayPlan, "events" | "tasks">, now: string, max = MAX_WIDGET_NEXT): WidgetNext[] {
+  return buildTimeline(plan)
+    .filter((i) => (i.type === "task" ? !i.done : !isPast(i, now)))
+    .slice(0, max)
+    .map((i) => ({
+      title: shorten(i.title, MAX_TITLE_CHARS),
+      time: i.time,
+      end: endTime(i),
+      kind: i.type === "task" ? "task" : i.kind === "school" ? "school" : "event",
+    }));
 }
 
 /** Colis du jour : en cours de livraison, ou attendus aujourd'hui et pas encore reçus. */
@@ -69,16 +95,24 @@ export function parcelsForDay(parcels: Parcel[], date: string, max = MAX_WIDGET_
 }
 
 /** Applique au widget les cases touchées pas encore confirmées par le serveur. */
-export function applyPending(items: WidgetItem[], pending: WidgetToggle[]): WidgetItem[] {
-  if (!pending.length) return items;
+export function applyPending(tasks: WidgetTask[], pending: WidgetToggle[]): WidgetTask[] {
+  if (!pending.length) return tasks;
   const state = new Map(pending.map((t) => [t.id, t.done]));
-  return items.map((i) => (i.kind === "task" && state.has(i.id) ? { ...i, done: state.get(i.id)! } : i));
+  return tasks.map((t) => (state.has(t.id) ? { ...t, done: state.get(t.id)! } : t));
 }
 
 /** Données complètes du widget pour la journée `plan`, à l'heure `now` ("HH:MM"). */
 export function buildWidgetProps(plan: TodayPlan, parcels: Parcel[], now: string, pending: WidgetToggle[] = []): WidgetProps {
-  const { items, more } = selectWidgetItems(plan, now);
-  return { date: plan.date, items: applyPending(items, pending), more, parcels: parcelsForDay(parcels, plan.date), pending };
+  const { tasks, moreTasks, moreDone } = selectWidgetTasks(plan);
+  return {
+    date: plan.date,
+    tasks: applyPending(tasks, pending),
+    moreTasks,
+    moreDone,
+    next: selectWidgetNext(plan, now),
+    parcels: parcelsForDay(parcels, plan.date),
+    pending,
+  };
 }
 
 /**

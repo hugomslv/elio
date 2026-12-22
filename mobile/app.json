@@ -67,7 +67,7 @@
             {
               "name": "TodayWidget",
               "displayName": "To-do du jour",
-              "description": "Ta to-do du jour, à cocher sans ouvrir Elio.",
+              "description": "Ta to-do à cocher sans ouvrir Elio, ou ton prochain rendez-vous en petit.",
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",

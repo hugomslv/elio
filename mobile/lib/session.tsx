@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { clearDeviceToken } from "./deviceToken";
+import { clearNudges } from "./nudgeDevice";
 import { ONBOARDING_DONE_KEY } from "./onboarding";
 import { supabase } from "./supabase";
 
@@ -24,6 +25,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // connecté ensuite sur ce téléphone le verrait comme « déjà vue » et l'enverrait au serveur.
       if (event === "SIGNED_OUT") {
         clearDeviceToken().catch(() => undefined);
+        clearNudges().catch(() => undefined);
         AsyncStorage.removeItem(ONBOARDING_DONE_KEY).catch(() => undefined);
       }
     });

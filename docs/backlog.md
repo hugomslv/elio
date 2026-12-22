@@ -84,6 +84,7 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 | ELIO-53 | Siri et Raccourcis : « Dis Siri, demande à Elio… » (version installée seulement) | À faire |
 | ELIO-54 | Sport : lire les entraînements d'Apple Santé (version installée seulement ; Strava interdit l'usage par une IA) | À faire |
 | ELIO-55 | Trains (transport.opendata.ch) et météo dans le brief du matin | À faire |
+| ELIO-56 | **Demande joe** : petites notifs « Hey boss » (10 min avant, « c'est fait ? », points dans la journée), réglables, posées sur le téléphone | Fait |
 
 ## Sprint 5 (proposé)
 

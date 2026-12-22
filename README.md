@@ -104,6 +104,19 @@ Après la connexion, l'app montre un écran « Elio t'envoie ta journée chaque 
 4. Au premier `eas build` (ou `npx testflight`, licence Apple requise), EAS crée la clé APNs et la confie à Expo.
    Si tu actives « Enhanced security for push notifications » sur expo.dev, ajoute `EXPO_ACCESS_TOKEN` sur Vercel.
 
+#### Les petites notifs « Hey boss » (ELIO-56)
+
+« Hey boss, dans 10 min : … » avant un rendez-vous ou une tâche, « C'est fait, boss ? » 5 min après la fin d'une tâche
+(boutons **Fait** et **Plus tard**, qui ouvrent l'app), et un point à 12:30 et 17:30. Réglages > Notifications : un interrupteur
+général, un par type, et des heures calmes (22:00 à 07:00 par défaut), propres à chaque téléphone.
+
+- Ce sont des notifications **locales** : ni jeton Expo, ni `eas init`, ni licence Apple. Textes écrits d'avance, sans IA.
+- Recalculées à chaque chargement de la journée et à chaque case cochée. Un changement fait ailleurs (Telegram, autre appareil)
+  n'est pris en compte qu'à la prochaine ouverture de l'app.
+- iOS garde 64 notifications en attente : on en pose 60 au plus, sur 7 jours (2 jours pour les tâches, qui peuvent être reportées).
+- Si ce téléphone ne reçoit pas les notifications du serveur, l'app envoie aussi un mot le matin et le soir ; sinon non, pour éviter les doublons.
+- Règles dans `mobile/lib/nudgeLogic.ts` (pur, testé).
+
 ### Partager un message vers Elio (iPhone)
 
 WhatsApp et iMessage n'ont pas d'API : on partage à Elio un message, une capture d'écran ou un lien

@@ -33,7 +33,7 @@ export async function readPermission(): Promise<PermissionState> {
 }
 
 /** Android 13+ : le canal doit exister avant la demande d'autorisation. */
-async function ensureChannel(): Promise<void> {
+export async function ensureChannel(): Promise<void> {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync("default", {
     name: "Elio",
@@ -42,7 +42,7 @@ async function ensureChannel(): Promise<void> {
   });
 }
 
-/** Affiche la fenêtre système d'autorisation, puis inscrit l'appareil si c'est accepté. */
+/** Affiche la fenêtre système d'autorisation, puis inscrit l'appareil si c'est accepté (et possible). */
 export async function requestAndRegister(): Promise<boolean> {
   await ensureChannel();
   const p = await Notifications.requestPermissionsAsync();
@@ -50,7 +50,13 @@ export async function requestAndRegister(): Promise<boolean> {
   return registerDevice();
 }
 
-/** Vrai si cet appareil peut recevoir des notifications (voir pushAvailable). */
+/**
+ * Vrai si l'app peut afficher des notifications posées sur le téléphone (ELIO-56) : partout sauf sur le web.
+ * Ni jeton Expo ni projectId requis, donc aussi dans une version signée sans licence Apple.
+ */
+export const canNotify = () => Platform.OS === "ios" || Platform.OS === "android";
+
+/** Vrai si cet appareil peut recevoir les notifications envoyées par le serveur (voir pushAvailable). */
 export function canReceivePush(): boolean {
   const projectId = resolveProjectId(Constants);
   if (!projectId && __DEV__ && Device.isDevice) {

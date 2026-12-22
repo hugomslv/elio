@@ -145,7 +145,7 @@ export function withoutSent(pending: WidgetToggle[], sent: WidgetToggle[]): Widg
 }
 
 /** Date et heure murales de `t` dans le fuseau `tz`, lues comme si c'était de l'UTC (en ms). */
-function wallClockMs(t: Date, tz: string): number {
+export function wallClockMs(t: Date, tz: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
     hourCycle: "h23",

@@ -299,7 +299,7 @@ export const DEMO_FINAL: DemoState = demoState(DEMO_DURATION);
  *  - ask : jamais demandé, on propose d'activer ;
  *  - on : déjà autorisé ;
  *  - off : refusé, seuls les Réglages du téléphone peuvent les rallumer ;
- *  - unavailable : simulateur, Expo Go sur Android ou projet sans `eas init`.
+ *  - unavailable : pas de notifications sur cet appareil (web).
  */
 export type NotificationsView = "ask" | "on" | "off" | "unavailable";
 

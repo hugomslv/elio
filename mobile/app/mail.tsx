@@ -1,4 +1,4 @@
-// Courrier (ELIO-18, maquette v2) : réponses à valider, colis à venir, mails importants résumés par Elio.
+// Courrier « Boîte » (ELIO-18, planche Mail v2) : réponses à valider, colis à venir, mails importants résumés par Elio.
 // Ouvert depuis Aujourd'hui ; colis et réponses apparaissent aussi dans la to-do.
 // Rien ne part sans confirmation : « Envoyer » ouvre toujours une alerte de validation.
 
@@ -11,11 +11,24 @@ import { Avatar } from "../components/Avatar";
 import { Rise } from "../components/Rise";
 import { Skeleton } from "../components/Skeleton";
 import { Icon, type IconName } from "../components/Icon";
-import { Button, Card, Chip, ErrorBanner, Header, IconButton, SectionLabel } from "../components/ui";
+import { Button, Card, Chip, ErrorBanner, IconButton, SectionLabel, Title } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import { localIsoDate } from "../lib/format";
 import { useGoogleConnect } from "../lib/google";
-import { deliveryLabel, draftPreview, formatTracking, isDueToday, parcelDetail, parcelStep, sendConfirm } from "../lib/mailFormat";
+import {
+  deliveryLabel,
+  draftPreview,
+  draftTime,
+  formatTracking,
+  isDueToday,
+  mailEyebrow,
+  mailIcon,
+  parcelHeading,
+  parcelStatusLabel,
+  parcelStep,
+  parcelTodoNote,
+  sendConfirm,
+} from "../lib/mailFormat";
 import { useProfile } from "../lib/profile";
 import { relativeDate } from "../lib/relativeTime";
 import type { MailDraft, MailItem, MailOverview, Parcel } from "../lib/types";
@@ -57,35 +70,33 @@ function ConnectGmail({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Un colis : quand il arrive, son avancement, le suivi, et « Reçu » pour le ranger. */
+/** Un colis : quand il arrive, son avancement, ce qu'Elio en fait dans la to-do, le suivi, et « Reçu » pour le ranger. */
 function ParcelCard({ parcel, today, onReceived }: { parcel: Parcel; today: string; onReceived: (id: string) => void }) {
   const p = useTheme();
   const due = isDueToday(parcel, today);
   const step = parcelStep(parcel.status);
   const tint = due || parcel.status === "delivered" ? p.accent : p.neutral;
+  const tracking = [parcel.carrier, parcel.trackingNumber ? formatTracking(parcel.trackingNumber) : null].filter(Boolean).join(" · ");
   return (
     <Card style={[styles.parcel, due && { borderColor: p.accentEdge }]}>
       <View style={styles.parcelTop}>
-        <Icon name={parcel.status === "delivered" ? "check" : "box"} size={20} color={tint} />
-        <View style={{ flex: 1 }}>
-          <Text style={[type.headline, { color: p.ink }]} numberOfLines={1}>
-            {parcel.merchant ?? parcel.label}
-          </Text>
-          <Text style={[type.footnote, { color: p.ink2, marginTop: 2 }]} numberOfLines={1}>
-            {parcelDetail(parcel)}
-          </Text>
-        </View>
+        <Icon name={parcel.status === "delivered" ? "check" : "box"} size={20} color={due ? p.accent : p.ink} />
+        <Text style={[type.subhead, { color: p.ink, flex: 1 }]} numberOfLines={1}>
+          {parcelHeading(parcel)}
+        </Text>
         <Chip label={deliveryLabel(parcel, today)} filled={due} color={due ? p.accent : undefined} />
       </View>
 
-      <View style={styles.steps} accessibilityLabel={`Étape ${step} sur 4`}>
+      <View style={styles.steps} accessibilityLabel={`${parcelStatusLabel(parcel.status)}, étape ${step} sur 4`}>
         {[1, 2, 3, 4].map((i) => (
           <View key={i} style={[styles.step, { backgroundColor: i <= step ? tint : p.surface2 }]} />
         ))}
       </View>
 
+      <Text style={[type.footnote, { color: p.ink3 }]}>{parcelTodoNote(parcel, today)}</Text>
+
       <View style={styles.parcelActions}>
-        {parcel.trackingNumber ? (
+        {tracking ? (
           <Pressable
             onPress={() => (parcel.trackingUrl ? Linking.openURL(parcel.trackingUrl) : undefined)}
             disabled={!parcel.trackingUrl}
@@ -93,8 +104,8 @@ function ParcelCard({ parcel, today, onReceived }: { parcel: Parcel; today: stri
             style={styles.tracking}
             accessibilityRole={parcel.trackingUrl ? "link" : undefined}
           >
-            <Text style={[type.mono, { color: p.ink3, fontSize: 12 }]} numberOfLines={1}>
-              {formatTracking(parcel.trackingNumber)}
+            <Text style={[type.mono, { color: p.ink3, fontSize: 12, flexShrink: 1 }]} numberOfLines={1}>
+              {tracking}
             </Text>
             {parcel.trackingUrl ? <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold }]}>Suivre</Text> : null}
           </Pressable>
@@ -116,27 +127,20 @@ function ParcelCard({ parcel, today, onReceived }: { parcel: Parcel; today: stri
   );
 }
 
-/** Un mail important, résumé en une phrase. */
-function MailRow({ mail, last }: { mail: MailItem; last: boolean }) {
+/** Un mail important, résumé en une phrase, avec une icône selon sa catégorie. */
+function MailRow({ mail }: { mail: MailItem }) {
   const p = useTheme();
   return (
-    <View style={[styles.mailRow, !last && { borderBottomColor: p.line, borderBottomWidth: StyleSheet.hairlineWidth }]}>
-      <Avatar name={mail.from} size={38} />
-      <View style={{ flex: 1 }}>
-        <View style={styles.mailHead}>
-          <Text style={[type.subhead, { color: p.ink, flex: 1 }]} numberOfLines={1}>
-            {mail.from}
-          </Text>
-          {mail.receivedAt ? <Text style={[type.mono, { color: p.ink3, fontSize: 11.5 }]}>{relativeDate(mail.receivedAt)}</Text> : null}
-        </View>
-        <Text style={[type.callout, { color: p.ink, marginTop: 2 }]} numberOfLines={2}>
+    <View style={styles.mailRow}>
+      <Icon name={mailIcon(mail.category)} size={18} color={p.ink2} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[type.callout, { color: p.ink2 }]} numberOfLines={2}>
           {mail.summary ?? mail.subject}
         </Text>
-        {mail.summary ? (
-          <Text style={[type.footnote, { color: p.ink3, marginTop: 2 }]} numberOfLines={1}>
-            {mail.subject}
-          </Text>
-        ) : null}
+        <Text style={[type.footnote, { color: p.ink3 }]} numberOfLines={1}>
+          {mail.from}
+          {mail.receivedAt ? ` · ${relativeDate(mail.receivedAt)}` : ""}
+        </Text>
       </View>
     </View>
   );
@@ -205,23 +209,22 @@ function DraftCard({ draft, onChanged, onGone }: { draft: MailDraft; onChanged: 
   return (
     <Card style={styles.draft}>
       <View style={styles.draftHead}>
-        <Avatar name={draft.toName} size={34} />
-        <View style={{ flex: 1 }}>
+        <Avatar name={draft.toName} size={36} />
+        <View style={{ flex: 1, gap: 2 }}>
           <Text style={[type.subhead, { color: p.ink }]} numberOfLines={1}>
-            À {draft.toName}
+            {draft.toName}
           </Text>
-          <Text style={[type.footnote, { color: p.ink2 }]} numberOfLines={1}>
-            {draft.subject}
+          <Text style={[type.footnote, { color: p.ink3 }]} numberOfLines={1}>
+            {draft.original?.subject ?? draft.subject}
           </Text>
         </View>
+        <Text style={[type.mono, { color: p.ink3, fontSize: 11.5 }]}>{draftTime(draft.createdAt)}</Text>
       </View>
       {draft.original?.summary ? (
-        <View style={styles.context}>
-          <Icon name="shift" size={14} color={p.ink3} />
-          <Text style={[type.footnote, { color: p.ink2, flex: 1 }]} numberOfLines={2}>
-            {draft.original.summary}
-          </Text>
-        </View>
+        <Text style={[type.callout, styles.context, { color: p.ink2 }]} numberOfLines={3}>
+          <Text style={{ color: p.ink, fontFamily: font.semibold }}>Résumé : </Text>
+          {draft.original.summary}
+        </Text>
       ) : null}
 
       {editing ? (
@@ -262,12 +265,11 @@ function DraftCard({ draft, onChanged, onGone }: { draft: MailDraft; onChanged: 
               onPress={send}
               busy={busy === "send"}
               disabled={!!busy && busy !== "send"}
-              small
               accessibilityLabel={`Envoyer la réponse à ${draft.toName}`}
             />
-            <Button label="Modifier" kind="glass" small onPress={() => setEditing(true)} disabled={!!busy} />
+            <Button label="Modifier" kind="glass" onPress={() => setEditing(true)} disabled={!!busy} />
             <View style={{ flex: 1 }} />
-            <Button label="Jeter" kind="ghost" small onPress={discard} disabled={!!busy} />
+            <IconButton icon="trash" label="Jeter cette réponse" color={p.ink3} onPress={discard} busy={busy === "discard"} />
           </>
         )}
       </View>
@@ -324,6 +326,9 @@ export default function MailScreen() {
 
   const connected = data?.connected ?? profile?.gmailConnected;
   const nothing = data?.connected && !data.parcels.length && !data.important.length && !data.drafts.length;
+  const eyebrow = data?.connected
+    ? mailEyebrow({ drafts: data.drafts.length, parcels: data.parcels.length, important: data.important.length })
+    : null;
 
   return (
     <ScrollView
@@ -333,13 +338,13 @@ export default function MailScreen() {
       keyboardDismissMode="interactive"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={p.ink3} />}
     >
-      <Header
-        left={<IconButton icon="back" label="Retour" onPress={back} />}
-        eyebrow={data?.email ?? undefined}
-        title="Courrier"
-        size={26}
-        subtitle={data?.connected ? (data.summary ?? undefined) : undefined}
-      />
+      <View style={styles.header}>
+        <IconButton icon="back" label="Retour" onPress={back} />
+        <View style={styles.headerText}>
+          {eyebrow ? <Text style={[type.eyebrow, { color: p.ink2 }]}>{eyebrow}</Text> : null}
+          <Title size={26}>Boîte</Title>
+        </View>
+      </View>
 
       {error ? <ErrorBanner message={error} onRetry={() => load(true)} /> : null}
 
@@ -373,8 +378,8 @@ export default function MailScreen() {
         <>
           <SectionLabel>À voir</SectionLabel>
           <Card style={styles.mails}>
-            {data.important.map((mail, i) => (
-              <MailRow key={mail.id} mail={mail} last={i === data.important.length - 1} />
+            {data.important.map((mail) => (
+              <MailRow key={mail.id} mail={mail} />
             ))}
           </Card>
         </>
@@ -391,6 +396,10 @@ export default function MailScreen() {
           </Text>
         </Card>
       ) : null}
+
+      {data?.connected && data.email ? (
+        <Text style={[type.footnote, styles.account, { color: p.ink3 }]}>Elio lit {data.email}. Rien ne part sans ton accord.</Text>
+      ) : null}
     </ScrollView>
   );
 }
@@ -401,19 +410,21 @@ const styles = StyleSheet.create({
   connectIcon: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, alignItems: "center", justifyContent: "center", alignSelf: "center", marginBottom: 14 },
   points: { gap: 12, marginTop: 20, marginBottom: 22 },
   point: { flexDirection: "row", alignItems: "center", gap: 10 },
-  parcel: { marginBottom: 12 },
+  header: { flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 20 },
+  headerText: { flex: 1, gap: 8 },
+  parcel: { marginBottom: 12, gap: 10, paddingVertical: 14 },
   parcelTop: { flexDirection: "row", alignItems: "center", gap: 12 },
-  steps: { flexDirection: "row", gap: 4, marginTop: 14 },
+  steps: { flexDirection: "row", gap: 4 },
   step: { flex: 1, height: 4, borderRadius: 2 },
-  parcelActions: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 },
+  parcelActions: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 2 },
   tracking: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
   received: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, minHeight: 32, borderRadius: 16, borderWidth: 1 },
-  mails: { paddingVertical: 4, marginBottom: 24 },
-  mailRow: { flexDirection: "row", gap: 12, paddingVertical: 12 },
-  mailHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  mails: { paddingVertical: 8, marginBottom: 24, gap: 4 },
+  mailRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, paddingVertical: 6 },
+  account: { textAlign: "center", marginTop: 8 },
   draft: { marginBottom: 12 },
   draftHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  context: { flexDirection: "row", gap: 6, alignItems: "flex-start", marginTop: 12 },
+  context: { marginTop: 12 },
   prepared: { borderRadius: 14, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 14, marginTop: 12 },
   editor: { marginTop: 12, borderRadius: 14, borderWidth: 1, padding: 12, minHeight: 120, textAlignVertical: "top" },
   draftActions: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14 },

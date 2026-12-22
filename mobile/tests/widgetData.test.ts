@@ -5,11 +5,12 @@ import {
   buildWidgetProps,
   EMPTY_WIDGET,
   flushPending,
-  MAX_WIDGET_ITEMS,
+  MAX_WIDGET_TASKS,
   nextMidnight,
   parcelsForDay,
   readPending,
-  selectWidgetItems,
+  selectWidgetNext,
+  selectWidgetTasks,
   widgetTimeline,
   withoutSent,
   withoutTask,
@@ -52,49 +53,53 @@ function plistSafe(v: unknown): boolean {
   return ["string", "number", "boolean"].includes(typeof v);
 }
 
-describe("selectWidgetItems", () => {
-  it("garde les tâches à faire et les rendez-vous pas finis, dans l'ordre de la journée", () => {
-    const { items, more } = selectWidgetItems(plan, "09:00");
-    expect(items.map((i) => [i.title, i.kind])).toEqual([
-      ["Courses", "task"], // en retard mais pas faite : elle reste
-      ["Maths", "school"],
-      ["Réviser", "task"],
-      ["Dentiste", "event"],
+describe("selectWidgetTasks", () => {
+  it("garde toutes les tâches du jour, faites comprises, dans l'ordre de la journée", () => {
+    const { tasks, moreTasks, moreDone } = selectWidgetTasks(plan);
+    expect(tasks.map((t) => [t.id, t.title, t.time, t.done])).toEqual([
+      ["c", "Courses", "07:30", false],
+      ["a", "Réviser", "10:30", false],
+      ["b", "Appeler Léa", "14:00", true],
     ]);
-    expect(more).toBe(0);
+    expect([moreTasks, moreDone]).toEqual([0, 0]);
   });
 
-  it("retire les tâches faites et les cours finis", () => {
-    const titles = selectWidgetItems(plan, "11:00").items.map((i) => i.title);
-    expect(titles).not.toContain("Appeler Léa");
-    expect(titles).not.toContain("Maths");
-  });
-
-  it("garde l'identifiant de la tâche (le widget la coche avec)", () => {
-    expect(selectWidgetItems(plan, "09:00").items.find((i) => i.title === "Réviser")?.id).toBe("a");
-  });
-
-  it("borne le nombre de lignes et compte le reste", () => {
+  it("s'il y en a trop, garde d'abord celles à faire et compte le reste", () => {
     const many: TodayPlan = {
       ...plan,
-      events: [],
-      tasks: Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, title: `T${i}`, time: `1${i}:00`, durationMin: 10, done: false })),
+      tasks: Array.from({ length: 10 }, (_, i) => ({ id: `t${i}`, title: `T${i}`, time: `1${i % 10}:00`, durationMin: 10, done: i < 3 })),
     };
-    const { items, more } = selectWidgetItems(many, "08:00");
-    expect(items).toHaveLength(MAX_WIDGET_ITEMS);
-    expect(more).toBe(9 - MAX_WIDGET_ITEMS);
+    const { tasks, moreTasks, moreDone } = selectWidgetTasks(many);
+    expect(tasks).toHaveLength(MAX_WIDGET_TASKS);
+    expect(tasks.filter((t) => !t.done)).toHaveLength(7);
+    expect(tasks.map((t) => t.time)).toEqual([...tasks.map((t) => t.time)].sort());
+    expect([moreTasks, moreDone]).toEqual([2, 2]);
   });
 
   it("raccourcit les titres trop longs et nettoie les espaces", () => {
-    const long: TodayPlan = { ...plan, events: [], tasks: [{ id: "x", title: `  ${"a".repeat(80)}\n`, time: "10:00", durationMin: 5, done: false }] };
-    const [item] = selectWidgetItems(long, "08:00").items;
-    expect(item.title.length).toBe(60);
-    expect(item.title.endsWith("…")).toBe(true);
+    const long: TodayPlan = { ...plan, tasks: [{ id: "x", title: `  ${"a".repeat(80)}\n`, time: "10:00", durationMin: 5, done: false }] };
+    const [task] = selectWidgetTasks(long).tasks;
+    expect(task.title.length).toBe(60);
+    expect(task.title.endsWith("…")).toBe(true);
+  });
+});
+
+describe("selectWidgetNext", () => {
+  it("donne ce qui vient : rendez-vous pas finis et tâches pas faites, avec leur fin", () => {
+    expect(selectWidgetNext(plan, "09:00")).toEqual([
+      { title: "Courses", time: "07:30", end: "08:00", kind: "task" }, // en retard mais pas faite
+      { title: "Maths", time: "08:15", end: "10:00", kind: "school" },
+    ]);
+    expect(selectWidgetNext(plan, "11:00").map((n) => [n.title, n.kind])).toEqual([
+      ["Courses", "task"],
+      ["Réviser", "task"],
+    ]);
   });
 
-  it("ne renvoie rien quand tout est fait", () => {
-    const done: TodayPlan = { ...plan, events: [], tasks: plan.tasks.map((t) => ({ ...t, done: true })) };
-    expect(selectWidgetItems(done, "09:00")).toEqual({ items: [], more: 0 });
+  it("oublie les cours finis et les tâches faites", () => {
+    const done: TodayPlan = { ...plan, tasks: plan.tasks.map((t) => ({ ...t, done: true })) };
+    expect(selectWidgetNext(done, "11:00")).toEqual([{ title: "Dentiste", time: "14:00", end: "14:30", kind: "event" }]);
+    expect(selectWidgetNext(done, "15:00")).toEqual([]);
   });
 });
 
@@ -129,8 +134,14 @@ describe("buildWidgetProps", () => {
 
   it("garde l'état des cases touchées dans le widget et pas encore envoyées", () => {
     const props = buildWidgetProps(plan, [], "09:00", [{ id: "a", done: true }]);
-    expect(props.items.find((i) => i.id === "a")?.done).toBe(true);
+    expect(props.tasks.find((t) => t.id === "a")?.done).toBe(true);
     expect(props.pending).toEqual([{ id: "a", done: true }]);
+  });
+
+  it("une tâche cochée dans le widget, pas encore envoyée, n'est plus « prochaine »", () => {
+    const at = (pending: { id: string; done: boolean }[]) => buildWidgetProps(plan, [], "10:05", pending).next.map((n) => n.title);
+    expect(at([])).toEqual(["Courses", "Réviser"]);
+    expect(at([{ id: "c", done: true }])).toEqual(["Réviser", "Dentiste"]);
   });
 
   it("survit à un aller-retour JSON (même forme que dans UserDefaults)", () => {
@@ -140,12 +151,14 @@ describe("buildWidgetProps", () => {
 });
 
 describe("applyPending", () => {
-  it("ne touche que les tâches", () => {
-    const items = selectWidgetItems(plan, "09:00").items;
-    const maths = items.find((i) => i.kind === "school")!;
-    const out = applyPending(items, [{ id: maths.id, done: true }, { id: "c", done: true }]);
-    expect(out.find((i) => i.id === maths.id)?.done).toBe(false);
-    expect(out.find((i) => i.id === "c")?.done).toBe(true);
+  it("applique la dernière touche de chaque case, sans toucher aux autres", () => {
+    const { tasks } = selectWidgetTasks(plan);
+    const out = applyPending(tasks, [{ id: "c", done: true }, { id: "b", done: false }, { id: "inconnue", done: true }]);
+    expect(out.map((t) => [t.id, t.done])).toEqual([
+      ["c", true],
+      ["a", false],
+      ["b", false],
+    ]);
   });
 });
 
@@ -215,7 +228,7 @@ describe("widgetTimeline", () => {
     // À 23 h 05 UTC, il est 0 h 05 le 21 à Zurich.
     const after = new Date(Date.UTC(2026, 11, 20, 23, 5));
     const [first, second] = widgetTimeline(plan, [], [], after, "Europe/Zurich");
-    expect(first.props.items.length).toBeGreaterThan(0);
+    expect(first.props.tasks.length).toBeGreaterThan(0);
     expect(second.date).toEqual(new Date(Date.UTC(2026, 11, 21, 23, 0)));
   });
 

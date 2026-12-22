@@ -1,4 +1,5 @@
-// Parler à Elio (maquette v2) : la mascotte en gros bouton Parler, et la conversation au-dessus.
+// Parler à Elio (maquette v2, au niveau de la planche depuis ELIO-47) : la mascotte en gros bouton Parler,
+// « Écrire plutôt » à gauche, « Valider » à droite ; au-dessus, ta phrase en citation et ce qu'Elio a compris.
 // La dictée passe par le micro du clavier iPhone : « Parler » ouvre la zone de saisie, prête à dicter.
 // Pendant que tu parles, Elio écoute (il tremble et sautille à chaque mot dicté), réfléchit pendant l'appel,
 // est content à la réponse, et s'endort la nuit ou après une longue pause.
@@ -13,7 +14,7 @@ import { Conversation } from "../components/Conversation";
 import { Icon } from "../components/Icon";
 import { ElioMascot } from "../components/ElioMascot";
 import { Rise } from "../components/Rise";
-import { Button, Eyebrow, IconButton } from "../components/ui";
+import { Eyebrow, IconButton } from "../components/ui";
 import { useChat } from "../lib/chat";
 import { useTalkMood } from "../lib/useTalkMood";
 import { useVoiceLevel } from "../lib/useVoiceLevel";
@@ -51,7 +52,7 @@ export default function TalkScreen() {
       <View style={styles.top}>
         <IconButton icon="x" label="Fermer" onPress={close} />
         <View style={styles.topTitle}>
-          <Eyebrow>{thinking ? "Elio réfléchit" : mode ? "Elio t'écoute" : "Parle à Elio"}</Eyebrow>
+          <Eyebrow>{thinking ? "Elio réfléchit" : "Elio t'écoute"}</Eyebrow>
         </View>
         <View style={{ width: 44 }} />
       </View>
@@ -115,10 +116,18 @@ export default function TalkScreen() {
             accessibilityLabel="Parler"
             accessibilityHint="Ouvre la saisie : touche le micro du clavier pour dicter"
           >
-            <ElioMascot size={96} mood={mood} />
-            <Text style={[type.button, { color: p.ink }]}>Parler</Text>
+            <ElioMascot size={88} mood={mood} />
+            <Text style={[styles.talkLabel, { color: p.ink }]}>Parler</Text>
           </Pressable>
-          <Button label="Terminé" kind="glass" small onPress={close} style={styles.done} />
+          <Pressable
+            onPress={close}
+            style={({ pressed }) => [styles.done, glass(p), pressed && { opacity: 0.7 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Valider"
+            accessibilityHint="Revient à ta journée"
+          >
+            <Text style={[styles.doneLabel, { color: p.accent }]}>Valider</Text>
+          </Pressable>
         </View>
       )}
     </KeyboardAvoidingView>
@@ -129,14 +138,16 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   top: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20 },
   topTitle: { flex: 1, alignItems: "center" },
-  body: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 24, flexGrow: 1 },
-  prompt: { fontFamily: font.medium, fontSize: 24, lineHeight: 32 },
+  body: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, flexGrow: 1 },
+  prompt: { fontFamily: font.medium, fontSize: 22, lineHeight: 31 },
   examples: { gap: 8, marginTop: 24 },
   example: { borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 },
   composer: { paddingHorizontal: 16, paddingTop: 8, gap: 10 },
   hint: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 6 },
   bottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 8 },
-  talk: { alignItems: "center", gap: 14 },
+  talk: { alignItems: "center", gap: 10 },
+  talkLabel: { fontFamily: font.semibold, fontSize: 15, lineHeight: 18 },
   listening: { alignSelf: "center", marginBottom: 6 },
-  done: { minWidth: 96 },
+  done: { height: 44, paddingHorizontal: 16, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  doneLabel: { fontFamily: font.semibold, fontSize: 14 },
 });

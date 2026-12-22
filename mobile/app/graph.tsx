@@ -40,7 +40,7 @@ import type { Graph, GraphNode } from "../lib/types";
 import { font, type, useTheme, type Palette } from "../theme";
 
 /** À partir de ce zoom, toutes les notes affichent leur titre (avant : seulement les plus reliées). */
-const NOTE_LABEL_ZOOM = 1.2;
+const NOTE_LABEL_ZOOM = 1;
 
 /** Marge autour du graphe cadré, noms compris. */
 const FIT_MARGIN = 24;

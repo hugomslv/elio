@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  birthdaysOf, coalesce, importedLabel, isMarked, keepReminder, localDay, markOf, NO_PREFS, ownEvents, parsePrefs, photoOf, planWrites, userChanges, type NativeEvent,
+  birthdaysOf, coalesce, importedLabel, keepReminder, localDay, markOf, NO_PREFS, ownEvents, parsePrefs, photoOf, planWrites, suspectLoss, userChanges, type NativeEvent,
 } from "../lib/iphoneLogic";
 
 const USER = "aaaaaaaa-1111-4111-8111-111111111111";
@@ -14,11 +14,40 @@ const native = (id: string, start: number, over: Partial<NativeEvent> = {}): Nat
 describe("événements d'Elio sur le téléphone", () => {
   it("reconnaît les siens, jamais ceux d'un autre compte ni ceux de l'utilisateur", () => {
     const other = native(B, 3, { url: markOf(B, "bbbbbbbb-1") });
-    const mine = ownEvents([native(A, 5), native(A, 2, { id: "copie" }), other, native(B, 1, { url: "https://example.com" })], USER, W);
+    const perso = native(B, 1, { id: "perso", url: "https://example.com" });
+    const events = [native(A, 5), other, perso];
+    const mine = ownEvents(events, USER, W, {});
     expect([...mine.keys()]).toEqual([A]);
-    expect(mine.get(A)!.id).toBe("copie");
-    expect(isMarked(other.url)).toBe(true);
-    expect(photoOf([native(A, 5), other, native(B, 1, { id: "perso", url: null })]).map((e) => e.id)).toEqual(["perso"]);
+    expect(photoOf(events, mine, USER).map((e) => e.id)).toEqual(["perso"]);
+  });
+
+  it("une copie faite par l'utilisateur est à lui : l'original ne bouge pas", () => {
+    const events = [native(A, 2, { id: "copie" }), native(A, 5)];
+    const written = { [A]: { ...slot(5), native: "ek-1" } };
+    const mine = ownEvents(events, USER, W, written);
+    expect(mine.get(A)!.id).toBe("ek-1");
+    expect(userChanges(mine, written, W)).toEqual({ edits: [], deleted: [] });
+    expect(photoOf(events, mine, USER).map((e) => e.id)).toEqual(["copie"]);
+  });
+
+  it("une répétition ajoutée par l'utilisateur n'est jamais supprimée et reste occupée", () => {
+    const weekly = [native(A, 5, { recurring: true }), native(A, 173, { recurring: true })];
+    const written = { [A]: { ...slot(5), native: "ek-1" } };
+    const mine = ownEvents(weekly, USER, W, written);
+    expect(mine.get(A)!.start).toBe(5 * H);
+    expect(photoOf(weekly, mine, USER)).toHaveLength(1);
+    expect(planWrites([], mine).remove).toEqual([]);
+    // La première fois est sortie de la fenêtre : la suite est à l'utilisateur.
+    const later = { from: 100 * H, to: 1000 * H };
+    expect(ownEvents(weekly, USER, later, written).size).toBe(0);
+    expect(ownEvents(weekly, USER, later, {}).size).toBe(0);
+  });
+
+  it("tout a disparu d'un coup : on attend une heure avant d'y croire", () => {
+    expect(suspectLoss(0, 2, null, 0)).toEqual({ hold: false, since: null });
+    expect(suspectLoss(4, 3, null, 0)).toEqual({ hold: false, since: null });
+    expect(suspectLoss(0, 3, null, 5)).toEqual({ hold: true, since: 5 });
+    expect(suspectLoss(0, 3, 5, 5 + H)).toEqual({ hold: false, since: 5 });
   });
 
   it("rien n'a bougé : ni changement ni écriture (les secondes ne comptent pas)", () => {

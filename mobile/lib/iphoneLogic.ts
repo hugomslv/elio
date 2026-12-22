@@ -5,8 +5,10 @@
 export type Slot = { title: string; start: number; end: number };
 export type DeviceEvent = Slot & { id: string };
 /** Événement du téléphone, avec son adresse (`url`) : c'est elle qui porte la marque d'Elio. */
-export type NativeEvent = DeviceEvent & { url?: string | null };
-export type DeviceReminder = { id: string; title: string; due: string | null; done: boolean };
+export type NativeEvent = DeviceEvent & { url?: string | null; recurring?: boolean };
+/** Événement d'Elio tel qu'écrit la dernière fois, avec son id sur le téléphone. */
+export type Written = Slot & { native?: string };
+export type DeviceReminder = { id: string; title: string; due: string | null; done: boolean; recurring: boolean };
 
 export type SyncBody = {
   from: number;
@@ -26,7 +28,11 @@ export type IphonePrefs = {
   /** Agenda « Elio » créé dans l'app Calendrier. */
   calendarId: string | null;
   /** Événements d'Elio tels qu'écrits la dernière fois : un écart veut dire que l'utilisateur les a changés. */
-  written: Record<string, Slot>;
+  written: Record<string, Written>;
+  /** Tous les événements d'Elio ont disparu d'un coup à cet instant : on attend avant d'y croire. */
+  missingSince: number | null;
+  /** Des rappels ont été lus la dernière fois. */
+  hadReminders: boolean;
   /** Anniversaires trouvés au dernier import, ou null si jamais importés. */
   birthdays: number | null;
 };
@@ -38,6 +44,8 @@ export const NO_PREFS: IphonePrefs = {
   skipLists: [],
   calendarId: null,
   written: {},
+  missingSince: null,
+  hadReminders: false,
   birthdays: null,
 };
 
@@ -63,30 +71,48 @@ export const ownWindow = (now: number) => ({ from: now - 7 * DAY, to: now + 400 
 export const markOf = (eventId: string, userId: string) => `elio://event/${eventId}?u=${userId.slice(0, 8)}`;
 
 const MARK = /^elio:\/\/event\/([0-9a-f-]{36})\?u=(.+)$/i;
-export const isMarked = (url: string | null | undefined) => !!url && MARK.test(url);
 function ownId(url: string | null | undefined, userId: string): string | null {
   const m = url ? MARK.exec(url) : null;
   return m && m[2] === userId.slice(0, 8) ? m[1].toLowerCase() : null;
-}
-
-/** Événements d'Elio présents sur le téléphone, par id Elio. S'il y a des copies (répétition ajoutée), la première compte. */
-export function ownEvents(events: NativeEvent[], userId: string, window: { from: number; to: number }): Map<string, NativeEvent> {
-  const out = new Map<string, NativeEvent>();
-  for (const e of [...events].sort((a, b) => a.start - b.start)) {
-    const id = ownId(e.url, userId);
-    if (id && !out.has(id) && e.start >= window.from && e.start < window.to) out.set(id, e);
-  }
-  return out;
 }
 
 // EventKit garde les secondes : on compare à la minute, pour ne jamais voir un changement qui n'en est pas un.
 const minute = (ms: number) => Math.floor(ms / 60_000);
 const sameSlot = (a: Slot, b: Slot) => a.title.trim() === b.title.trim() && minute(a.start) === minute(b.start) && minute(a.end) === minute(b.end);
 
+/**
+ * Événements d'Elio présents sur le téléphone, par id Elio. Une copie faite par l'utilisateur, ou une répétition qu'il a
+ * ajoutée, porte la même marque : seul l'événement déjà connu (`written`) est à Elio, le reste est à l'utilisateur.
+ */
+export function ownEvents(
+  events: NativeEvent[],
+  userId: string,
+  window: { from: number; to: number },
+  written: Record<string, Written>,
+): Map<string, NativeEvent> {
+  const groups = new Map<string, NativeEvent[]>();
+  for (const e of [...events].sort((a, b) => a.start - b.start)) {
+    const id = ownId(e.url, userId);
+    if (id && e.start >= window.from && e.start < window.to) groups.set(id, [...(groups.get(id) ?? []), e]);
+  }
+  const out = new Map<string, NativeEvent>();
+  for (const [id, group] of groups) {
+    const before = written[id];
+    // Jamais écrit d'ici, ou déjà sorti de la fenêtre : une répétition appartient à l'utilisateur.
+    const inWindow = !!before && before.start >= window.from && before.start < window.to;
+    const candidates = inWindow ? group : group.filter((e) => !e.recurring);
+    const known = before?.native ? candidates.filter((e) => e.id === before.native) : [];
+    const pool = known.length ? known : candidates;
+    const pick = (before && pool.find((e) => sameSlot(e, before))) ?? pool[0];
+    if (pick) out.set(id, pick);
+  }
+  return out;
+}
+
 /** Ce que l'utilisateur a déplacé, renommé ou supprimé lui-même dans l'app Calendrier depuis la dernière fois. */
 export function userChanges(
   actual: Map<string, NativeEvent>,
-  written: Record<string, Slot>,
+  written: Record<string, Written>,
   window: { from: number; to: number },
 ): { edits: DeviceEvent[]; deleted: string[] } {
   const edits: DeviceEvent[] = [];
@@ -109,13 +135,30 @@ export function planWrites(wanted: DeviceEvent[], actual: Map<string, NativeEven
       const now = actual.get(w.id);
       return now && !sameSlot(now, w) ? [{ native: now.id, event: w }] : [];
     }),
-    remove: [...actual].flatMap(([id, e]) => (ids.has(id) ? [] : [{ id, native: e.id }])),
+    // Une répétition ajoutée par l'utilisateur n'est jamais supprimée : iOS effacerait ses occurrences une à une.
+    remove: [...actual].flatMap(([id, e]) => (ids.has(id) || e.recurring ? [] : [{ id, native: e.id }])),
   };
 }
 
-/** Événements de l'utilisateur, sans ceux d'Elio (déjà connus du serveur). */
-export const photoOf = (events: NativeEvent[]): DeviceEvent[] =>
-  events.filter((e) => !isMarked(e.url) && e.end > e.start).map(({ id, title, start, end }) => ({ id, title, start, end }));
+/** Événements de l'utilisateur : sans ceux d'Elio (déjà connus du serveur), ni ceux d'un autre compte Elio. */
+export function photoOf(events: NativeEvent[], own: Map<string, NativeEvent>, userId: string): DeviceEvent[] {
+  const mine = new Set(own.values());
+  return events
+    .filter((e) => !mine.has(e) && e.end > e.start && (!e.url || !MARK.test(e.url) || !!ownId(e.url, userId)))
+    .map(({ id, title, start, end }) => ({ id, title, start, end }));
+}
+
+const HOUR = 3_600_000;
+
+/**
+ * Plusieurs événements d'Elio disparus tous ensemble : iCloud n'a peut-être pas fini de charger (téléphone restauré).
+ * On attend une heure avant d'y croire, sans rien supprimer ni recréer.
+ */
+export function suspectLoss(ownCount: number, deleted: number, since: number | null, now: number): { hold: boolean; since: number | null } {
+  if (ownCount > 0 || deleted < 3) return { hold: false, since: null };
+  const start = since ?? now;
+  return { hold: now - start < HOUR, since: start };
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

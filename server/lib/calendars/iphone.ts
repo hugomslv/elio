@@ -18,15 +18,27 @@ const slotKey = (b: { title: string; start: number; end: number }) => `${b.start
 
 /**
  * Retire de `busy` les événements du téléphone déjà connus par une autre source : l'app Calendrier montre aussi les
- * comptes Google, iCloud ou Outlook reliés à Elio et l'abonnement HyperPlanning. Un événement qui porte le titre
- * d'un élément créé par Elio dans un autre agenda est sa copie, même décalée : la photo peut dater d'avant un
- * déplacement, et l'ancien créneau resterait occupé.
+ * comptes Google, iCloud ou Outlook reliés à Elio et l'abonnement HyperPlanning. Titre et horaires doivent être
+ * identiques : un autre « Sport » dans la semaine est un vrai rendez-vous.
  */
 export function withoutCopies(busy: CalendarBusy[], others: CalendarBusy[]): CalendarBusy[] {
   if (!others.length) return busy;
   const slots = new Set(others.map(slotKey));
-  const byElio = new Set(others.filter((b) => b.kind === "flexible" || b.elioEventId).map((b) => b.title.trim().toLowerCase()));
-  return busy.filter((b) => !b.id.startsWith(DEVICE_PREFIX) || (!slots.has(slotKey(b)) && !byElio.has(b.title.trim().toLowerCase())));
+  return busy.filter((b) => !b.id.startsWith(DEVICE_PREFIX) || !slots.has(slotKey(b)));
+}
+
+/**
+ * Avant de relier à nouveau l'iPhone : oublie les événements de tâches déplacées dans un autre agenda ou abandonnées
+ * entre-temps. Sinon ils reviendraient en double sur le téléphone.
+ */
+export async function pruneEvents(owner: string): Promise<void> {
+  const rows = unwrap<ElioEventRow[]>(await db().from("elio_events").select("*").eq("owner", owner).not("task_id", "is", null));
+  if (!rows.length) return;
+  const held = unwrap<{ gcal_event_id: string | null }[]>(
+    await db().from("tasks").select("gcal_event_id").eq("owner", owner).eq("calendar_provider", "iphone").neq("status", "dropped").not("gcal_event_id", "is", null),
+  );
+  const keep = new Set(held.map((t) => t.gcal_event_id));
+  for (const r of rows) if (!keep.has(r.id)) unwrap(await db().from("elio_events").delete().eq("owner", owner).eq("id", r.id).select("id"));
 }
 
 export function iphoneProvider(owner: string): CalendarProvider {

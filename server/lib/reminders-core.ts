@@ -4,7 +4,8 @@
 
 import type { ReminderState, TaskRow } from "./db";
 
-export type DeviceReminder = ReminderState & { id: string };
+/** `recurring` : le rappel se répète. Le terminer sur le téléphone avance sa date au lieu de le marquer fait. */
+export type DeviceReminder = ReminderState & { id: string; recurring?: boolean };
 
 export type ReminderPlan = {
   /** Rappels ouverts qu'Elio ne connaît pas encore. */
@@ -55,6 +56,12 @@ export function planReminders(reminders: DeviceReminder[], tasks: TaskRow[], tod
       plan.insert.push(r);
       continue;
     }
+    if (task.status === "todo" && r.recurring && before?.due && r.due && r.due > before.due) {
+      // Terminé sur le téléphone : iOS passe à la fois suivante. Celle-ci est faite.
+      plan.update.push({ task, patch: { status: "done", reminder_id: null, reminder_state: null }, unschedule: false });
+      plan.insert.push(r);
+      continue;
+    }
     const day = slotDay(task);
     const dueMoved = !before || before.due !== r.due;
     plan.update.push({
@@ -66,7 +73,15 @@ export function planReminders(reminders: DeviceReminder[], tasks: TaskRow[], tod
 
   // Rappel supprimé sur le téléphone, ou liste décochée : la tâche encore à faire disparaît d'Elio.
   for (const [id, task] of byId) {
-    if (seen.has(id) || !task.reminder_state) continue;
+    const before = task.reminder_state;
+    if (seen.has(id) || !before) continue;
+    // Nouveau téléphone ou iCloud resynchronisé : les rappels changent d'identifiant. Le même rappel garde sa tâche.
+    const twin = plan.insert.findIndex((r) => r.title === before.title && r.due === before.due);
+    if (twin >= 0) {
+      const [r] = plan.insert.splice(twin, 1);
+      plan.update.push({ task, patch: { reminder_id: r.id, reminder_state: { title: r.title, due: r.due, done: r.done } }, unschedule: false });
+      continue;
+    }
     const open = task.status === "todo";
     plan.update.push({ task, patch: { reminder_state: null, ...(open ? { status: "dropped" } : {}) }, unschedule: open && !!task.scheduled_start });
   }

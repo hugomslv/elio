@@ -1,5 +1,6 @@
 import { route } from "@/lib/api";
 import { linkedAccounts } from "@/lib/calendars";
+import { pruneEvents } from "@/lib/calendars/iphone";
 import { calendarsView, removeAccount, saveAccount } from "@/lib/calendars/store";
 import { db, unwrap } from "@/lib/db";
 import type { Ctx } from "@/lib/orchestrator";
@@ -10,6 +11,7 @@ async function view(ctx: Ctx) {
 
 /** Relie l'agenda de l'iPhone : l'autorisation est donnée sur le téléphone, il n'y a pas de secret à garder. */
 export const POST = route(async (ctx) => {
+  await pruneEvents(ctx.userId);
   await saveAccount(ctx.userId, "iphone", { label: null, secret: null });
   return view(ctx);
 });

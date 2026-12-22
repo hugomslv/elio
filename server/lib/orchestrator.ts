@@ -63,12 +63,18 @@ export async function createEvent(ctx: Ctx, input: EventInput): Promise<{ id: st
   return { id: await cal.createEvent(input), provider: cal.id };
 }
 
+/**
+ * L'échéance d'un rappel de l'iPhone dit quand être prévenu, pas une limite : une fois passée, la tâche doit encore
+ * pouvoir trouver un créneau.
+ */
+const pastReminder = (t: TaskRow) => !!t.reminder_id && !!t.deadline && t.deadline < todayLocal(Date.now());
+
 export function toFlex(t: TaskRow): FlexTask {
   return {
     id: t.id,
     title: t.title,
     durationMin: t.duration_min,
-    deadline: t.deadline,
+    deadline: pastReminder(t) ? null : t.deadline,
     earliest: t.earliest,
     priority: t.priority,
     postponeCount: t.postpone_count,

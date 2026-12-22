@@ -73,6 +73,16 @@ describe("agenda de l'iPhone sans Google", () => {
     expect(T().elio_events).toHaveLength(1);
   });
 
+  it("agenda relié de nouveau : une tâche partie dans un autre agenda ne revient pas, et reste intacte", async () => {
+    T().elio_events.push({ id: "0b0b0b0b-0000-4000-8000-000000000001", owner: "u1", task_id: "t1", title: "Réviser", starts_at: "2026-12-23T09:00:00.000Z", ends_at: "2026-12-23T10:00:00.000Z" });
+    T().tasks.push({ id: "t1", owner: "u1", title: "Réviser", status: "todo", gcal_event_id: "g1", calendar_provider: null, scheduled_start: "2026-12-24T09:00:00.000Z" });
+    await syncDevice(await ctx(), { from: FROM, to: TO, calendar: cal({ deleted: ["0b0b0b0b-0000-4000-8000-000000000001"] }) }, NOW);
+    expect(T().tasks[0]).toMatchObject({ gcal_event_id: "g1", scheduled_start: "2026-12-24T09:00:00.000Z" });
+    T().elio_events.push({ id: "e2", owner: "u1", task_id: "t1", title: "Réviser", starts_at: "2026-12-23T09:00:00.000Z", ends_at: "2026-12-23T10:00:00.000Z" });
+    await iphone.POST(new Request("http://localhost/api/calendars/iphone", { method: "POST" }));
+    expect(T().elio_events).toHaveLength(0);
+  });
+
   it("agenda délié : le téléphone n'a rien à toucher et la photo est effacée", async () => {
     await syncDevice(await ctx(), { from: FROM, to: TO, calendar: cal() }, NOW);
     const res = await iphone.DELETE(new Request("http://localhost/api/calendars/iphone", { method: "DELETE" }));
@@ -94,15 +104,15 @@ describe("agenda de l'iPhone sans Google", () => {
 
 describe("copies d'un même événement", () => {
   const ev = (over: Partial<CalendarBusy>): CalendarBusy => ({ id: "iphone:a:1", title: "Cours", kind: "fixed", start: 1, end: 2, ...over });
-  it("garde une seule fois un événement lu aussi par le serveur, et ignore l'ancienne place d'une tâche d'Elio", () => {
+  it("garde une seule fois un événement lu aussi par le serveur, jamais un autre qui a le même titre", () => {
     const busy = [ev({}), ev({ id: "iphone:b:5", title: "Réviser", start: 5, end: 6 }), ev({ id: "iphone:c:9", title: "Dentiste", start: 9, end: 10 })];
     const others = [ev({ id: "hp:1", kind: "school" }), ev({ id: "t1", title: "Réviser", kind: "flexible", start: 7, end: 8 })];
-    expect(withoutCopies(busy, others).map((b) => b.title)).toEqual(["Dentiste"]);
+    expect(withoutCopies(busy, others).map((b) => b.title)).toEqual(["Réviser", "Dentiste"]);
   });
 });
 
 describe("rappels", () => {
-  const reminders = [{ id: "r1", title: "Payer la facture", due: "2026-12-24", done: false }];
+  const reminders = [{ id: "r1", title: "Payer la facture", due: "2026-12-24", done: false, recurring: false }];
   it("copie, coche, puis abandonne sans que le rappel revienne", async () => {
     await syncDevice(await ctx(), { from: FROM, to: TO, reminders }, NOW);
     expect(T().tasks).toMatchObject([{ title: "Payer la facture", deadline: "2026-12-24", duration_min: 30, reminder_id: "r1" }]);
@@ -113,6 +123,13 @@ describe("rappels", () => {
     expect((await syncDevice(await ctx(), { from: FROM, to: TO, reminders }, NOW)).changed).toBe(false);
     expect(T().tasks).toHaveLength(1);
     expect(T().tasks[0].status).toBe("dropped");
+  });
+});
+
+describe("rappel dont la date est passée", () => {
+  it("peut encore trouver un créneau", async () => {
+    T().tasks.push({ id: "t1", owner: "u1", title: "Payer", duration_min: 30, priority: 1, status: "todo", scheduled_start: null, gcal_event_id: null, deadline: "2020-01-01", earliest: null, postpone_count: 0, reminder_id: "r1" });
+    expect(await placeTask(await ctx(), "t1", NOW)).toMatchObject({ placed: true });
   });
 });
 

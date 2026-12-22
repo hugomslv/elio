@@ -55,10 +55,12 @@ export async function readEvents(from: number, to: number, skip: string[]): Prom
   const ids = (await cal.getCalendarsAsync(cal.EntityTypes.EVENT)).filter((c) => c.type !== cal.CalendarType.BIRTHDAYS).map((c) => c.id);
   if (!ids.length) return [];
   const events = await cal.getEventsAsync(ids, new Date(from), new Date(to));
+  // Expo annonce « canceled », mais iOS renvoie « cancelled ».
+  const cancelled = new Set<string | undefined>([cal.EventStatus.CANCELED, "cancelled"]);
   return events
     .filter((e) => {
       if (e.url?.startsWith("elio://event/")) return true;
-      return !e.allDay && !skip.includes(e.calendarId) && e.availability !== cal.Availability.FREE && e.status !== cal.EventStatus.CANCELED;
+      return !e.allDay && !skip.includes(e.calendarId) && e.availability !== cal.Availability.FREE && !cancelled.has(e.status);
     })
     .map((e) => ({
       id: e.id,
@@ -66,6 +68,7 @@ export async function readEvents(from: number, to: number, skip: string[]): Prom
       start: new Date(e.startDate).getTime(),
       end: new Date(e.endDate).getTime(),
       url: e.url ?? null,
+      recurring: !!e.recurrenceRule,
     }));
 }
 
@@ -107,9 +110,9 @@ export async function elioCalendar(known: string | null): Promise<string> {
   return writable.id;
 }
 
-export async function createEvent(calendarId: string, event: DeviceEvent, userId: string): Promise<void> {
+export async function createEvent(calendarId: string, event: DeviceEvent, userId: string): Promise<string> {
   const cal = await calendarModule();
-  await cal.createEventAsync(calendarId, {
+  return cal.createEventAsync(calendarId, {
     title: event.title,
     startDate: new Date(event.start),
     endDate: new Date(event.end),
@@ -125,8 +128,9 @@ export async function updateEvent(nativeId: string, event: DeviceEvent): Promise
     title: event.title,
     startDate: new Date(event.start),
     endDate: new Date(event.end),
-    location: now.location,
-    notes: now.notes,
+    // iOS refuse null pour ces deux champs.
+    location: now.location ?? "",
+    notes: now.notes ?? "",
     alarms: now.alarms,
     availability: now.availability,
   });
@@ -136,14 +140,16 @@ export async function deleteEvent(nativeId: string): Promise<void> {
   await (await calendarModule()).deleteEventAsync(nativeId);
 }
 
-export async function readReminders(skip: string[], now: number): Promise<DeviceReminder[]> {
+/** null : iOS n'a rien rendu alors qu'il y a des listes, ce qui arrive aussi quand sa lecture échoue. */
+export async function readReminders(skip: string[], now: number): Promise<DeviceReminder[] | null> {
   const cal = await calendarModule();
   const lists = (await cal.getCalendarsAsync(cal.EntityTypes.REMINDER)).filter((l) => !skip.includes(l.id)).map((l) => l.id);
   if (!lists.length) return [];
   // Sans état ni dates, iOS rend tous les rappels (les types d'Expo n'acceptent pas null, son code si).
   const all = await cal.getRemindersAsync(lists, null as never, null as never, null as never);
+  if (!all.length) return null;
   return all.flatMap((r) =>
-    r.id && keepReminder(r, now) ? [{ id: r.id, title: r.title?.trim() || "(sans titre)", due: localDay(r.dueDate), done: !!r.completed }] : [],
+    r.id && keepReminder(r, now) ? [{ id: r.id, title: r.title?.trim() || "(sans titre)", due: localDay(r.dueDate), done: !!r.completed, recurring: !!r.recurrenceRule }] : [],
   );
 }
 

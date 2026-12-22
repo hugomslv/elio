@@ -33,7 +33,7 @@ export const SyncBody = z
       })
       .optional(),
     /** Absent : les rappels ne sont pas reliés. Vide : aucune liste choisie, Elio retire les copies. */
-    reminders: z.array(z.object({ id: z.string().min(1).max(300), title, due: realDay.nullable(), done: z.boolean() })).max(3000).optional(),
+    reminders: z.array(z.object({ id: z.string().min(1).max(300), title, due: realDay.nullable(), done: z.boolean(), recurring: z.boolean().default(false) })).max(3000).optional(),
   })
   .strict();
 
@@ -115,6 +115,8 @@ async function applyEdit(ctx: Ctx, e: { id: string; title: string; start: number
       })
       .eq("owner", ctx.userId)
       .eq("id", row.task_id)
+      // La tâche a pu passer dans un autre agenda : ce vieil événement ne la concerne plus.
+      .eq("gcal_event_id", row.id)
       .select("id"),
   );
 }
@@ -129,6 +131,7 @@ async function applyDeletion(ctx: Ctx, id: string) {
       .update({ scheduled_start: null, scheduled_end: null, gcal_event_id: null })
       .eq("owner", ctx.userId)
       .eq("id", row.task_id)
+      .eq("gcal_event_id", row.id)
       .eq("status", "todo")
       .select("id"),
   );
@@ -137,10 +140,23 @@ async function applyDeletion(ctx: Ctx, id: string) {
 /** Durée d'une tâche venue d'un rappel : l'app Rappels n'en donne pas. */
 const REMINDER_MIN = 30;
 
+/** Supabase rend 1000 lignes au plus par requête : on lit toutes les pages, sinon des rappels ne suivraient plus. */
+async function reminderTasks(ctx: Ctx): Promise<TaskRow[]> {
+  const PAGE = 1000;
+  const out: TaskRow[] = [];
+  for (;;) {
+    const page = unwrap<TaskRow[]>(
+      await db().from("tasks").select("*").eq("owner", ctx.userId).not("reminder_id", "is", null).order("id").range(out.length, out.length + PAGE - 1),
+    );
+    out.push(...page);
+    if (page.length < PAGE) return out;
+  }
+}
+
 async function syncReminders(ctx: Ctx, reminders: DeviceReminder[], now: number): Promise<{ changed: boolean; push: SyncResult["reminders"] }> {
   const tz = userTimeZone(ctx.profile.timezone);
   const today = todayLocal(now, tz);
-  const tasks = unwrap<TaskRow[]>(await db().from("tasks").select("*").eq("owner", ctx.userId).not("reminder_id", "is", null));
+  const tasks = await reminderTasks(ctx);
   const slotDay = (t: TaskRow) => {
     const start = t.scheduled_start ? Date.parse(t.scheduled_start) : 0;
     return start > now ? msToLocal(start, tz).date : null;

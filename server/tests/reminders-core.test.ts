@@ -42,6 +42,20 @@ describe("rappels de l'iPhone", () => {
     expect(p.push).toEqual([]);
   });
 
+  it("rappel qui se répète terminé sur le téléphone : fait aujourd'hui, la fois suivante est une nouvelle tâche", () => {
+    const next = rem({ due: "2026-12-25", recurring: true });
+    const p = plan([next], [task(seen(), { scheduled_start: "2026-12-24T18:00:00Z" })]);
+    expect(p.update[0]).toMatchObject({ patch: { status: "done", reminder_id: null }, unschedule: false });
+    expect(p.insert).toEqual([next]);
+  });
+
+  it("nouveau téléphone : le même rappel sous un autre identifiant garde sa tâche et son créneau", () => {
+    const p = plan([rem({ id: "neuf" })], [task(seen(), { scheduled_start: "2026-12-23T10:00:00Z" })]);
+    expect(p.insert).toEqual([]);
+    expect(p.update).toMatchObject([{ patch: { reminder_id: "neuf" }, unschedule: false }]);
+    expect(p.update[0].patch.status).toBeUndefined();
+  });
+
   it("échéance avancée avant le créneau prévu : la tâche retourne à placer ; sinon elle garde son créneau", () => {
     const placed = task(seen(), { scheduled_start: "2026-12-23T10:00:00Z", gcal_event_id: "e1" });
     expect(plan([rem({ due: "2026-12-22" })], [placed], "2026-12-23").update[0]).toMatchObject({ patch: { deadline: "2026-12-22" }, unschedule: true });

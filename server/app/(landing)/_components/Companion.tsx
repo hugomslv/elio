@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import type { SectionId } from "@/lib/analytics-events";
+import type { Access, AppLink } from "@/lib/app-link";
 import { gazeToward, pickPerch, placeBubble, readingTime, stepSpring, stretch, type Point, type Spot, type Spring } from "@/lib/companion";
 import { SIGNED_UP, sectionLines, type Line, type Mood } from "@/lib/elio-lines";
 import type { Variant } from "@/lib/landing-types";
@@ -29,7 +30,7 @@ const spotOf = (el: Element): Spot => {
  * dans le coin comme une bulle de chat. Il commente la section qu'on lit, suit le doigt ou la souris des yeux, et on peut le toucher.
  * La position est écrite directement dans le style à chaque image ; React ne gère que ce qu'il dit et son humeur.
  */
-export function Companion({ variant, waitlist }: { variant: Variant; waitlist: boolean }) {
+export function Companion({ variant, access, app }: { variant: Variant; access: Access; app: AppLink | null }) {
   const chatId = useId();
   const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLButtonElement>(null);
@@ -47,7 +48,6 @@ export function Companion({ variant, waitlist }: { variant: Variant; waitlist: b
   useEffect(() => {
     const page = root.current!.closest<HTMLElement>(".lp")!;
     const perches = [...page.querySelectorAll("[data-elio-perch]")];
-    const forms = page.getElementsByClassName("waitlist");
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     const stop = new AbortController();
     const { signal } = stop;
@@ -75,10 +75,10 @@ export function Companion({ variant, waitlist }: { variant: Variant; waitlist: b
       perch = pickPerch(perches.map((p) => free(spotOf(p))), perch, window.innerHeight);
       if (perch >= 0) return spotOf(perches[perch]);
       const corner = spotOf(dock.current!);
-      // Il ne cache ni « Refuser » ni « Rejoindre la liste » : il monte sur le bandeau ou sur le formulaire qui passe dessous.
+      // Il ne cache ni « Refuser » ni « Rejoindre la liste » ou « Télécharger » : il monte sur le bandeau ou sur le bouton qui passe dessous.
       const banner = page.querySelector(".consent")?.getBoundingClientRect();
       if (banner && banner.right > corner.x - corner.size - BUBBLE_ROOM) corner.y = Math.min(corner.y, bottom - corner.size * 0.7);
-      for (const form of forms) {
+      for (const form of page.querySelectorAll(".waitlist, .download-main")) {
         const r = form.getBoundingClientRect();
         const covers = r.right > corner.x - corner.size && r.bottom > corner.y - corner.size * 0.7 && r.top < corner.y + corner.size * 0.7;
         if (covers && r.top > corner.size * 2) corner.y = r.top - corner.size * 0.7;
@@ -213,7 +213,7 @@ export function Companion({ variant, waitlist }: { variant: Variant; waitlist: b
   // ---------- Ce qu'il dit ----------
   useEffect(() => {
     const page = root.current!.closest<HTMLElement>(".lp")!;
-    const lines = sectionLines(variant, waitlist);
+    const lines = sectionLines(variant, access);
     const said = new Set<Line>();
     let timer = 0;
     let celebrating = false;
@@ -268,7 +268,7 @@ export function Companion({ variant, waitlist }: { variant: Variant; waitlist: b
       cancel();
       clearTimeout(timer);
     };
-  }, [variant, waitlist]);
+  }, [variant, access]);
 
   useEffect(() => wake.current(), [line]);
 
@@ -296,7 +296,7 @@ export function Companion({ variant, waitlist }: { variant: Variant; waitlist: b
   return (
     <div className="companion" ref={root} data-open={open}>
       <span className="companion-dock" ref={dock} aria-hidden />
-      {open && <Chat id={chatId} waitlist={waitlist} onMood={setChatMood} onClose={close} />}
+      {open && <Chat id={chatId} access={access} app={app} onMood={setChatMood} onClose={close} />}
       <p className="companion-bubble" ref={bubble} data-on={speaking && !open} aria-hidden>
         {line && french(line.text)}
       </p>

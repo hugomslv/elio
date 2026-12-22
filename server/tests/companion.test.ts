@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { gazeToward, pickPerch, placeBubble, readingTime, stepSpring, stretch, type Spot } from "@/lib/companion";
-import { CHAT, sectionLines, SIGNED_UP } from "@/lib/elio-lines";
-import { FAQ } from "@/lib/site";
+import { pageAccess, parseAppLink } from "@/lib/app-link";
+import { chatEntries, sectionLines, SIGNED_UP } from "@/lib/elio-lines";
+import { faq } from "@/lib/site";
 import { french } from "@/lib/typography";
 
 const at = (y: number, size = 84): Spot => ({ x: 100, y, size });
@@ -82,7 +83,7 @@ describe("placeBubble", () => {
 });
 
 describe("ce que dit Elio", () => {
-  const all = (["a", "b"] as const).flatMap((v) => [true, false].map((w) => sectionLines(v, w)));
+  const all = (["a", "b"] as const).flatMap((v) => (["app", "liste", "bientot"] as const).map((w) => sectionLines(v, w)));
 
   it("a quelque chose à dire dans chaque section, en phrases courtes", () => {
     for (const lines of all) {
@@ -94,16 +95,32 @@ describe("ce que dit Elio", () => {
   });
 
   it("ne demande pas d'e-mail quand la liste est fermée", () => {
-    expect(JSON.stringify([sectionLines("a", false), sectionLines("b", false), CHAT])).not.toMatch(/e-mail|liste d'attente/);
+    expect(JSON.stringify([sectionLines("a", "bientot"), sectionLines("b", "app"), chatEntries("app"), chatEntries("bientot")])).not.toMatch(/e-mail|liste d'attente/);
   });
 
   it("répond à toutes les questions de la FAQ, sans prix ni vantardise", () => {
-    expect(CHAT.map((c) => c.id).sort()).toEqual(FAQ.map((f) => f.id).sort());
-    expect(JSON.stringify([all, CHAT, SIGNED_UP])).not.toMatch(/CHF|essai|meilleur|App Store|télécharge/i);
+    expect(chatEntries("liste").map((c) => c.id).sort()).toEqual(faq().map((f) => f.id).sort());
+    expect(JSON.stringify([all, chatEntries("app"), chatEntries("liste"), SIGNED_UP])).not.toMatch(/CHF|essai|meilleur|App Store|télécharge/i);
   });
 
   it("laisse le temps de lire", () => {
     expect(readingTime("Je pose rien sur tes cours.")).toBeGreaterThan(3000);
+  });
+});
+
+describe("lien d'installation", () => {
+  it("reconnaît l'App Store et TestFlight, et refuse tout le reste", () => {
+    expect(parseAppLink(" https://apps.apple.com/ch/app/elio/id123456789 ")).toMatchObject({ kind: "store", id: "123456789" });
+    expect(parseAppLink("https://testflight.apple.com/join/AbCd1234")).toMatchObject({ kind: "beta", id: null });
+    for (const bad of [undefined, "", "à venir", "http://apps.apple.com/app/id1", "https://apps.apple.com/ch/app/elio", "https://apps.apple.com.evil.test/app/id1", "javascript:alert(1)"]) {
+      expect(parseAppLink(bad), String(bad)).toBeNull();
+    }
+  });
+
+  it("l'app passe avant la liste d'attente", () => {
+    expect(pageAccess(parseAppLink("https://testflight.apple.com/join/AbCd1234"), true)).toBe("app");
+    expect(pageAccess(null, true)).toBe("liste");
+    expect(pageAccess(null, false)).toBe("bientot");
   });
 });
 

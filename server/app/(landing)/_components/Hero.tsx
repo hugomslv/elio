@@ -1,15 +1,26 @@
 import { trackCta, trackSection } from "@/lib/analytics-events";
+import type { Access, AppLink } from "@/lib/app-link";
 import type { Variant } from "@/lib/landing-types";
 import { WaitlistForm } from "../../(site)/_components/WaitlistForm";
+import { Download } from "./Download";
 import { Perch } from "./Elio";
 import { Phone } from "./Phone";
 
 const Kicker = () => <p className="lp-kicker">Elio, l&apos;assistant agenda sur iPhone</p>;
 
-function Join({ waitlist }: { waitlist: boolean }) {
+type HeroProps = { access: Access; app: AppLink | null };
+
+function Join({ access, app }: HeroProps) {
+  if (app) {
+    return (
+      <div className="lp-join">
+        <Download app={app} cta="telecharger_hero" />
+      </div>
+    );
+  }
   return (
     <div className="lp-join">
-      {waitlist ? (
+      {access === "liste" ? (
         <WaitlistForm placement="hero" submitLabel="Rejoindre la liste" />
       ) : (
         <a href="#comment" className="lp-btn" {...trackCta("hero_secondaire")}>
@@ -22,7 +33,7 @@ function Join({ waitlist }: { waitlist: boolean }) {
 }
 
 /** Version A, « la démo » : on voit une phrase devenir une semaine. */
-function HeroDemo({ waitlist }: { waitlist: boolean }) {
+function HeroDemo(props: HeroProps) {
   return (
     <section className="lp-wrap hero-a" {...trackSection("hero")}>
       <div className="hero-a-copy">
@@ -33,7 +44,7 @@ function HeroDemo({ waitlist }: { waitlist: boolean }) {
           À la voix ou par écrit, comme ça vient. Le rendez-vous va dans ton Google Agenda, la révision dans un créneau libre,
           l&apos;anniversaire dans tes rappels.
         </p>
-        <Join waitlist={waitlist} />
+        <Join {...props} />
       </div>
       <div className="hero-a-phones">
         <Phone screen="today" className="hero-a-back" eager />
@@ -60,7 +71,7 @@ const THOUGHTS: [string, number, number, number][] = [
 ];
 
 /** Version B, « la tête pleine » : on se reconnaît, puis on voit la liste rangée. */
-function HeroFullHead({ waitlist }: { waitlist: boolean }) {
+function HeroFullHead(props: HeroProps) {
   return (
     <section className="lp-wrap hero-b" {...trackSection("hero")}>
       <Perch className="perch-hero-b" resident />
@@ -70,7 +81,7 @@ function HeroFullHead({ waitlist }: { waitlist: boolean }) {
         Les cours, le boulot, le rendu de vendredi, l&apos;anniversaire de ta sœur. Balance tout en vrac à Elio, il range et te le rappelle
         au bon moment.
       </p>
-      <Join waitlist={waitlist} />
+      <Join {...props} />
       <ul className="thoughts" aria-label="Exemples de choses à lui dire">
         {THOUGHTS.map(([text, tilt, shift, presence]) => (
           <li key={text} style={{ "--tilt": `${tilt}deg`, "--shift": `${shift}px`, "--presence": presence } as React.CSSProperties}>
@@ -86,5 +97,5 @@ function HeroFullHead({ waitlist }: { waitlist: boolean }) {
   );
 }
 
-export const Hero = ({ variant, waitlist }: { variant: Variant; waitlist: boolean }) =>
-  variant === "b" ? <HeroFullHead waitlist={waitlist} /> : <HeroDemo waitlist={waitlist} />;
+export const Hero = ({ variant, ...props }: HeroProps & { variant: Variant }) =>
+  variant === "b" ? <HeroFullHead {...props} /> : <HeroDemo {...props} />;

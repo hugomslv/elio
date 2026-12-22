@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
-import { FAQ, homeJsonLd, llmsTxt, pageMetadata } from "@/lib/site";
+import { faq as faqItems, homeJsonLd, llmsTxt, pageMetadata } from "@/lib/site";
 import { config, proxy } from "@/proxy";
 
 vi.mock("@supabase/ssr", () => ({ createServerClient: () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }) }));
@@ -50,10 +50,10 @@ describe("robots, sitemap et métadonnées", () => {
 
 describe("données structurées et llms.txt", () => {
   it("FAQPage reprend exactement la liste affichée, sans note ni avis", () => {
-    const graph = homeJsonLd(FAQ)["@graph"] as Record<string, unknown>[];
+    const graph = homeJsonLd(faqItems())["@graph"] as Record<string, unknown>[];
     expect(graph.map((n) => n["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
     const faq = graph[3].mainEntity as { name: string; acceptedAnswer: { text: string } }[];
-    expect(faq.map((f) => [f.name, f.acceptedAnswer.text])).toEqual(FAQ.map((f) => [f.q, f.a]));
+    expect(faq.map((f) => [f.name, f.acceptedAnswer.text])).toEqual(faqItems().map((f) => [f.q, f.a]));
     expect(JSON.stringify(graph)).not.toMatch(/aggregateRating|"Review"/);
   });
 
@@ -61,7 +61,17 @@ describe("données structurées et llms.txt", () => {
     const text = llmsTxt();
     expect(text).toContain("pas encore sur l'App Store");
     // Prix et essai ne sont pas décidés : rien de chiffré dans ce que lisent les moteurs et les IA.
-    expect(text + JSON.stringify(homeJsonLd(FAQ))).not.toMatch(/CHF|essai|"Offer"/);
+    expect(text + JSON.stringify(homeJsonLd(faqItems()))).not.toMatch(/CHF|essai|"Offer"/);
     expect(text).not.toMatch(/meilleur|numéro 1|n° ?1|utilisateurs satisfaits/i);
+  });
+
+  it("n'annonce l'app que si le lien d'installation est posé", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_LINK", "https://apps.apple.com/ch/app/elio/id123456789");
+    const all = llmsTxt() + JSON.stringify(homeJsonLd(faqItems()));
+    expect(all).toContain("Elio est sur l'App Store");
+    expect(all).toContain('"installUrl":"https://apps.apple.com/ch/app/elio/id123456789"');
+    expect(all).not.toMatch(/en préparation|pas encore (sur|ouvert)/);
+    vi.stubEnv("NEXT_PUBLIC_APP_LINK", "https://testflight.apple.com/join/AbCd1234");
+    expect(llmsTxt()).toContain("bêta publique");
   });
 });

@@ -12,7 +12,7 @@ export const EXPERIMENT_KEY = "landing-ab";
 export type SectionId = "hero" | "comment" | "benefices" | "etudiants" | "faq" | "liste_attente" | "cta_final" | "prix";
 
 /** Emplacement des boutons principaux. */
-export type CtaId = "entete" | "elio" | "hero" | "hero_secondaire" | "cta_final" | "prix_mensuel" | "prix_annuel";
+export type CtaId = "telecharger_entete" | "telecharger_hero" | "telecharger_final" | "telecharger_elio" | "entete" | "elio" | "hero" | "hero_secondaire" | "cta_final" | "prix_mensuel" | "prix_annuel";
 
 /** Où le formulaire de liste d'attente est posé. */
 export type FormPlacement = "hero" | "section" | "cta_final";

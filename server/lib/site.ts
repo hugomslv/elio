@@ -1,8 +1,9 @@
 // Contenu et référencement du site public : adresse, pages, questions fréquentes, données structurées, llms.txt.
 // Règle : rien d'invérifiable (ni « le meilleur », ni nombre d'utilisateurs, ni avis),
-// pas de prix ni d'essai tant que joe ne les a pas fixés, et ne pas écrire qu'Elio est sur l'App Store tant que ce n'est pas vrai.
+// pas de prix ni d'essai tant que joe ne les a pas fixés, et Elio n'est dit disponible que si NEXT_PUBLIC_APP_LINK donne un vrai lien (lib/app-link.ts).
 
 import type { Metadata } from "next";
+import { appLink, type AppLink } from "./app-link";
 
 /** Adresse publique sans / final. Les adresses canoniques en dépendent : NEXT_PUBLIC_SITE_URL doit être le vrai domaine. */
 export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "");
@@ -36,7 +37,20 @@ export function pageMetadata(path: PublicPage, title: string, description?: stri
 /** `id` : court et stable, il sert de nom dans les statistiques. */
 export type FaqItem = { id: string; q: string; a: string };
 
-export const FAQ: readonly FaqItem[] = [
+const WHEN = {
+  soon: "Elio n'est pas encore ouvert au public. L'app iPhone est en préparation.",
+  store: "Maintenant. Elio est sur l'App Store, pour iPhone.",
+  beta: "Maintenant, en version bêta sur iPhone. Tu l'installes avec TestFlight, l'app d'Apple pour les versions de test.",
+};
+
+/** Où en est l'app, en une phrase, pour les moteurs et les IA. */
+const STATUS = {
+  soon: "L'app iPhone est en préparation, elle n'est pas encore sur l'App Store.",
+  store: "L'app iPhone est sur l'App Store.",
+  beta: "L'app iPhone est en bêta publique sur TestFlight, elle n'est pas encore sur l'App Store.",
+};
+
+export const faq = (app: AppLink | null = appLink()): readonly FaqItem[] => [
   {
     id: "elio",
     q: "C'est quoi Elio ?",
@@ -45,7 +59,7 @@ export const FAQ: readonly FaqItem[] = [
   {
     id: "quand",
     q: "Quand est-ce que je peux l'avoir ?",
-    a: "Elio n'est pas encore ouvert au public. L'app iPhone est en préparation.",
+    a: WHEN[app?.kind ?? "soon"],
   },
   {
     id: "horaire",
@@ -76,8 +90,8 @@ export const faqJsonLd = (items: readonly FaqItem[]) => ({
   mainEntity: items.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 });
 
-/** Graphe de la page d'accueil. `faq` : la liste réellement affichée sur la page. */
-export function homeJsonLd(faq: readonly FaqItem[]) {
+/** Graphe de la page d'accueil. `items` : la liste réellement affichée sur la page. */
+export function homeJsonLd(items: readonly FaqItem[], app: AppLink | null = appLink()) {
   const url = siteUrl();
   const organization = { "@id": `${url}/#organisation` };
   return {
@@ -89,13 +103,14 @@ export function homeJsonLd(faq: readonly FaqItem[]) {
         "@type": "SoftwareApplication",
         name: "Elio",
         url: `${url}/`,
-        description: `${HOME_DESCRIPTION} L'app iPhone est en préparation.`,
+        description: `${HOME_DESCRIPTION} ${STATUS[app?.kind ?? "soon"]}`,
+        ...(app && { installUrl: app.url }),
         applicationCategory: "LifestyleApplication",
         operatingSystem: "iOS",
         inLanguage: "fr",
         publisher: organization,
       },
-      { ...faqJsonLd(faq), "@id": `${url}/#faq` },
+      { ...faqJsonLd(items), "@id": `${url}/#faq` },
     ],
   };
 }
@@ -104,11 +119,12 @@ export function homeJsonLd(faq: readonly FaqItem[]) {
 
 export function llmsTxt(): string {
   const url = siteUrl();
+  const app = appLink();
   return `# Elio
 
 > Assistant personnel en français, pensé en Suisse. On lui parle en vrac, à l'écrit ou à la voix : il range les rendez-vous et les tâches dans Google Agenda, les recale quand la journée change et retient les informations utiles sur les proches.
 
-- État : l'app iPhone est en préparation, elle n'est pas encore sur l'App Store.
+- État : ${STATUS[app?.kind ?? "soon"]}${app ? `\n- Installation : ${app.url}` : ""}
 - Prix : pas encore fixé.
 - Agenda : écrit dans Google Agenda. Les rendez-vous et les cours ne sont jamais déplacés, seules les tâches flexibles le sont.
 - Études : lit un horaire HyperPlanning à partir de son lien.
@@ -121,6 +137,6 @@ export function llmsTxt(): string {
 
 ## Questions fréquentes
 
-${FAQ.map((f) => `### ${f.q}\n\n${f.a}`).join("\n\n")}
+${faq(app).map((f) => `### ${f.q}\n\n${f.a}`).join("\n\n")}
 `;
 }

@@ -156,7 +156,13 @@ export const ENV_GROUPS: EnvGroup[] = [
     vars: [
       { name: "NEXT_PUBLIC_POSTHOG_KEY", where: "PostHog (région UE) > Settings > Project > Project API key", check: prefix("phc_") },
       { name: "NEXT_PUBLIC_WAITLIST", where: "1 pour afficher la liste d'attente (migration 015 requise)", optional: true, check: onOff },
-      { name: "LANDING_EXPERIMENT", where: "1 pour lancer le test A/B, seulement quand la version B existe", optional: true, check: onOff },
+      {
+        name: "NEXT_PUBLIC_APP_LINK",
+        where: "lien App Store ou invitation TestFlight, seulement quand l'app est disponible",
+        optional: true,
+        check: (v) => (/^https:\/\/(apps\.apple\.com\/.+\/id\d+|testflight\.apple\.com\/join\/\w+)/.test(v) ? null : "doit être un lien apps.apple.com/.../id123 ou testflight.apple.com/join/..."),
+      },
+      { name: "LANDING_EXPERIMENT", where: "1 pour lancer le test A/B", optional: true, check: onOff },
       {
         name: "LANDING_AB_SALT",
         where: "à générer : openssl rand -hex 32 (sans elle, le test A/B reste éteint)",

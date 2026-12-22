@@ -7,6 +7,7 @@ puis **redéployer** : les variables `NEXT_PUBLIC_` sont lues au build).
 | --- | --- |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Mesure d'audience, bandeau de consentement, lien « Cookies et mesure » en pied de page |
 | `NEXT_PUBLIC_WAITLIST=1` | Affiche la liste d'attente et ouvre `POST /api/waitlist` (coller d'abord `015_waitlist.sql` dans Supabase) |
+| `NEXT_PUBLIC_APP_LINK` | Lien App Store ou invitation publique TestFlight : la page passe à « disponible » |
 | `LANDING_EXPERIMENT=1` | Lance le test A/B. Les deux versions sont prêtes |
 | `LANDING_AB_SALT` | `openssl rand -hex 32`. Sans elle, le test reste éteint. Ne pas la changer pendant un test |
 | `NEXT_PUBLIC_SITE_URL` | Doit être le vrai domaine : adresses canoniques, sitemap et image de partage en dépendent |
@@ -36,6 +37,16 @@ Le code est dans `server/app/(landing)/`. Tout le reste du site garde `server/ap
 - **Ce qu'il dit** : `lib/elio-lines.ts`. Une section a une ou deux phrases. Le petit chat propose les questions de la FAQ avec des réponses
   écrites à l'avance : aucune IA n'est appelée, un visiteur ne coûte rien. Changer une réponse de la FAQ demande de relire celle d'Elio.
 - **Images de l'app** : `server/public/landing/*.webp`, 780 × 1688, avec des prénoms de démonstration. À refaire quand l'app change.
+
+## Le jour où l'app est disponible
+
+Mettre le lien dans `NEXT_PUBLIC_APP_LINK` et redéployer. Deux formats sont acceptés, tout autre lien est ignoré (`lib/app-link.ts`) :
+`https://apps.apple.com/ch/app/elio/id123456789` (App Store) et `https://testflight.apple.com/join/XXXXXXXX` (bêta publique).
+
+La page change alors toute seule : bouton d'installation en haut, en bas, dans l'en-tête et dans le chat d'Elio ; QR code sur ordinateur ;
+bandeau App Store de Safari ; phrases d'Elio, FAQ, données structurées et `llms.txt`. Le formulaire de liste d'attente disparaît de la page.
+Laisser `NEXT_PUBLIC_WAITLIST=1` tant que le prix n'est pas décidé : c'est aussi ce qui cache le lien « Prix ».
+Le but du test A/B devient `clic_bouton` avec un `emplacement` qui commence par `telecharger_`. Ne pas changer d'état pendant un test.
 
 ## Ce qui est mesuré, et quand
 
@@ -154,4 +165,4 @@ version dans `server/lib/waitlist-form.ts`, ne pas modifier l'ancienne.
   `[À compléter]` remplis (`INDEXED_PAGES` dans `server/lib/site.ts`).
 - `/sitemap.xml`, `/llms.txt`, `/opengraph-image`.
 - Contenu, questions fréquentes et données structurées : `server/lib/site.ts`. La FAQ affichée et le JSON-LD viennent de la même liste.
-- Quand l'app sortira sur l'App Store, mettre à jour `homeJsonLd()` et `llmsTxt()`, qui disent qu'elle est en préparation.
+- `homeJsonLd()` et `llmsTxt()` disent si l'app est disponible d'après `NEXT_PUBLIC_APP_LINK`.

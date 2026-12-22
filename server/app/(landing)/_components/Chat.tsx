@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { trackCta } from "@/lib/analytics-events";
-import { CHAT, type ChatEntry, type Mood } from "@/lib/elio-lines";
+import type { Access, AppLink } from "@/lib/app-link";
+import { chatEntries, type ChatEntry, type Mood } from "@/lib/elio-lines";
 import { french } from "@/lib/typography";
 
 /** Petit chat à questions choisies. Les réponses sont écrites à l'avance (lib/elio-lines.ts). */
-export function Chat({ id, waitlist, onMood, onClose }: { id: string; waitlist: boolean; onMood: (mood: Mood) => void; onClose: () => void }) {
+export function Chat({ id, access, app, onMood, onClose }: { id: string; access: Access; app: AppLink | null; onMood: (mood: Mood) => void; onClose: () => void }) {
   const [asked, setAsked] = useState<ChatEntry[]>([]);
   const [thinking, setThinking] = useState(false);
   const panel = useRef<HTMLElement>(null);
@@ -41,7 +42,7 @@ export function Chat({ id, waitlist, onMood, onClose }: { id: string; waitlist: 
     panel.current?.focus({ preventScroll: true });
   }
 
-  const left = CHAT.filter((c) => !asked.includes(c));
+  const left = chatEntries(access).filter((c) => !asked.some((a) => a.id === c.id));
   return (
     <section
       className="chat"
@@ -87,7 +88,12 @@ export function Chat({ id, waitlist, onMood, onClose }: { id: string; waitlist: 
           ))}
         </div>
       </div>
-      {waitlist && (
+      {app && (
+        <a className="lp-btn chat-join" href={app.url} {...trackCta("telecharger_elio")}>
+          Installer Elio
+        </a>
+      )}
+      {access === "liste" && (
         <a className="lp-btn chat-join" href="#liste" onClick={onClose} {...trackCta("elio")}>
           Rejoindre la liste
         </a>

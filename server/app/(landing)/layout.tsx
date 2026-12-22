@@ -2,6 +2,7 @@ import type { Viewport } from "next";
 import { Geist, Geist_Mono, Unbounded } from "next/font/google";
 import Link from "next/link";
 import { trackCta } from "@/lib/analytics-events";
+import { appLink } from "@/lib/app-link";
 import { waitlistOpen } from "@/lib/waitlist-form";
 import { Analytics } from "../(site)/_components/Analytics";
 import { ConsentBanner, ConsentLink } from "../(site)/_components/Consent";
@@ -17,6 +18,7 @@ export const viewport: Viewport = { themeColor: "#050608" };
 
 /** Habillage de la page d'accueil, « Verre de nuit ». Les autres pages du site gardent le leur (app/(site)/layout.tsx). */
 export default function LandingLayout({ children }: { children: React.ReactNode }) {
+  const app = appLink();
   return (
     <div className={`lp ${display.variable} ${text.variable} ${mono.variable}`}>
       <header className="lp-wrap lp-header">
@@ -27,7 +29,12 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
         <a href="#questions" className="lp-header-link">
           Questions
         </a>
-        {waitlistOpen() && (
+        {app && (
+          <a href={app.url} className="lp-btn lp-btn-glass" {...trackCta("telecharger_entete")}>
+            Installer
+          </a>
+        )}
+        {!app && waitlistOpen() && (
           <a href="#liste" className="lp-btn lp-btn-glass" {...trackCta("entete")}>
             Être prévenu
           </a>

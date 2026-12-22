@@ -87,6 +87,8 @@ export type GraphEvent = {
   showAs?: string;
   isAllDay?: boolean;
   isCancelled?: boolean;
+  /** Vrai si l'utilisateur organise l'événement : toujours le cas de ceux qu'Elio crée, jamais d'une invitation reçue. */
+  isOrganizer?: boolean;
   singleValueExtendedProperties?: { id: string; value: string }[];
 };
 
@@ -110,7 +112,8 @@ export function graphEventToBusy(e: GraphEvent): CalendarBusy | null {
     kind: taskId ? "flexible" : "fixed",
     start,
     end,
-    ...(!taskId && prop(EVENT_PROP_ID) === "1" ? { elioEventId: e.id } : {}),
+    // La marque seule ne suffit pas : une invitation reçue (isOrganizer faux) n'est jamais un rendez-vous d'Elio.
+    ...(!taskId && prop(EVENT_PROP_ID) === "1" && e.isOrganizer === true ? { elioEventId: e.id } : {}),
   };
 }
 
@@ -194,7 +197,7 @@ export function outlookProvider(acc: OutlookAccount): CalendarProvider {
         startDateTime: new Date(from).toISOString(),
         endDateTime: new Date(to).toISOString(),
         $top: "250",
-        $select: "id,subject,start,end,showAs,isAllDay,isCancelled",
+        $select: "id,subject,start,end,showAs,isAllDay,isCancelled,isOrganizer",
         $expand: `singleValueExtendedProperties($filter=id eq '${TASK_PROP_ID}' or id eq '${EVENT_PROP_ID}')`,
       });
       const lists = await Promise.all(

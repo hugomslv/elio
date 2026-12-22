@@ -7,7 +7,7 @@ export const CALENDAR_RETURN_URL = "elio://calendar-connected";
 
 export const CALENDAR_LABELS: Record<CalendarProvider, string> = {
   google: "Google Agenda",
-  icloud: "iCloud",
+  icloud: "Apple (iCloud)",
   outlook: "Outlook",
 };
 

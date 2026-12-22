@@ -1,11 +1,13 @@
-// Réglages > Autres agendas (ELIO-26) : relier iCloud (mot de passe pour app) et Outlook (Microsoft),
-// et choisir l'agenda principal, celui qui reçoit ce qu'Elio crée. Composant volontairement sobre :
-// le design des Réglages est refait ailleurs (ELIO-20).
+// Réglages > Agendas connectés (planche Settings v2) : une seule carte avec Google, Apple (iCloud), Outlook
+// et HyperPlanning. Chaque ligne affiche « Connecté » ou « Connecter » ; toucher une ligne reliée propose de la
+// délier. Le formulaire iCloud (mot de passe pour app) et le lien HyperPlanning s'ouvrent sous leur ligne.
+// Sous les lignes : le choix de l'agenda principal (celui qui reçoit ce qu'Elio crée) dès que deux sont reliés.
 
 import { useFocusEffect } from "expo-router";
+import * as Haptics from "expo-haptics";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, ApiError } from "../lib/api";
 import {
   accountOf,
@@ -20,26 +22,42 @@ import {
   normalizeAppPassword,
 } from "../lib/calendars";
 import { API_URL } from "../lib/env";
+import { useGoogleConnect } from "../lib/google";
+import { useProfile } from "../lib/profile";
+import { useToday } from "../lib/today";
 import type { CalendarProvider, CalendarsStatus } from "../lib/types";
-import { Icon } from "./Icon";
 import { type, useTheme } from "../theme";
-import { Card } from "./ui";
+import { IcalField } from "./IcalField";
+import { RowAction, SettingRow, SettingRows, StatusChip } from "./SettingRow";
+import { Button, Card, Divider, SectionLabel } from "./ui";
 
-type Busy = "icloud" | "outlook" | "primary" | null;
+type Busy = "google" | "icloud" | "outlook" | "primary" | null;
+
+const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
 
 export function CalendarsSection() {
   const p = useTheme();
+  const { profile, refresh: refreshProfile, disconnectGoogle } = useProfile();
+  const { refresh: refreshToday } = useToday();
   const [status, setStatus] = useState<CalendarsStatus | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [form, setForm] = useState<{ appleId: string; appPassword: string } | null>(null);
+  const [hpOpen, setHpOpen] = useState(false);
 
   const load = useCallback(() => {
     api
       .calendars()
       .then(setStatus)
-      .catch(() => undefined); // serveur sans ELIO-26 : la section reste vide
+      .catch(() => undefined); // serveur sans ELIO-26 : seules Google et HyperPlanning s'affichent
   }, []);
   useFocusEffect(load);
+
+  const onGoogleDone = useCallback(() => {
+    refreshProfile();
+    refreshToday();
+    load();
+  }, [refreshProfile, refreshToday, load]);
+  const google = useGoogleConnect(onGoogleDone);
 
   const run = async (what: Exclude<Busy, null>, title: string, job: () => Promise<CalendarsStatus | void>) => {
     setBusy(what);
@@ -47,11 +65,32 @@ export function CalendarsSection() {
       const next = await job();
       if (next) setStatus(next);
     } catch (err) {
-      Alert.alert(title, err instanceof ApiError ? err.message : "Ça n'a pas marché. Réessaie.");
+      Alert.alert(title, errorText(err, "Ça n'a pas marché. Réessaie."));
     } finally {
       setBusy(null);
     }
   };
+
+  const unlinkGoogle = () =>
+    Alert.alert(
+      "Déconnecter Google ?",
+      profile?.gmailConnected
+        ? "Elio ne verra plus ton agenda ni tes mails, et oubliera ce qu'il avait tiré de tes mails."
+        : "Elio ne verra plus tes rendez-vous et n'y ajoutera plus rien.",
+      [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Déconnecter",
+          style: "destructive",
+          onPress: () =>
+            run("google", "Google Agenda", async () => {
+              await disconnectGoogle();
+              refreshToday();
+              load();
+            }),
+        },
+      ],
+    );
 
   const linkIcloud = () => {
     if (!form) return;
@@ -85,118 +124,219 @@ export function CalendarsSection() {
 
   const choosePrimary = (provider: CalendarProvider) => run("primary", "Agenda principal", () => api.setPrimaryCalendar(provider));
 
-  if (!status) return null;
-  const connected = connectedCalendars(status);
+  const googleRow = () => {
+    if (!profile) return <SettingRow icon="cal" label="Google Agenda" />;
+    if (profile.googleConnected)
+      return (
+        <SettingRow
+          icon="cal"
+          label="Google Agenda"
+          right={<StatusChip />}
+          onPress={unlinkGoogle}
+          busy={busy === "google"}
+          accessibilityLabel="Google Agenda connecté. Toucher pour déconnecter"
+        />
+      );
+    if (profile.googleStatus === "reconnect")
+      return (
+        <SettingRow
+          icon="alert"
+          tint={p.danger}
+          label="Reconnecte Google"
+          sub="Accès perdu"
+          subColor={p.danger}
+          right={<RowAction label="Reconnecter" />}
+          onPress={google.connect}
+          busy={google.busy}
+        />
+      );
+    return <SettingRow icon="cal" label="Google Agenda" right={<RowAction label="Connecter" />} onPress={google.connect} busy={google.busy} />;
+  };
 
-  const row = (provider: "icloud" | "outlook", onLink: () => void) => {
+  const otherRow = (provider: "icloud" | "outlook", onLink: () => void) => {
+    if (!status) return null;
     const account = accountOf(status, provider);
     const linked = account !== undefined;
     if (!linked && !status.available[provider]) return null;
     return (
-      <Pressable
-        onPress={linked ? () => unlink(provider) : onLink}
-        disabled={busy !== null}
-        style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
-        accessibilityRole="button"
-        accessibilityLabel={linked ? `Délier ${CALENDAR_LABELS[provider]}` : `Relier ${CALENDAR_LABELS[provider]}`}
-      >
-        <Icon name={provider === "icloud" ? "cal" : "mail"} size={18} color={p.school} />
-        <View style={{ flex: 1 }}>
-          <Text style={[type.body, { color: p.ink }]}>{CALENDAR_LABELS[provider]}</Text>
-          {linked && account ? (
-            <Text style={[type.footnote, { color: p.ink2 }]} numberOfLines={1}>
-              {account}
-            </Text>
-          ) : null}
-        </View>
-        {busy === provider ? (
-          <ActivityIndicator size="small" color={p.ink3} />
-        ) : (
-          <Text style={[type.callout, { color: linked ? p.ink3 : p.school }]}>{linked ? "Délier" : "Relier"}</Text>
-        )}
-      </Pressable>
+      <View>
+        <SettingRow
+          icon="cal"
+          label={CALENDAR_LABELS[provider]}
+          sub={linked ? account : null}
+          right={linked ? <StatusChip /> : <RowAction label="Connecter" />}
+          onPress={linked ? () => unlink(provider) : onLink}
+          busy={busy === provider}
+          accessibilityLabel={linked ? `${CALENDAR_LABELS[provider]} connecté. Toucher pour délier` : `Connecter ${CALENDAR_LABELS[provider]}`}
+        />
+        {provider === "icloud" && form ? (
+          <View style={styles.form}>
+            <TextInput
+              value={form.appleId}
+              onChangeText={(appleId) => setForm({ ...form, appleId })}
+              placeholder="Identifiant Apple (e-mail)"
+              placeholderTextColor={p.ink3}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              textContentType="username"
+              keyboardAppearance="dark"
+              style={[type.callout, styles.input, { borderColor: p.edge, color: p.ink, backgroundColor: p.surface }]}
+            />
+            <TextInput
+              value={form.appPassword}
+              onChangeText={(appPassword) => setForm({ ...form, appPassword })}
+              placeholder="Mot de passe pour app (xxxx-xxxx-xxxx-xxxx)"
+              placeholderTextColor={p.ink3}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
+              textContentType="password"
+              keyboardAppearance="dark"
+              style={[type.callout, styles.input, { borderColor: p.edge, color: p.ink, backgroundColor: p.surface }]}
+            />
+            {APP_PASSWORD_STEPS.map((step, i) => (
+              <Text key={step} style={[type.footnote, { color: p.ink2 }]}>
+                {i + 1}. {step}
+              </Text>
+            ))}
+            <View style={styles.actions}>
+              <Button label="Annuler" kind="ghost" small onPress={() => setForm(null)} />
+              <Button label="Relier" small onPress={linkIcloud} busy={busy === "icloud"} />
+            </View>
+          </View>
+        ) : null}
+      </View>
     );
   };
 
-  return (
-    <Card style={styles.card}>
-      {row("icloud", () => setForm({ appleId: "", appPassword: "" }))}
-      {form ? (
-        <View style={styles.form}>
-          <TextInput
-            value={form.appleId}
-            onChangeText={(appleId) => setForm({ ...form, appleId })}
-            placeholder="Identifiant Apple (e-mail)"
-            placeholderTextColor={p.ink3}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            textContentType="username"
-            style={[styles.input, { borderColor: p.line, color: p.ink }]}
-          />
-          <TextInput
-            value={form.appPassword}
-            onChangeText={(appPassword) => setForm({ ...form, appPassword })}
-            placeholder="Mot de passe pour app (xxxx-xxxx-xxxx-xxxx)"
-            placeholderTextColor={p.ink3}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            textContentType="password"
-            style={[styles.input, { borderColor: p.line, color: p.ink }]}
-          />
-          {APP_PASSWORD_STEPS.map((step, i) => (
-            <Text key={step} style={[type.footnote, { color: p.ink2 }]}>
-              {i + 1}. {step}
-            </Text>
-          ))}
-          <View style={styles.actions}>
-            <Pressable onPress={() => setForm(null)} style={styles.action} accessibilityRole="button">
-              <Text style={[type.callout, { color: p.ink2 }]}>Annuler</Text>
-            </Pressable>
-            <Pressable onPress={linkIcloud} disabled={busy === "icloud"} style={styles.action} accessibilityRole="button">
-              <Text style={[type.callout, { color: p.school, fontWeight: "600" }]}>Relier iCloud</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : null}
-      {row("outlook", linkOutlook)}
+  const hpConnected = !!profile?.hyperplanningConnected;
+  const connected = connectedCalendars(status);
 
-      {connected.length > 1 ? (
-        <View style={styles.primary}>
-          <Text style={[type.footnote, { color: p.ink2 }]}>Elio ajoute ses rendez-vous et tâches dans :</Text>
-          <View style={styles.choices}>
-            {connected.map((c) => {
-              const on = status.primary === c;
-              return (
-                <Pressable
-                  key={c}
-                  onPress={() => !on && choosePrimary(c)}
-                  disabled={busy !== null}
-                  style={[styles.choice, { borderColor: on ? p.school : p.line }]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                >
-                  <Text style={[type.callout, { color: on ? p.school : p.ink2 }]}>{CALENDAR_LABELS[c]}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={[type.footnote, { color: p.ink3 }]}>Les autres agendas sont lus pour éviter les conflits.</Text>
-        </View>
-      ) : null}
-    </Card>
+  return (
+    <>
+      <SectionLabel>Agendas connectés</SectionLabel>
+      <Card style={styles.card}>
+        <SettingRows>
+          {googleRow()}
+          {otherRow("icloud", () => setForm({ appleId: "", appPassword: "" }))}
+          {otherRow("outlook", linkOutlook)}
+          {profile ? (
+            <View>
+              <SettingRow
+                icon="link"
+                tint={p.school}
+                label="HyperPlanning"
+                right={hpConnected ? <StatusChip /> : <RowAction label="Connecter" />}
+                onPress={() => setHpOpen((o) => !o)}
+                accessibilityLabel={hpConnected ? "HyperPlanning connecté. Toucher pour changer le lien" : "Connecter HyperPlanning"}
+              />
+              {hpOpen ? <HyperPlanningEditor connected={hpConnected} onDone={() => setHpOpen(false)} /> : null}
+            </View>
+          ) : null}
+        </SettingRows>
+
+        {connected.length > 1 ? (
+          <>
+            <Divider />
+            <View style={styles.primary}>
+              <Text style={[type.footnote, { color: p.ink2 }]}>Elio ajoute ses rendez-vous et tâches dans :</Text>
+              <View style={styles.choices}>
+                {connected.map((c) => {
+                  const on = status?.primary === c;
+                  return (
+                    <Pressable
+                      key={c}
+                      onPress={() => !on && choosePrimary(c)}
+                      disabled={busy !== null}
+                      style={[styles.choice, { borderColor: on ? p.accentEdge : p.edge, backgroundColor: on ? p.accentSoft : p.surface }]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                    >
+                      <Text style={[type.caption, { color: on ? p.accent : p.ink2 }]}>{CALENDAR_LABELS[c]}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={[type.footnote, { color: p.ink3 }]}>Les autres agendas sont lus pour éviter les conflits.</Text>
+            </View>
+          </>
+        ) : null}
+      </Card>
+      <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>Ce qu'Elio ajoute apparaît aussi dans ton app Calendrier.</Text>
+    </>
+  );
+}
+
+/** Lien iCal de l'école : coller un nouveau lien, ou retirer l'actuel. Le serveur vérifie le lien avant de l'enregistrer. */
+function HyperPlanningEditor({ connected, onDone }: { connected: boolean; onDone: () => void }) {
+  const p = useTheme();
+  const { save } = useProfile();
+  const { refresh } = useToday();
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    if (!url.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await save({ hyperplanningUrl: url });
+      setUrl("");
+      refresh();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      onDone();
+    } catch (err) {
+      setError(errorText(err, "Le lien n'a pas pu être enregistré. Réessaie."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = () =>
+    Alert.alert("Retirer le lien HyperPlanning ?", "Elio ne verra plus tes cours.", [
+      { text: "Annuler", style: "cancel" },
+      {
+        text: "Retirer",
+        style: "destructive",
+        onPress: () =>
+          save({ hyperplanningUrl: "" })
+            .then(() => {
+              refresh();
+              onDone();
+            })
+            .catch((err) => Alert.alert("HyperPlanning", errorText(err, "Le lien n'a pas pu être retiré."))),
+      },
+    ]);
+
+  return (
+    <View style={styles.form}>
+      <IcalField
+        value={url}
+        onChangeText={(v) => {
+          setUrl(v);
+          setError(null);
+        }}
+        onSubmit={submit}
+        placeholder={connected ? "Coller un nouveau lien" : "Lien iCal de ton école"}
+      />
+      {error ? <Text style={[type.footnote, { color: p.danger }]}>{error}</Text> : null}
+      <View style={styles.actions}>
+        {connected && !url.trim() ? <Button label="Retirer le lien" kind="ghost" small onPress={remove} /> : null}
+        {url.trim() ? <Button label="Enregistrer le lien" onPress={submit} busy={busy} small /> : null}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { paddingVertical: 6, paddingHorizontal: 14, marginBottom: 24 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
-  form: { gap: 8, paddingBottom: 8 },
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontSize: 16 },
+  card: { paddingVertical: 0, paddingHorizontal: 16, marginBottom: 10 },
+  form: { gap: 8, paddingBottom: 14 },
+  input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, minHeight: 46 },
   actions: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
-  action: { paddingHorizontal: 10, minHeight: 40, justifyContent: "center" },
-  primary: { gap: 8, paddingVertical: 10 },
+  primary: { gap: 10, paddingVertical: 14 },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  choice: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  choice: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 13, minHeight: 32, justifyContent: "center" },
+  note: { marginHorizontal: 2, marginBottom: 24 },
 });

@@ -137,7 +137,7 @@ describe("listTree", () => {
 describe("les données suivent l'utilisateur", () => {
   // Tables sans propriétaire, qui ne gardent rien de personnel : identifiants d'événements Stripe et Telegram.
   // « waitlist » garde une adresse, sans compte : deleteAccount la retire à part (leaveWaitlist).
-  const GLOBAL = new Set(["stripe_events", "telegram_updates", "waitlist"]);
+  const GLOBAL = new Set(["stripe_events", "telegram_updates", "waitlist", "site_chat_days"]);
   const dir = join(__dirname, "../supabase/migrations");
   const sql = readdirSync(dir)
     .filter((f) => f.endsWith(".sql"))

@@ -15,6 +15,7 @@ const PUBLIC_API = new Set([
   "/api/health",
   "/api/mcp",
   "/api/waitlist",
+  "/api/elio",
 ]);
 
 /** Site vitrine et webhooks (Stripe, Telegram : chacun vérifie sa signature ou son secret) : accessibles sans compte. */

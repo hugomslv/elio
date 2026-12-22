@@ -64,6 +64,14 @@ export default function LegalNotice() {
         empreinte du jour (adresse IP et navigateur, avec une clé secrète) calculée à la volée et jamais conservée.
       </p>
 
+      <h2 id="chat">Discussion avec Elio sur ce site</h2>
+      <p>
+        Quand tu écris une question à Elio sur la page d&apos;accueil, elle est envoyée avec tes derniers échanges à Claude, l&apos;IA
+        d&apos;Anthropic (États-Unis), qui rédige la réponse. Anthropic la traite selon ses propres règles de conservation. De notre côté, nous n&apos;enregistrons ni la
+        question ni la réponse, seulement le nombre de réponses par jour. Ton adresse IP sert à limiter les abus : elle reste
+        temporairement en mémoire et n&apos;est jamais enregistrée. N&apos;écris rien de privé dans cette discussion.
+      </p>
+
       <h2>Liste d&apos;attente</h2>
       <p>
         Si tu t&apos;inscris, nous gardons ton adresse e-mail, la date et le texte que tu as accepté, le site ou la campagne d&apos;où tu viens

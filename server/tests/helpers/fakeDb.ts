@@ -69,7 +69,8 @@ export function fakeDb(initial: Record<string, Row[]> = {}): FakeDb {
             const { col, asc } = order;
             out = [...out].sort((a, b) => (cmp(a[col], b[col]) ?? 0) * (asc ? 1 : -1));
           }
-          out = out.slice(offset, offset + limit);
+          // Comme Supabase : 1000 lignes au plus par requête.
+          out = out.slice(offset, offset + Math.min(limit, 1000));
           return { data: head ? null : out.map((r) => ({ ...r })), count: out.length, error: null };
         }
         case "insert": {

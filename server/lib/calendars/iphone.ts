@@ -27,12 +27,27 @@ export function withoutCopies(busy: CalendarBusy[], others: CalendarBusy[]): Cal
   return busy.filter((b) => !b.id.startsWith(DEVICE_PREFIX) || !slots.has(slotKey(b)));
 }
 
-/** Événements de tâches que leur tâche désigne encore (les autres sont des restes d'un déplacement vers un autre agenda). */
-async function heldEvents(owner: string): Promise<Set<string | null>> {
-  const held = unwrap<{ gcal_event_id: string | null }[]>(
-    await db().from("tasks").select("gcal_event_id").eq("owner", owner).eq("calendar_provider", "iphone").neq("status", "dropped").not("gcal_event_id", "is", null),
-  );
-  return new Set(held.map((t) => t.gcal_event_id));
+/**
+ * Parmi ces événements de tâches, ceux que leur tâche désigne encore (les autres sont des restes d'un déplacement vers
+ * un autre agenda). Par lots : Supabase rend 1000 lignes au plus, et l'adresse de la requête a une longueur limitée.
+ */
+async function heldEvents(owner: string, rows: ElioEventRow[]): Promise<Set<string | null>> {
+  const BATCH = 100;
+  const ids = rows.filter((r) => r.task_id).map((r) => r.id);
+  const held = new Set<string | null>();
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const found = unwrap<{ gcal_event_id: string | null }[]>(
+      await db()
+        .from("tasks")
+        .select("gcal_event_id")
+        .eq("owner", owner)
+        .eq("calendar_provider", "iphone")
+        .neq("status", "dropped")
+        .in("gcal_event_id", ids.slice(i, i + BATCH)),
+    );
+    for (const t of found) held.add(t.gcal_event_id);
+  }
+  return held;
 }
 
 /**
@@ -40,9 +55,16 @@ async function heldEvents(owner: string): Promise<Set<string | null>> {
  * entre-temps. Sinon ils reviendraient en double sur le téléphone.
  */
 export async function pruneEvents(owner: string): Promise<void> {
-  const rows = unwrap<ElioEventRow[]>(await db().from("elio_events").select("*").eq("owner", owner).not("task_id", "is", null));
-  if (!rows.length) return;
-  const keep = await heldEvents(owner);
+  const PAGE = 1000;
+  const rows: ElioEventRow[] = [];
+  for (;;) {
+    const page = unwrap<ElioEventRow[]>(
+      await db().from("elio_events").select("*").eq("owner", owner).not("task_id", "is", null).order("id").range(rows.length, rows.length + PAGE - 1),
+    );
+    rows.push(...page);
+    if (page.length < PAGE) break;
+  }
+  const keep = await heldEvents(owner, rows);
   for (const r of rows) if (!keep.has(r.id)) unwrap(await db().from("elio_events").delete().eq("owner", owner).eq("id", r.id).select("id"));
 }
 
@@ -61,12 +83,12 @@ export function iphoneProvider(owner: string): CalendarProvider {
           .gt("ends_at", iso(from))
           .then(unwrap<ElioEventRow[]>),
       ]);
-      const held = own.some((r) => r.task_id) ? await heldEvents(owner) : null;
+      const held = await heldEvents(owner, own);
       return [
         ...(photo?.events ?? [])
           .filter((e) => e.start < to && e.end > from)
           .map((e): CalendarBusy => ({ id: `${DEVICE_PREFIX}${e.id}:${e.start}`, title: e.title, kind: "fixed", start: e.start, end: e.end })),
-        ...own.filter((r) => !r.task_id || held?.has(r.id)).map((r): CalendarBusy => {
+        ...own.filter((r) => !r.task_id || held.has(r.id)).map((r): CalendarBusy => {
           const slot = { title: r.title, start: Date.parse(r.starts_at), end: Date.parse(r.ends_at) };
           return r.task_id ? { id: r.task_id, kind: "flexible", ...slot } : { id: r.id, kind: "fixed", elioEventId: r.id, ...slot };
         }),

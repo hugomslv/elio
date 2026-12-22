@@ -45,6 +45,19 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 | ELIO-25 | Widget to-do sur l'écran d'accueil | #16 | Fait |
 | ELIO-27 | Photos, souvenirs et liens sur les fiches personnes | #17 | Fait |
 
+## Sprint 7 (22.12, fait) : chaque écran au niveau de la planche de design
+
+| Ticket | Sujet | PR | État |
+| --- | --- | --- | --- |
+| ELIO-44 | Personnes et fiche | #30 | Fait |
+| ELIO-45 | Notes, note dictée et graphe (la dictée passe enfin par Elio) | #31 | Fait |
+| ELIO-46 | Réglages, Courrier, écran Abonnement | #32 | Fait |
+| ELIO-47 | Parler et widget | #29 | Fait |
+| ELIO-48 | Aujourd'hui, écran to-do, Agenda | #34 | Fait |
+
+Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), interrupteurs par type de notification,
+étiquettes « hier » / « le 20 » dans la to-do, bloc « déplacé par Elio » dans l'Agenda, jour de la semaine dans le récap de Parler.
+
 ## Sprint 6 (22.12, fait) : onboarding et corrections de la revue
 
 | Ticket | Sujet | PR | État |

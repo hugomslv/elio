@@ -36,20 +36,43 @@ export function frenchShortDate(iso: string): string {
   return `${capitalize(DAYS[d.getUTCDay()])} ${day === 1 ? "1er" : day} ${SHORT_MONTHS[d.getUTCMonth()]}`;
 }
 
-/** "2004-03-09" → "9 mars" (l'année de naissance est ignorée). */
+/** Jours max par mois (29 en février : un 29 février reste un anniversaire valable). */
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** Un anniversaire est "AAAA-MM-JJ" ou "MM-JJ" (année inconnue) : renvoie ses morceaux, ou null s'il est illisible. */
+export function birthdayParts(birthday: string): { year: number | null; month: number; day: number } | null {
+  const m = birthday.trim().match(/^(?:(\d{4})-)?(\d{2})-(\d{2})/);
+  if (!m) return null;
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  // Le texte vient d'Elio sans contrôle : un « 13-01 » ou un « 04-31 » est illisible, pas un autre jour.
+  if (month < 1 || month > 12 || day < 1 || day > DAYS_IN_MONTH[month - 1]) return null;
+  return { year: m[1] ? Number(m[1]) : null, month, day };
+}
+
+/** "2004-03-09" ou "03-09" → "9 mars" (l'année de naissance est ignorée). */
 export function frenchDayMonth(iso: string): string {
-  const d = parseIso(iso);
-  const day = d.getUTCDate();
-  return `${day === 1 ? "1er" : day} ${MONTHS[d.getUTCMonth()]}`;
+  const b = birthdayParts(iso);
+  if (!b) return iso;
+  return `${b.day === 1 ? "1er" : b.day} ${MONTHS[b.month - 1]}`;
+}
+
+/** "2004-01-23" ou "01-23" → "23 janv." (forme courte des maquettes). */
+export function frenchShortDayMonth(iso: string): string {
+  const b = birthdayParts(iso);
+  if (!b) return iso;
+  return `${b.day === 1 ? "1er" : b.day} ${SHORT_MONTHS[b.month - 1]}`;
 }
 
 /**
  * Nombre de jours jusqu'au prochain anniversaire (0 = aujourd'hui).
- * Un 29 février se fête le 28 février les années non bissextiles.
+ * Un 29 février se fête le 28 février les années non bissextiles. Date illisible : Infinity.
  */
 export function daysUntilBirthday(birthday: string, todayIso: string): number {
   const today = parseIso(todayIso);
-  const [, m, d] = birthday.slice(0, 10).split("-").map(Number);
+  const b = birthdayParts(birthday);
+  if (!b) return Number.POSITIVE_INFINITY;
+  const { month: m, day: d } = b;
   const onYear = (y: number) => {
     const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
     const day = m === 2 && d === 29 && !leap ? 28 : d;

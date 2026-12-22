@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTodo, parcelInTodo, parcelTitle, todoCount } from "../lib/todo";
+import { buildTodo, mailSummary, parcelInTodo, parcelTitle, todoCount } from "../lib/todo";
 import type { MailDraft, Parcel, PlanTask } from "../lib/types";
 
 const today = "2027-01-12";
@@ -62,5 +62,19 @@ describe("buildTodo", () => {
   it("nomme un colis par sa boutique, sinon par son libellé", () => {
     expect(parcelTitle({ merchant: "Galaxus", label: "x" })).toBe("Colis Galaxus");
     expect(parcelTitle({ merchant: null, label: "Baskets" })).toBe("Baskets");
+  });
+});
+
+describe("mailSummary", () => {
+  it("invite à relier Gmail", () => {
+    expect(mailSummary(false, null, today)).toBe("Connecte Gmail : colis et mails dans ta to-do");
+  });
+
+  it("résume réponses et colis de la to-do", () => {
+    const mail = { drafts: [draft("d1", "Marc"), draft("d2", "Léa")], parcels: [parcel("p1", "2027-01-13"), parcel("p2", "2027-02-01")] };
+    expect(mailSummary(true, mail, today)).toBe("2 réponses à valider · 1 colis demain");
+    expect(mailSummary(true, { drafts: [], parcels: [parcel("p1", today), parcel("p3", "2027-01-13")] }, today)).toBe("2 colis");
+    expect(mailSummary(true, { drafts: [], parcels: [] }, today)).toBe("Rien d'important dans tes mails");
+    expect(mailSummary(true, null, today)).toBe("Mails et colis");
   });
 });

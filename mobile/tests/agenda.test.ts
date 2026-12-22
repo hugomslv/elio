@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDaysIso, assignLanes, blockFrame, dayHeader, endHours, hourWindow, isoWeek, mondayOf, shortDay, weekLabel } from "../lib/agenda";
+import { addDaysIso, agendaChange, assignLanes, blockFrame, dayHeader, endHours, hourWindow, isoWeek, mondayOf, shortDay, syncLabel, weekLabel } from "../lib/agenda";
 
 describe("semaines", () => {
   it("trouve le lundi de la semaine", () => {
@@ -76,5 +76,30 @@ describe("assignLanes", () => {
       ["dossier", 1, 2],
       ["gym", 0, 1],
     ]);
+  });
+});
+
+describe("syncLabel", () => {
+  it("liste les sources reliées", () => {
+    expect(syncLabel([])).toBeNull();
+    expect(syncLabel(["Google"])).toBe("Synchronisé avec Google");
+    expect(syncLabel(["Google", "Apple", "HyperPlanning"])).toBe("Synchronisé avec Google, Apple et HyperPlanning");
+  });
+});
+
+describe("mot d'Elio sous la grille", () => {
+  const elio = (id: string, kinds: string[]) => ({ id, from: "elio", saved: kinds.map((kind) => ({ kind })) });
+  it("montre la dernière réponse qui a rangé un rendez-vous ou une tâche", () => {
+    const m = elio("2", ["event"]);
+    expect(agendaChange([elio("1", ["task"]), { id: "x", from: "me" }, m], null)).toBe(m);
+    expect(agendaChange([elio("1", ["task"])], null)?.id).toBe("1");
+  });
+  it("ignore une réponse plus ancienne quand la dernière n'a rien changé à l'agenda", () => {
+    expect(agendaChange([elio("1", ["event"]), elio("2", ["note", "person"])], null)).toBeNull();
+    expect(agendaChange([elio("1", ["event"]), { id: "3", from: "elio" }], null)).toBeNull();
+  });
+  it("ne revient pas après « Parfait »", () => {
+    expect(agendaChange([elio("1", ["event"])], "1")).toBeNull();
+    expect(agendaChange([], null)).toBeNull();
   });
 });

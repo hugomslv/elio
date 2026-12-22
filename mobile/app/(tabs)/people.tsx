@@ -1,4 +1,5 @@
-// Personnes (maquette v2) : recherche, l'anniversaire qui approche en avant, filtres par groupe, puis la liste.
+// Personnes (maquette « People v2 ») : titre et « + », recherche, l'anniversaire qui approche en carte calme,
+// filtres par groupe, puis la liste (sans la personne déjà mise en avant).
 
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -8,7 +9,8 @@ import { useDockSpace } from "../../components/Dock";
 import { Icon } from "../../components/Icon";
 import { PersonRow, SoonCard } from "../../components/PersonCard";
 import { Skeleton } from "../../components/Skeleton";
-import { Card, EmptyState, ErrorBanner, FilterChips, Header, SectionLabel } from "../../components/ui";
+import { Card, EmptyState, ErrorBanner, FilterChips, Header, IconButton, SectionLabel } from "../../components/ui";
+import { useChat } from "../../lib/chat";
 import { localIsoDate, matchesQuery } from "../../lib/format";
 import { groupsOf, nextBirthday } from "../../lib/peopleView";
 import { usePeople } from "../../lib/people";
@@ -23,6 +25,7 @@ export default function PeopleScreen() {
   const { people, error, refreshing, refresh } = usePeople();
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState(ALL);
+  const { setDraft } = useChat();
   const today = localIsoDate();
 
   useEffect(() => {
@@ -32,12 +35,21 @@ export default function PeopleScreen() {
   const list = people ?? [];
   const groups = useMemo(() => groupsOf(list), [list]);
   const soon = query.trim() || group !== ALL ? null : nextBirthday(list, today);
+  // La personne de la carte « Bientôt » n'est pas répétée dans la liste (comme sur la planche).
   const filtered = useMemo(
-    () => list.filter((person) => matchesQuery(person, query) && (group === ALL || person.grp === group)),
-    [list, query, group],
+    () =>
+      list.filter(
+        (person) => person.id !== soon?.id && matchesQuery(person, query) && (group === ALL || person.grp === group),
+      ),
+    [list, query, group, soon?.id],
   );
   const count = list.length;
   const open = (id: string) => router.push(`/person/${id}`);
+  // Pas d'écran de création : on présente quelqu'un à Elio, qui crée la fiche.
+  const add = () => {
+    setDraft("Je te présente ");
+    router.push("/talk");
+  };
 
   return (
     <ScrollView
@@ -47,10 +59,7 @@ export default function PeopleScreen() {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => refresh(true)} tintColor={p.ink3} />}
     >
-      <Header
-        title="Personnes"
-        subtitle={count ? `${count} personne${count > 1 ? "s" : ""} dont Elio se souvient` : undefined}
-      />
+      <Header title="Personnes" right={<IconButton icon="plus" label="Ajouter une personne" onPress={add} />} />
       {error ? <ErrorBanner message={error} onRetry={() => refresh(true)} /> : null}
 
       {count > 0 ? (
@@ -73,10 +82,10 @@ export default function PeopleScreen() {
       ) : null}
 
       {soon ? (
-        <>
+        <View style={styles.soon}>
           <SectionLabel>Bientôt</SectionLabel>
           <SoonCard person={soon} today={today} onPress={() => open(soon.id)} />
-        </>
+        </View>
       ) : null}
 
       {groups.length > 1 ? (
@@ -100,10 +109,10 @@ export default function PeopleScreen() {
       ) : filtered.length ? (
         <Card style={styles.list}>
           {filtered.map((person, i) => (
-            <PersonRow key={person.id} person={person} today={today} onPress={() => open(person.id)} last={i === filtered.length - 1} />
+            <PersonRow key={person.id} person={person} onPress={() => open(person.id)} last={i === filtered.length - 1} />
           ))}
         </Card>
-      ) : people ? (
+      ) : people && !soon ? (
         <EmptyState icon="search" title="Aucun résultat" body={query.trim() ? `Personne ne correspond à « ${query.trim()} ».` : "Personne dans ce groupe."} />
       ) : null}
     </ScrollView>
@@ -112,8 +121,9 @@ export default function PeopleScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20 },
-  search: { flexDirection: "row", alignItems: "center", gap: 10, height: 46, borderRadius: 23, paddingHorizontal: 16, marginBottom: 20 },
+  search: { flexDirection: "row", alignItems: "center", gap: 10, height: 46, borderRadius: 23, paddingHorizontal: 16, marginBottom: 16 },
   searchInput: { flex: 1, fontFamily: font.regular, fontSize: 15, paddingVertical: 10 },
-  filters: { marginBottom: 14 },
+  soon: { marginBottom: 16 },
+  filters: { marginBottom: 16 },
   list: { paddingVertical: 2, paddingHorizontal: 16 },
 });

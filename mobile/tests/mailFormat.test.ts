@@ -6,9 +6,14 @@ import {
   draftPreview,
   formatTracking,
   isDueToday,
-  parcelDetail,
+  parcelStatusLabel,
   parcelStep,
   sendConfirm,
+  draftTime,
+  mailEyebrow,
+  mailIcon,
+  parcelHeading,
+  parcelTodoNote,
 } from "../lib/mailFormat";
 import { googleOutcome, googleOutcomeMessage } from "../lib/googleResult";
 
@@ -43,8 +48,8 @@ describe("livraison des colis", () => {
   });
 
   it("détail, étape et numéro de suivi", () => {
-    expect(parcelDetail({ status: "shipped", carrier: "La Poste", description: "Casque", merchant: "Galaxus" })).toBe("Expédié · La Poste · Casque");
-    expect(parcelDetail({ status: "ordered", carrier: null, description: "Casque", merchant: null })).toBe("Commandé");
+    expect(parcelStatusLabel("shipped")).toBe("Expédié");
+    expect(parcelStatusLabel("out_for_delivery")).toBe("En cours de livraison");
     expect([parcelStep("ordered"), parcelStep("delivered")]).toEqual([1, 4]);
     expect(formatTracking("990012345612345678")).toBe("9900 1234 5612 3456 78");
   });
@@ -77,5 +82,42 @@ describe("retour de la connexion Gmail", () => {
     const outcome = googleOutcome({ type: "success", url: "elio://google-connected?status=gmail_missing" });
     expect(outcome).toBe("gmail_missing");
     expect(googleOutcomeMessage(outcome)).toContain("coche les deux cases Gmail");
+  });
+});
+
+describe("planche Mail v2", () => {
+  it("titre du colis : marchand · description", () => {
+    expect(parcelHeading({ merchant: "Zalando", description: "baskets", label: "Colis" })).toBe("Zalando · baskets");
+    expect(parcelHeading({ merchant: "Zalando", description: null, label: "Colis" })).toBe("Zalando");
+    expect(parcelHeading({ merchant: null, description: "baskets", label: "Colis Galaxus" })).toBe("Colis Galaxus");
+  });
+
+  it("dit ce qu'Elio fait du colis dans la to-do", () => {
+    expect(parcelTodoNote({ expectedDate: "2026-12-22", status: "shipped" }, today)).toBe("Ajouté à ta to-do de demain.");
+    expect(parcelTodoNote({ expectedDate: "2026-12-21", status: "shipped" }, today)).toBe("Dans ta to-do d'aujourd'hui.");
+    expect(parcelTodoNote({ expectedDate: null, status: "out_for_delivery" }, today)).toBe("Dans ta to-do d'aujourd'hui.");
+    expect(parcelTodoNote({ expectedDate: "2026-12-19", status: "shipped" }, today)).toMatch(/En retard/);
+    expect(parcelTodoNote({ expectedDate: "2026-12-26", status: "shipped" }, today)).toMatch(/veille/);
+    expect(parcelTodoNote({ expectedDate: null, status: "ordered" }, today)).toMatch(/veille/);
+    expect(parcelTodoNote({ expectedDate: null, status: "delivered" }, today)).toMatch(/Reçu/);
+  });
+
+  it("ligne au-dessus du titre", () => {
+    expect(mailEyebrow({ drafts: 2, parcels: 1, important: 0 })).toBe("2 à valider · 1 colis");
+    expect(mailEyebrow({ drafts: 0, parcels: 0, important: 3 })).toBe("3 à voir");
+    expect(mailEyebrow({ drafts: 0, parcels: 0, important: 0 })).toBeNull();
+  });
+
+  it("heure d'une réponse préparée", () => {
+    const now = new Date(2026, 11, 21, 15, 0);
+    expect(draftTime(new Date(2026, 11, 21, 9, 12).toISOString(), now)).toBe("09:12");
+    expect(draftTime(new Date(2026, 11, 20, 9, 12).toISOString(), now)).toBe("hier");
+    expect(draftTime("n'importe quoi", now)).toBe("");
+  });
+
+  it("icône selon la catégorie", () => {
+    expect(mailIcon("rendez-vous")).toBe("cal");
+    expect(mailIcon("facture")).toBe("note");
+    expect(mailIcon(null)).toBe("mail");
   });
 });

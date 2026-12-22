@@ -1,6 +1,6 @@
-// Photo de profil d'une fiche : la photo si elle existe, sinon les initiales ; un tap pour la changer (ELIO-27).
+// Photo de profil d'une fiche, cerclée de cyan comme sur la planche : la photo si elle existe, sinon les initiales.
+// Un tap pour la changer (ELIO-27) ; pas de pastille appareil photo, seulement un indicateur pendant l'envoi.
 
-import { Icon } from "../Icon";
 import { ActionSheetIOS, ActivityIndicator, Alert, Image, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "../../theme";
 import { Avatar } from "../Avatar";
@@ -33,31 +33,23 @@ export function PersonAvatar({ name, size = 88, state }: Props) {
   return (
     <Pressable onPress={choose} accessibilityRole="button" accessibilityLabel={avatar ? "Changer la photo de profil" : "Ajouter une photo de profil"}>
       {avatar ? (
-        <Image source={{ uri: avatar.url }} style={{ width: size, height: size, borderRadius: size / 2 }} accessibilityIgnoresInvertColors />
+        <Image
+          source={{ uri: avatar.url }}
+          style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 1.5, borderColor: p.accent }}
+          accessibilityIgnoresInvertColors
+        />
       ) : (
-        <Avatar name={name} size={size} />
+        <Avatar name={name} size={size} highlight />
       )}
-      <View style={[styles.badge, { backgroundColor: p.accent, borderColor: p.bg }]}>
-        {state.uploading === "avatar" ? (
-          <ActivityIndicator size="small" color="white" />
-        ) : (
-          <Icon name="camera" size={14} color="white" />
-        )}
-      </View>
+      {state.uploading === "avatar" ? (
+        <View style={[styles.busy, { borderRadius: size / 2 }]}>
+          <ActivityIndicator size="small" color={p.accent} />
+        </View>
+      ) : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: {
-    position: "absolute",
-    right: -2,
-    bottom: -2,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 3,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  busy: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(5, 6, 8, 0.6)" },
 });

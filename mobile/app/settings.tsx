@@ -1,66 +1,59 @@
-// Réglages : le compte, le rythme, l'agenda (Google, HyperPlanning), Telegram, l'introduction, la déconnexion et la suppression du compte.
+// Réglages (planche Settings v2) : la carte du compte et de l'abonnement, ta journée, les agendas connectés,
+// les notifications, puis le courrier, Telegram, le compte, la déconnexion et la suppression du compte.
 
 import Constants from "expo-constants";
 import { router, useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, LayoutAnimation, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Avatar } from "../components/Avatar";
 import { CalendarsSection } from "../components/CalendarsSection";
 import { DangerZone } from "../components/DangerZone";
 import { ElioMark } from "../components/ElioMark";
-import { IcalField } from "../components/IcalField";
+import { Icon } from "../components/Icon";
+import { NotificationsSection } from "../components/NotificationsSection";
 import { MoveModePicker, RhythmFields } from "../components/RhythmFields";
+import { RowAction, RowValue, SettingRow, SettingRows, StatusChip } from "../components/SettingRow";
 import { TelegramSection } from "../components/TelegramSection";
-import { Icon, type IconName } from "../components/Icon";
-import { Button, Card, ErrorBanner, Header, IconButton, SectionLabel } from "../components/ui";
+import { Button, Card, Divider, ErrorBanner, Header, IconButton, SectionLabel } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useGoogleConnect } from "../lib/google";
 import { signOutAndForgetDevice } from "../lib/pushDevice";
 import { cleanFirstName, nearestSlot, rhythmIssue, timeSlots, type ProfileChanges } from "../lib/onboarding";
 import { useProfile } from "../lib/profile";
 import { useSession } from "../lib/session";
-import { useToday } from "../lib/today";
+import { planLine } from "../lib/subscription";
 import type { MoveMode, Rhythm, Settings } from "../lib/types";
 import { font, type, useTheme } from "../theme";
 
 const SLOTS = timeSlots();
 
-function Row({
-  icon,
-  label,
-  value,
-  tint,
-  onPress,
-  destructive,
-  busy,
-}: {
-  icon: IconName;
-  label: string;
-  value?: string;
-  tint: string;
-  onPress?: () => void;
-  destructive?: boolean;
-  busy?: boolean;
-}) {
+/** Carte du haut : prénom et état de l'abonnement ; elle ouvre l'écran Abonnement. */
+function AccountCard() {
   const p = useTheme();
+  const { profile } = useProfile();
+  const { session } = useSession();
+  const name = profile?.firstName || "Ton compte";
+  const line = profile?.subscription ? planLine(profile.subscription, Date.now()) : null;
+  const lineColor = !line || line.tone === "ok" ? p.accent : p.danger;
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress || busy}
-      style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
-      accessibilityRole={onPress ? "button" : undefined}
+    <Card
+      style={styles.account}
+      onPress={() => router.push("/subscribe")}
+      accessibilityLabel={`${name}. ${line?.text ?? "Abonnement"}. Ouvrir l'abonnement`}
     >
-      <Icon name={icon} size={19} color={destructive ? p.danger : tint} />
-      <Text style={[type.body, { color: destructive ? p.danger : p.ink, flex: 1 }]}>{label}</Text>
-      {busy ? <ActivityIndicator size="small" color={p.ink3} /> : null}
-      {value ? (
-        <Text style={[type.callout, { color: p.ink2, flexShrink: 1 }]} numberOfLines={1}>
-          {value}
+      <Avatar name={profile?.firstName || "?"} size={48} highlight />
+      <View style={styles.accountText}>
+        <Text style={[type.headline, { color: p.ink }]} numberOfLines={1}>
+          {name}
         </Text>
-      ) : null}
-      {onPress && !destructive ? <Icon name="chev" size={18} color={p.ink3} /> : null}
-    </Pressable>
+        <Text style={[type.footnote, { color: line ? lineColor : p.ink3 }]} numberOfLines={1}>
+          {line?.text ?? profile?.email ?? session?.user.email ?? "Elio Plus"}
+        </Text>
+      </View>
+      <Icon name="chev" size={18} color={p.ink3} />
+    </Card>
   );
 }
 
@@ -95,7 +88,7 @@ function NameRow() {
   return (
     <View style={styles.row}>
       <Icon name="user" size={19} color={p.ink2} />
-      <Text style={[type.body, { color: p.ink }]}>Prénom</Text>
+      <Text style={[styles.rowLabel, { color: p.ink }]}>Prénom</Text>
       <TextInput
         value={name}
         onChangeText={setName}
@@ -109,7 +102,7 @@ function NameRow() {
         selectionColor={p.accent}
         keyboardAppearance="dark"
         editable={!!profile && !busy}
-        style={[type.body, styles.nameInput, { color: p.ink2 }]}
+        style={[type.callout, styles.nameInput, { color: p.ink2 }]}
         accessibilityLabel="Prénom"
       />
       {busy ? <ActivityIndicator size="small" color={p.ink3} /> : null}
@@ -117,7 +110,11 @@ function NameRow() {
   );
 }
 
-/** Rythme et mode de déplacement : chaque changement valide est enregistré après un court délai. */
+/**
+ * « Ta journée » : une ligne « Réveil et coucher 07:30 → 23:00 » comme sur la planche ; la toucher déplie
+ * le rythme (réveil, coucher, to-do du matin) et le mode de déplacement. Chaque changement valide est
+ * enregistré après un court délai.
+ */
 function RhythmSection({ settings }: { settings: Settings }) {
   const p = useTheme();
   const { save } = useProfile();
@@ -127,6 +124,7 @@ function RhythmSection({ settings }: { settings: Settings }) {
     morningTime: nearestSlot(settings.morningTime, SLOTS),
   });
   const [moveMode, setMoveMode] = useState<MoveMode>(settings.moveMode);
+  const [open, setOpen] = useState(false);
   // Rythme en attente d'envoi : on attend que l'utilisateur ait fini de taper sur + / −.
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; rhythm: Rhythm } | null>(null);
   const issue = rhythmIssue(rhythm);
@@ -170,85 +168,45 @@ function RhythmSection({ settings }: { settings: Settings }) {
     persist({ moveMode: next });
   };
 
+  const toggle = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setOpen((o) => !o);
+  };
+
   return (
     <>
-      <SectionLabel>Ton rythme</SectionLabel>
+      <SectionLabel>Ta journée</SectionLabel>
       <Card style={[styles.group, issue ? styles.groupTight : null]}>
-        <RhythmFields value={rhythm} onChange={changeRhythm} />
+        <SettingRow
+          icon="clock"
+          label="Réveil et coucher"
+          right={
+            <View style={styles.dayValue}>
+              <RowValue value={`${rhythm.dayStart} → ${rhythm.dayEnd}`} />
+              <Icon name={open ? "up" : "down"} size={16} color={p.ink3} />
+            </View>
+          }
+          onPress={toggle}
+          accessibilityLabel={`Réveil ${rhythm.dayStart}, coucher ${rhythm.dayEnd}. ${open ? "Replier" : "Modifier"}`}
+        />
+        {open ? (
+          <>
+            <Divider />
+            <RhythmFields value={rhythm} onChange={changeRhythm} />
+          </>
+        ) : null}
       </Card>
       {issue ? <Text style={[type.footnote, styles.issue, { color: p.danger }]}>{issue}</Text> : null}
 
-      <SectionLabel>Quand un imprévu décale une tâche</SectionLabel>
-      <View style={styles.moveMode}>
-        <MoveModePicker value={moveMode} onChange={changeMoveMode} />
-      </View>
-    </>
-  );
-}
-
-/** Lien iCal de l'école : remplacer ou retirer. Le serveur vérifie le lien avant de l'enregistrer. */
-function HyperPlanningSection() {
-  const p = useTheme();
-  const { profile, save } = useProfile();
-  const { refresh } = useToday();
-  const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const connected = profile?.hyperplanningConnected;
-
-  const submit = async () => {
-    if (!url.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await save({ hyperplanningUrl: url });
-      setUrl("");
-      refresh();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Le lien n'a pas pu être enregistré. Réessaie.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = () =>
-    Alert.alert("Retirer le lien HyperPlanning ?", "Elio ne verra plus tes cours.", [
-      { text: "Annuler", style: "cancel" },
-      {
-        text: "Retirer",
-        style: "destructive",
-        onPress: () =>
-          save({ hyperplanningUrl: "" })
-            .then(() => refresh())
-            .catch((err) => Alert.alert("HyperPlanning", err instanceof ApiError ? err.message : "Le lien n'a pas pu être retiré.")),
-      },
-    ]);
-
-  return (
-    <Card style={[styles.group, styles.hp]}>
-      <View style={styles.hpHead}>
-        <Icon name="school" size={19} color={p.school} />
-        <Text style={[type.body, { color: p.ink, flex: 1 }]}>Cours (HyperPlanning)</Text>
-        <Text style={[type.callout, { color: connected ? p.accent : p.ink3 }]}>{connected ? "Connecté" : "Aucun lien"}</Text>
-      </View>
-      <IcalField
-        value={url}
-        onChangeText={(v) => {
-          setUrl(v);
-          setError(null);
-        }}
-        onSubmit={submit}
-        placeholder={connected ? "Coller un nouveau lien" : "Lien iCal de ton école"}
-      />
-      {error ? <Text style={[type.footnote, styles.hpError, { color: p.danger }]}>{error}</Text> : null}
-      {url.trim() ? <Button label="Enregistrer le lien" onPress={submit} busy={busy} small style={styles.hpSave} /> : null}
-      {connected && !url.trim() ? (
-        <Pressable onPress={remove} hitSlop={8} style={styles.hpRemove} accessibilityRole="button">
-          <Text style={[type.callout, { color: p.danger }]}>Retirer le lien</Text>
-        </Pressable>
+      {open ? (
+        <>
+          <SectionLabel>Quand un imprévu décale une tâche</SectionLabel>
+          <View style={styles.moveMode}>
+            <MoveModePicker value={moveMode} onChange={changeMoveMode} />
+          </View>
+        </>
       ) : null}
-    </Card>
+    </>
   );
 }
 
@@ -288,17 +246,19 @@ function GmailSection() {
       <SectionLabel>Courrier</SectionLabel>
       <Card style={[styles.group, styles.groupTight]}>
         {connected ? (
-          <>
-            <Row icon="mail" label="Gmail" value="Connecté" tint={p.ink2} />
-            <View style={[styles.separator, { backgroundColor: p.line }]} />
-            <Row icon="x" label="Couper Gmail" tint={p.ink3} onPress={cut} destructive busy={cutting} />
-          </>
-        ) : (
-          <Row
+          <SettingRow
             icon="mail"
             label="Gmail"
-            value={profile ? "Connecter" : undefined}
-            tint={p.ink2}
+            right={<StatusChip />}
+            onPress={cut}
+            busy={cutting}
+            accessibilityLabel="Gmail connecté. Toucher pour couper Gmail"
+          />
+        ) : (
+          <SettingRow
+            icon="mail"
+            label="Gmail"
+            right={profile ? <RowAction label="Connecter" /> : null}
             onPress={profile ? gmail.connect : undefined}
             busy={gmail.busy}
           />
@@ -306,7 +266,7 @@ function GmailSection() {
       </Card>
       <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>
         {connected
-          ? "Pour retirer aussi l'accord chez Google, va sur myaccount.google.com, Sécurité, Applications tierces."
+          ? "Touche Gmail pour couper la lecture des mails. Pour retirer aussi l'accord chez Google : myaccount.google.com, Sécurité, Applications tierces."
           : "Elio lit tes mails pour repérer colis, rendez-vous et réponses à faire. Rien n'est envoyé sans ton accord."}
       </Text>
     </>
@@ -317,14 +277,7 @@ export default function SettingsScreen() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
   const { session } = useSession();
-  const { refresh: refreshToday } = useToday();
-  const { profile, error, refresh, disconnectGoogle, replayOnboarding } = useProfile();
-  const onGoogleDone = useCallback(() => {
-    refresh();
-    refreshToday();
-  }, [refresh, refreshToday]);
-  const google = useGoogleConnect(onGoogleDone);
-  const [disconnecting, setDisconnecting] = useState(false);
+  const { profile, error, refresh, replayOnboarding } = useProfile();
 
   // Google a pu être connecté depuis Aujourd'hui, ou ailleurs : on relit le profil à chaque visite.
   useFocusEffect(
@@ -338,32 +291,6 @@ export default function SettingsScreen() {
       { text: "Annuler", style: "cancel" },
       { text: "Se déconnecter", style: "destructive", onPress: () => void signOutAndForgetDevice() },
     ]);
-
-  const unlinkGoogle = () =>
-    Alert.alert(
-      "Déconnecter Google ?",
-      profile?.gmailConnected
-        ? "Elio ne verra plus ton agenda ni tes mails, et oubliera ce qu'il avait tiré de tes mails."
-        : "Elio ne verra plus tes rendez-vous et n'y ajoutera plus rien.",
-      [
-        { text: "Annuler", style: "cancel" },
-        {
-          text: "Déconnecter",
-          style: "destructive",
-          onPress: async () => {
-            setDisconnecting(true);
-            try {
-              await disconnectGoogle();
-              refreshToday();
-            } catch (err) {
-              Alert.alert("Google Agenda", err instanceof ApiError ? err.message : "La déconnexion n'a pas abouti. Réessaie.");
-            } finally {
-              setDisconnecting(false);
-            }
-          },
-        },
-      ],
-    );
 
   return (
     <ScrollView
@@ -380,48 +307,27 @@ export default function SettingsScreen() {
 
       {error && !profile ? <ErrorBanner message={error} onRetry={refresh} /> : null}
 
-      <SectionLabel>Compte</SectionLabel>
-      <Card style={styles.group}>
-        {/* Remonté quand le profil arrive, pour partir du prénom enregistré. */}
-        <NameRow key={profile ? "loaded" : "loading"} />
-        <View style={[styles.separator, { backgroundColor: p.line }]} />
-        <Row icon="mail" label="E-mail" value={profile?.email ?? session?.user.email ?? "—"} tint={p.ink2} />
-      </Card>
+      <AccountCard />
 
       {profile ? <RhythmSection settings={profile.settings} /> : null}
 
-      <SectionLabel>Agenda</SectionLabel>
-      <Card style={styles.group}>
-        {profile?.googleConnected ? (
-          <>
-            <Row icon="cal" label="Google Agenda" value="Connecté" tint={p.ink2} />
-            <View style={[styles.separator, { backgroundColor: p.line }]} />
-            <Row icon="x" label="Déconnecter Google" tint={p.ink3} onPress={unlinkGoogle} destructive busy={disconnecting} />
-          </>
-        ) : profile?.googleStatus === "reconnect" ? (
-          <Row icon="alert" label="Reconnecte Google" value="Accès perdu" tint={p.danger} onPress={google.connect} busy={google.busy} />
-        ) : (
-          <Row
-            icon="cal"
-            label="Google Agenda"
-            value={profile ? "Connecter" : undefined}
-            tint={p.ink2}
-            onPress={profile ? google.connect : undefined}
-            busy={google.busy}
-          />
-        )}
-      </Card>
       <CalendarsSection />
-      {profile ? <HyperPlanningSection /> : null}
+
+      <NotificationsSection morningTime={profile ? nearestSlot(profile.settings.morningTime, SLOTS) : null} />
 
       {profile ? <GmailSection /> : null}
 
       <SectionLabel>Messages</SectionLabel>
       <TelegramSection />
 
-      <SectionLabel>Elio</SectionLabel>
+      <SectionLabel>Compte</SectionLabel>
       <Card style={styles.group}>
-        <Row icon="spark" label="Revoir l'introduction" tint={p.accent} onPress={replayOnboarding} />
+        <SettingRows>
+          {/* Remonté quand le profil arrive, pour partir du prénom enregistré. */}
+          <NameRow key={profile ? "loaded" : "loading"} />
+          <SettingRow icon="mail" label="E-mail" right={<RowValue value={profile?.email ?? session?.user.email ?? "—"} />} />
+          <SettingRow icon="spark" tint={p.accent} label="Revoir l'introduction" right={<Icon name="chev" size={18} color={p.ink3} />} onPress={replayOnboarding} />
+        </SettingRows>
       </Card>
 
       <Button label="Se déconnecter" kind="danger" icon="logout" onPress={signOut} style={styles.signOut} />
@@ -441,19 +347,17 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 32 },
-  group: { paddingVertical: 4, paddingHorizontal: 16, marginBottom: 24 },
-  groupTight: { marginBottom: 8 },
+  account: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 24 },
+  accountText: { flex: 1, gap: 3 },
+  group: { paddingVertical: 0, paddingHorizontal: 16, marginBottom: 24 },
+  groupTight: { marginBottom: 10 },
   issue: { marginLeft: 4, marginBottom: 24 },
-  note: { marginHorizontal: 4, marginBottom: 24 },
+  note: { marginHorizontal: 2, marginBottom: 24 },
   moveMode: { marginBottom: 24 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 31 },
+  dayValue: { flexDirection: "row", alignItems: "center", gap: 8 },
   nameInput: { flex: 1, textAlign: "right", paddingVertical: 8 },
-  hp: { paddingVertical: 14, marginTop: -12 },
-  hpHead: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 12 },
-  hpError: { marginTop: 10 },
-  hpSave: { marginTop: 12 },
-  hpRemove: { marginTop: 12, alignSelf: "flex-start" },
   signOut: { marginTop: 4, marginBottom: 8 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, minHeight: 48 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 8 },
+  rowLabel: { fontFamily: font.medium, fontSize: 15 },
   footer: { alignItems: "center", marginTop: 16 },
 });

@@ -7,8 +7,8 @@ import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Swi
 import { api, ApiError } from "../lib/api";
 import { isTelegramLink, telegramLabel } from "../lib/telegram";
 import type { TelegramStatus } from "../lib/types";
-import { type, useTheme } from "../theme";
-import { Icon } from "./Icon";
+import { font, type, useTheme } from "../theme";
+import { RowValue, SettingRow, StatusChip } from "./SettingRow";
 import { Button, Card } from "./ui";
 
 export function TelegramSection() {
@@ -81,20 +81,14 @@ export function TelegramSection() {
 
   return (
     <Card style={styles.card}>
-      <View style={styles.head}>
-        <Icon name="send" size={19} color={p.ink2} />
-        <Text style={[type.body, { color: p.ink, flex: 1 }]}>Telegram</Text>
-        <Text style={[type.callout, { color: linked ? p.accent : p.ink3 }]} numberOfLines={1}>
-          {telegramLabel(status)}
-        </Text>
-      </View>
+      <SettingRow icon="send" label="Telegram" right={linked ? <StatusChip label={telegramLabel(status)} /> : <RowValue value={telegramLabel(status)} />} />
 
       {linked ? (
         <>
           <View style={[styles.separator, { backgroundColor: p.line }]} />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={[type.body, { color: p.ink }]}>Rappels sur Telegram</Text>
+              <Text style={[styles.label, { color: p.ink }]}>Rappels sur Telegram</Text>
               <Text style={[type.footnote, { color: p.ink2 }]}>To-do du matin, anniversaires, colis</Text>
             </View>
             <Switch
@@ -109,7 +103,7 @@ export function TelegramSection() {
           </View>
           <View style={[styles.separator, { backgroundColor: p.line }]} />
           <Pressable onPress={unlink} disabled={busy === "unlink"} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-            <Text style={[type.body, { color: p.danger, flex: 1 }]}>Délier Telegram</Text>
+            <Text style={[styles.label, { color: p.danger, flex: 1 }]}>Délier Telegram</Text>
             {busy === "unlink" ? <ActivityIndicator size="small" color={p.ink3} /> : null}
           </Pressable>
         </>
@@ -126,10 +120,10 @@ export function TelegramSection() {
 }
 
 const styles = StyleSheet.create({
-  card: { paddingVertical: 12, paddingHorizontal: 16, marginBottom: 24 },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 36 },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 31, marginVertical: 4 },
+  card: { paddingTop: 0, paddingBottom: 12, paddingHorizontal: 16, marginBottom: 24 },
+  separator: { height: StyleSheet.hairlineWidth },
+  label: { fontFamily: font.medium, fontSize: 15 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingLeft: 31 },
-  hint: { marginTop: 8, marginLeft: 31 },
+  hint: { marginLeft: 31 },
   button: { marginTop: 12 },
 });

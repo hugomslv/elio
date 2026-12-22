@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   birthdayBadge,
+  birthdayParts,
   daysUntilBirthday,
   formatDuration,
   frenchDate,
   frenchDayMonth,
+  frenchShortDayMonth,
   frenchShortDate,
   initials,
   localIsoDate,
@@ -105,5 +107,34 @@ describe("frenchShortDate", () => {
     expect(frenchShortDate("2027-01-11")).toBe("Lundi 11 janv.");
     expect(frenchShortDate("2026-12-01")).toBe("Mardi 1er déc.");
     expect(frenchShortDate("2027-05-21")).toBe("Vendredi 21 mai");
+  });
+});
+
+describe("anniversaires sans année (« MM-JJ »)", () => {
+  it("se lisent comme les dates complètes", () => {
+    expect(birthdayParts("01-23")).toEqual({ year: null, month: 1, day: 23 });
+    expect(birthdayParts("2004-01-23")).toEqual({ year: 2004, month: 1, day: 23 });
+    expect(birthdayParts("bientôt")).toBeNull();
+    expect(frenchDayMonth("03-09")).toBe("9 mars");
+    expect(frenchShortDayMonth("2004-01-23")).toBe("23 janv.");
+    expect(daysUntilBirthday("01-23", "2027-01-11")).toBe(12);
+    expect(daysUntilBirthday("n'importe quoi", "2027-01-11")).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
+describe("anniversaires : dates impossibles et 29 février", () => {
+  it("refuse un mois ou un jour hors limites", () => {
+    expect(birthdayParts("13-01")).toBeNull();
+    expect(birthdayParts("2004-00-10")).toBeNull();
+    expect(birthdayParts("04-31")).toBeNull();
+    expect(birthdayParts("02-30")).toBeNull();
+    expect(frenchDayMonth("13-01")).toBe("13-01");
+    expect(daysUntilBirthday("2004-04-31", "2027-01-11")).toBe(Number.POSITIVE_INFINITY);
+  });
+  it("garde le 29 février, fêté le 28 les années non bissextiles", () => {
+    expect(birthdayParts("02-29")).toEqual({ year: null, month: 2, day: 29 });
+    expect(daysUntilBirthday("02-29", "2027-02-27")).toBe(1);
+    expect(daysUntilBirthday("2004-02-29", "2028-02-28")).toBe(1);
+    expect(daysUntilBirthday("02-29", "2027-03-01")).toBe(365);
   });
 });

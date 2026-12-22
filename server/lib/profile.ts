@@ -1,6 +1,7 @@
 // Réglages modifiables par l'utilisateur : validation des changements et vue renvoyée aux apps.
 
 import { z } from "zod";
+import { hasAccess, PRICING, TRIAL_DAYS } from "./billing-core";
 import type { Profile } from "./db";
 import { googleStatus } from "./googleToken";
 import { DEFAULT_SETTINGS, type Settings } from "./planner";
@@ -73,7 +74,7 @@ export function firstIssue(err: z.ZodError): string {
 }
 
 /** Ce que les apps voient du profil. Jamais le refresh token Google. */
-export function profileView(p: Profile, email: string | null) {
+export function profileView(p: Profile, email: string | null, now = Date.now()) {
   const google = googleStatus(p.google_refresh_token);
   return {
     firstName: p.first_name,
@@ -86,5 +87,15 @@ export function profileView(p: Profile, email: string | null) {
     hyperplanningConnected: !!p.hyperplanning_url,
     onboarded: !!p.onboarded_at,
     settings: mergeSettings(p.settings),
+    /** Abonnement, pour la carte des réglages et l'écran Abonnement de l'app (ELIO-46). Aucun identifiant Stripe. */
+    subscription: {
+      status: p.subscription_status,
+      plan: p.subscription_plan,
+      trialEndsAt: p.trial_ends_at,
+      currentPeriodEnd: p.current_period_end,
+      access: hasAccess(p, now),
+    },
+    /** Tarifs du site (CHF), même source que la page /prix : l'app n'en garde aucun en dur. */
+    pricing: { monthly: PRICING.monthly.amount, yearly: PRICING.yearly.amount, trialDays: TRIAL_DAYS },
   };
 }

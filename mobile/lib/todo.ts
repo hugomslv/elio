@@ -1,8 +1,8 @@
 // La to-do de l'écran Aujourd'hui (cœur de l'app) : les tâches du jour, plus les colis qui arrivent
 // et les réponses de mail à valider, pour tout voir au même endroit.
 
-import { daysUntil, deliveryLabel } from "./mailFormat";
-import type { MailDraft, Parcel, PlanTask } from "./types";
+import { countLabel, daysUntil, deliveryLabel } from "./mailFormat";
+import type { MailDraft, MailOverview, Parcel, PlanTask } from "./types";
 
 export type TodoItem =
   | { kind: "task"; key: string; id: string; title: string; right: string; done: boolean }
@@ -43,4 +43,23 @@ export function buildTodo(tasks: PlanTask[], parcels: Parcel[], drafts: MailDraf
 export function todoCount(items: TodoItem[]): { done: number; total: number; ratio: number } {
   const done = items.filter((i) => i.done).length;
   return { done, total: items.length, ratio: items.length ? done / items.length : 0 };
+}
+
+/**
+ * Ligne du raccourci Courrier d'Aujourd'hui : « 2 réponses à valider · 1 colis demain ».
+ * Seuls les colis de la to-do comptent ; un colis seul dit quand il arrive.
+ */
+export function mailSummary(gmail: boolean, mail: Pick<MailOverview, "drafts" | "parcels"> | null, today: string): string {
+  if (!gmail) return "Connecte Gmail : colis et mails dans ta to-do";
+  if (!mail) return "Mails et colis";
+  const parcels = mail.parcels.filter((p) => parcelInTodo(p, today));
+  const parts = [
+    mail.drafts.length ? countLabel(mail.drafts.length, "réponse à valider", "réponses à valider") : null,
+    parcels.length === 1
+      ? `1 colis ${deliveryLabel(parcels[0], today).toLowerCase()}`
+      : parcels.length
+        ? countLabel(parcels.length, "colis", "colis")
+        : null,
+  ];
+  return parts.filter(Boolean).join(" · ") || "Rien d'important dans tes mails";
 }

@@ -4,6 +4,7 @@ import {
   base64ToBytes,
   findPerson,
   linkIcon,
+  linkTag,
   memoryDateLabel,
   mentionSegments,
   removeIdea,
@@ -81,5 +82,13 @@ describe("base64ToBytes", () => {
       expect([...base64ToBytes(b64)]).toEqual(bytes);
       expect([...base64ToBytes(b64.replace(/=+$/, ""))]).toEqual(bytes);
     }
+  });
+});
+
+describe("linkTag", () => {
+  it("nomme le réseau, ou le site", () => {
+    expect(linkTag({ kind: "tiktok", url: "https://www.tiktok.com/@a/video/1", siteName: "TikTok" })).toBe("TIKTOK");
+    expect(linkTag({ kind: "other", url: "https://www.galaxus.ch/fr/s1/product/1", siteName: null })).toBe("GALAXUS.CH");
+    expect(linkTag({ kind: "other", url: "https://exemple.ch", siteName: "Le Temps" })).toBe("LE TEMPS");
   });
 });

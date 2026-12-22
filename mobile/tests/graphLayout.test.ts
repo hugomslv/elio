@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  filterGraph,
   fitTransform,
   graphBounds,
   hitTest,
@@ -44,8 +43,8 @@ describe("seededRandom", () => {
 });
 
 describe("nodeRadius", () => {
-  it("personnes plus grosses que les notes, grossit avec les liens, plafonné", () => {
-    expect(nodeRadius({ type: "person", weight: 0 })).toBeGreaterThan(nodeRadius({ type: "note", weight: 12 }));
+  it("personnes plus grosses que les notes à liens égaux, grossit avec les liens, plafonné", () => {
+    expect(nodeRadius({ type: "person", weight: 3 })).toBeGreaterThan(nodeRadius({ type: "note", weight: 3 }));
     expect(nodeRadius({ type: "note", weight: 3 })).toBeGreaterThan(nodeRadius({ type: "note", weight: 0 }));
     expect(nodeRadius({ type: "note", weight: 100 })).toBe(nodeRadius({ type: "note", weight: 12 }));
   });
@@ -143,27 +142,17 @@ describe("layoutIterations", () => {
   });
 });
 
-describe("filterGraph", () => {
-  const graph = {
-    nodes: [
-      { id: "p1", type: "person" as const, weight: 2 },
-      { id: "p2", type: "person" as const, weight: 1 },
-      { id: "n1", type: "note" as const, weight: 1 },
-    ],
-    edges: [
-      { from: "p1", to: "p2" },
-      { from: "n1", to: "p1" },
-    ],
-  };
-  it("garde tout par défaut", () => {
-    expect(filterGraph(graph, "all")).toBe(graph);
-  });
-  it("ne garde que les personnes et leurs liens", () => {
-    const g = filterGraph(graph, "person");
-    expect(g.nodes.map((n) => n.id)).toEqual(["p1", "p2"]);
-    expect(g.edges).toEqual([{ from: "p1", to: "p2" }]);
-  });
-  it("ne garde que les notes", () => {
-    expect(filterGraph(graph, "note")).toEqual({ nodes: [graph.nodes[2]], edges: [] });
+describe("layoutGraph avec ancres", () => {
+  it("rassemble chaque nœud près de l'ancre de son groupe", () => {
+    const anchors = new Map([
+      ["lea", { x: -200, y: 0 }],
+      ["tom", { x: -200, y: 0 }],
+      ["n1", { x: 200, y: 0 }],
+      ["n2", { x: 200, y: 0 }],
+    ]);
+    const plain = layoutGraph(nodes, edges);
+    const grouped = layoutGraph(nodes, edges, { anchors });
+    const gap = (pos: Map<string, { x: number; y: number }>) => pos.get("n1")!.x - pos.get("lea")!.x;
+    expect(gap(grouped)).toBeGreaterThan(gap(plain));
   });
 });

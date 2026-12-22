@@ -11,10 +11,10 @@ export type LayoutEdge = { from: string; to: string };
 export const MIN_ZOOM = 0.3;
 export const MAX_ZOOM = 4;
 
-/** Rayon d'un nœud : les personnes sont des avatars, les notes de petits ronds ; les deux grossissent avec les liens. */
+/** Rayon d'un nœud (maquette v2 : des points pleins) : une personne un peu plus grosse qu'une note, les deux grossissent avec les liens. */
 export function nodeRadius(node: Pick<LayoutNode, "type" | "weight">): number {
   const w = Math.min(Math.max(node.weight, 0), 12);
-  return node.type === "person" ? 15 + w * 1.1 : 5 + w * 0.7;
+  return node.type === "person" ? 7 + w * 0.5 : 5 + w * 0.4;
 }
 
 /** Générateur pseudo-aléatoire à graine (mulberry32) : la disposition ne change pas d'une ouverture à l'autre. */
@@ -51,18 +51,24 @@ export function layoutIterations(n: number): number {
  * - les nœuds se repoussent (plus fort pour les gros),
  * - les arêtes sont des ressorts dont la longueur tient compte des rayons,
  * - une gravité douce ramène tout vers le centre (les notes isolées ne s'enfuient pas),
+ *   ou vers l'ancre de son groupe quand `anchors` est donné (les groupes se rassemblent),
  * - le pas diminue à chaque tour (refroidissement), puis une passe écarte les nœuds qui se chevauchent.
  * Positions centrées sur (0, 0).
  */
 export function layoutGraph(
   nodes: LayoutNode[],
   edges: LayoutEdge[],
-  { iterations = layoutIterations(nodes.length), seed = 42 }: { iterations?: number; seed?: number } = {},
+  {
+    iterations = layoutIterations(nodes.length),
+    seed = 42,
+    anchors,
+  }: { iterations?: number; seed?: number; anchors?: Map<string, Point> } = {},
 ): Map<string, Point> {
   const n = nodes.length;
   const rand = seededRandom(seed);
   const index = new Map(nodes.map((node, i) => [node.id, i]));
   const radii = nodes.map(nodeRadius);
+  const pulls = nodes.map((node) => anchors?.get(node.id) ?? { x: 0, y: 0 });
   // Départ en spirale de tournesol, légèrement bruitée : bien réparti, sans symétrie parfaite.
   const xs = nodes.map((_, i) => 28 * Math.sqrt(i + 0.5) * Math.cos(i * GOLDEN_ANGLE) + (rand() - 0.5) * 8);
   const ys = nodes.map((_, i) => 28 * Math.sqrt(i + 0.5) * Math.sin(i * GOLDEN_ANGLE) + (rand() - 0.5) * 8);
@@ -112,8 +118,8 @@ export function layoutGraph(
 
     const maxStep = 14 * alpha + 0.5;
     for (let i = 0; i < n; i++) {
-      fx[i] -= xs[i] * 0.015;
-      fy[i] -= ys[i] * 0.015;
+      fx[i] -= (xs[i] - pulls[i].x) * 0.015;
+      fy[i] -= (ys[i] - pulls[i].y) * 0.015;
       const len = Math.sqrt(fx[i] * fx[i] + fy[i] * fy[i]);
       const step = len > maxStep ? maxStep / len : 1;
       xs[i] += fx[i] * step;
@@ -207,17 +213,4 @@ export function hitTest(
     }
   }
   return best;
-}
-
-export type GraphFilter = "all" | "person" | "note";
-
-/** Ne garde que les personnes ou que les notes (et les liens entre elles) ; « all » garde tout. */
-export function filterGraph<N extends LayoutNode, E extends LayoutEdge>(
-  graph: { nodes: N[]; edges: E[] },
-  filter: GraphFilter,
-): { nodes: N[]; edges: E[] } {
-  if (filter === "all") return graph;
-  const nodes = graph.nodes.filter((n) => n.type === filter);
-  const ids = new Set(nodes.map((n) => n.id));
-  return { nodes, edges: graph.edges.filter((e) => ids.has(e.from) && ids.has(e.to)) };
 }

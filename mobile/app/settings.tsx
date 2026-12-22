@@ -359,7 +359,6 @@ export default function SettingsScreen() {
 
       {profile ? <GmailSection /> : null}
 
-      <SectionLabel>Messages</SectionLabel>
       <TelegramSection />
 
       <SectionLabel>Compte</SectionLabel>

@@ -98,7 +98,8 @@ export type Profile = {
 };
 
 /** Chat Telegram relié au compte (GET /api/telegram, ELIO-19b). */
-export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean };
+/** `available` : le serveur a un bot (absent d'un ancien serveur). */
+export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean; available?: boolean };
 
 /** Agendas qu'Elio sait lire et remplir (ELIO-26). */
 export type CalendarProvider = "google" | "icloud" | "outlook" | "iphone";

@@ -184,7 +184,7 @@ vi.stubGlobal(
 );
 
 const { handleWebhook } = await import("@/lib/telegramWebhook");
-const { issueLinkUrl, notifyTelegram, telegramStatus } = await import("@/lib/telegram");
+const { issueLinkUrl, notifyTelegram, telegramAvailable, telegramStatus } = await import("@/lib/telegram");
 
 const SECRET = "secret_de_test";
 let nextUpdate = 100;
@@ -243,7 +243,7 @@ describe("webhook Telegram", () => {
 
     await deliver(text(`/start ${token}`));
     expect(replies()).toEqual([TEXTS.linked]);
-    expect(await telegramStatus("u1")).toEqual({ linked: true, username: "joe", notify: false });
+    expect(await telegramStatus("u1")).toEqual({ linked: true, username: "joe", notify: false, available: true });
 
     // Le même lien ne sert pas deux fois (ex. pour un autre chat).
     await deliver(text(`/start ${token}`, { chat: { id: 99, type: "private" } }));
@@ -252,7 +252,7 @@ describe("webhook Telegram", () => {
 
     await deliver(text("/stop"));
     expect(replies().at(-1)).toBe(TEXTS.unlinked);
-    expect(await telegramStatus("u1")).toEqual({ linked: false, username: null, notify: false });
+    expect(await telegramStatus("u1")).toEqual({ linked: false, username: null, notify: false, available: true });
   });
 
   it("ne fait jamais passer un chat déjà relié à un autre compte", async () => {
@@ -271,7 +271,7 @@ describe("webhook Telegram", () => {
     const { url } = await issueLinkUrl("u1");
     await deliver(text(`/start ${new URL(url).searchParams.get("start")}`));
     expect(replies()).toEqual([TEXTS.linked]);
-    expect(await telegramStatus("u1")).toEqual({ linked: true, username: "joe", notify: true });
+    expect(await telegramStatus("u1")).toEqual({ linked: true, username: "joe", notify: true, available: true });
   });
 
   it("prévient la personne si le traitement différé échoue avant Elio", async () => {
@@ -354,5 +354,13 @@ describe("webhook Telegram", () => {
       expect(await notifyTelegram("u1", "Ta journée", "Sport à 18h")).toBe(0);
       expect(store.tables.telegram_links).toHaveLength(0);
     });
+  });
+});
+
+describe("telegramAvailable", () => {
+  it("demande le jeton du bot et le secret du webhook", () => {
+    expect(telegramAvailable({})).toBe(false);
+    expect(telegramAvailable({ TELEGRAM_BOT_TOKEN: "t" })).toBe(false);
+    expect(telegramAvailable({ TELEGRAM_BOT_TOKEN: "t", TELEGRAM_WEBHOOK_SECRET: "s" })).toBe(true);
   });
 });

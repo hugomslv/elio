@@ -4,7 +4,20 @@
 import type { CalendarBusy } from "./calendars/types";
 import type { TaskRow } from "./db";
 import { HISTORY_CLOSE, HISTORY_OPEN, stripTags } from "./interpret";
+import { SHARED_CLOSE, SHARED_OPEN } from "./share-core";
 import { humanSlot, msToLocal } from "./time";
+
+/** Longueur max d'un titre montré à Claude. */
+const MAX_TITLE_CHARS = 120;
+
+/**
+ * Un titre de tâche ou d'événement, tel que montré à Claude : une seule ligne, sans nos balises, coupé.
+ * Un événement d'agenda peut venir d'une invitation écrite par n'importe qui : son titre ne doit pas pouvoir
+ * ouvrir une fausse ligne de contexte (« - [E3] … ») ni se faire passer pour une balise.
+ */
+export function safeTitle(title: string): string {
+  return cut(stripTags(title).replace(/<<<|>>>/g, "").replace(/\s+/g, " ").trim(), MAX_TITLE_CHARS) || "(sans titre)";
+}
 
 /** Un élément que l'utilisateur peut déplacer, modifier ou annuler, désigné à Claude par sa réf. (T1, E2…). */
 export type Target = { ref: string; kind: "task"; task: TaskRow } | { ref: string; kind: "event"; event: CalendarBusy };
@@ -31,8 +44,9 @@ export function buildTargets(tasks: TaskRow[], busy: CalendarBusy[], now: number
 
 /** « Réviser » (prévue lundi 22 décembre à 10 h) : pour les questions et les confirmations. */
 export function targetLabel(t: Target): string {
-  if (t.kind === "event") return `« ${t.event.title} » (${humanSlot(t.event.start)})`;
-  return t.task.scheduled_start ? `« ${t.task.title} » (prévue ${humanSlot(Date.parse(t.task.scheduled_start))})` : `« ${t.task.title} »`;
+  if (t.kind === "event") return `« ${safeTitle(t.event.title)} » (${humanSlot(t.event.start)})`;
+  const title = safeTitle(t.task.title);
+  return t.task.scheduled_start ? `« ${title} » (prévue ${humanSlot(Date.parse(t.task.scheduled_start))})` : `« ${title} »`;
 }
 
 /** Les tâches ouvertes avec leur réf., pour le contexte. */
@@ -45,7 +59,7 @@ export function tasksBlock(targets: Targets): string {
       `${x.duration_min} min`,
       x.deadline ? `avant le ${x.deadline}` : "",
     ].filter(Boolean);
-    return [`- [${t.ref}] ${x.title} (${details.join(", ")})`];
+    return [`- [${t.ref}] ${safeTitle(x.title)} (${details.join(", ")})`];
   });
   return `Tâches ouvertes :\n${lines.join("\n") || "aucune"}`;
 }
@@ -62,7 +76,7 @@ export function agendaBlock(targets: Targets, busy: CalendarBusy[], now: number,
     const ref = b.kind === "flexible" ? taskRef.get(b.id) : refOf.get(b);
     const what =
       b.kind === "school" ? "cours" : b.kind === "flexible" ? "tâche flexible" : b.elioEventId ? "rendez-vous créé par Elio" : "événement de son agenda, pas créé par Elio";
-    return `- ${humanSlot(b.start)} : ${ref ? `[${ref}] ` : ""}${b.title} (${what})`;
+    return `- ${humanSlot(b.start)} : ${ref ? `[${ref}] ` : ""}${safeTitle(b.title)} (${what})`;
   };
   const sorted = [...busy].sort((a, b) => a.start - b.start);
   const soon = sorted.filter((b) => b.end > now && b.start < until).map(line);
@@ -83,7 +97,21 @@ export const HISTORY_WINDOW_MS = 24 * 3_600_000;
 const MAX_MESSAGE_CHARS = 600;
 const MAX_HISTORY_CHARS = 4000;
 
-const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+function cut(s: string, max: number): string {
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
+
+/**
+ * Un contenu partagé (ELIO-19) a été écrit par d'autres : dans l'historique, il n'en reste que la mention, pas le
+ * texte, pour qu'il ne puisse pas guider Claude au message suivant (« oui », « fais-le »).
+ */
+export function redactShared(text: string): string {
+  const open = text.indexOf(SHARED_OPEN);
+  if (open < 0) return text;
+  const close = text.indexOf(SHARED_CLOSE, open);
+  const rest = close < 0 ? "" : text.slice(close + SHARED_CLOSE.length);
+  return `${text.slice(0, open)}(contenu partagé, écrit par d'autres, non repris)${rest}`;
+}
 
 /**
  * L'historique pour Claude, du plus ancien au plus récent, entre balises. Les messages les plus anciens
@@ -93,7 +121,7 @@ export function historyBlock(messages: HistoryMessage[]): string {
   const lines: string[] = [];
   let size = 0;
   for (const m of [...messages].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
-    const text = cut(stripTags(m.text).replace(/\s+/g, " ").trim(), MAX_MESSAGE_CHARS);
+    const text = cut(stripTags(redactShared(m.text)).replace(/\s+/g, " ").trim(), MAX_MESSAGE_CHARS);
     if (!text) continue;
     const line = `${m.role === "user" ? "Utilisateur" : "Elio"} (${msToLocal(Date.parse(m.created_at)).time}) : ${text}`;
     if (size + line.length > MAX_HISTORY_CHARS) break;

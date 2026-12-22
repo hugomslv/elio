@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { birthdayCountdown, birthdayIn, findByName, groupsOf, nextBirthday, personHeroMeta, personSubtitle, relationPhrase, upcomingAge } from "../lib/peopleView";
+import { birthdayCountdown, birthdayIn, deletePersonText, findByName, groupsOf, nextBirthday, personHeroMeta, personSubtitle, relationPhrase, upcomingAge } from "../lib/peopleView";
 
 describe("groupsOf", () => {
   it("liste les groupes une fois, triés", () => {
@@ -111,5 +111,12 @@ describe("upcomingAge et 29 février", () => {
   });
   it("une année de naissance future ne donne pas d'âge", () => {
     expect(upcomingAge("2030-05-01", "2027-01-11")).toBeNull();
+  });
+});
+
+describe("deletePersonText", () => {
+  it("prévient que l'import des Contacts peut recréer une fiche avec anniversaire", () => {
+    expect(deletePersonText({ birthday: "03-12" })).toContain("réimportes");
+    expect(deletePersonText({ birthday: null })).not.toContain("réimportes");
   });
 });

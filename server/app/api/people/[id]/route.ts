@@ -1,7 +1,7 @@
 import { HttpError, route } from "@/lib/api";
 import { getPerson, idFromUrl } from "@/lib/notes";
 import { personPatchInput, readBody } from "@/lib/peopleMedia-core";
-import { setIdeas, setRelation } from "@/lib/peopleMedia";
+import { deletePerson, setIdeas, setRelation } from "@/lib/peopleMedia";
 import { withRelation } from "@/lib/relation";
 
 /** La fiche (avec relationToMe), les notes qui la mentionnent et les personnes liées. */
@@ -33,4 +33,11 @@ export const PATCH = route(async (ctx, req) => {
     out.gift_ideas = ideas;
   }
   return out;
+});
+
+/** Supprime la fiche avec ses photos (Storage compris), ses souvenirs et ses liens. Les notes qui la citent restent. */
+export const DELETE = route(async (ctx, req) => {
+  const id = idFromUrl(req);
+  if (!id || !(await deletePerson(ctx, id))) throw new HttpError(404, "personne introuvable");
+  return { ok: true };
 });

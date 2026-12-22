@@ -49,6 +49,34 @@ export function photoMetaOk(info: { size?: unknown; contentType?: unknown }): bo
   return info.contentType === "image/jpeg" && Number.isFinite(size) && size > 0 && size <= MAX_PHOTO_BYTES;
 }
 
+// ---------- Parcours et suppression de fichiers ----------
+
+/** Le Storage refuse les listes trop longues d'un coup. */
+export const REMOVE_BATCH = 100;
+
+export type StorageEntry = { name: string; id: string | null };
+
+/**
+ * Tous les fichiers sous `prefix`, sous-dossiers compris (le Storage ne liste qu'un niveau à la fois ;
+ * un dossier a un id null). Pur : `list` est passé en paramètre.
+ */
+export async function listTree(
+  prefix: string,
+  list: (path: string, offset: number) => Promise<StorageEntry[]>,
+  pageSize = 1000,
+): Promise<string[]> {
+  const out: string[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await list(prefix, offset);
+    for (const entry of page) {
+      const path = `${prefix}/${entry.name}`;
+      if (entry.id) out.push(path);
+      else out.push(...(await listTree(path, list, pageSize)));
+    }
+    if (page.length < pageSize) return out;
+  }
+}
+
 // ---------- Validation des corps de requête ----------
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date AAAA-MM-JJ");

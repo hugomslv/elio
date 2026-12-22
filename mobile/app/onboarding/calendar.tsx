@@ -12,7 +12,7 @@ import { IphoneSection } from "../../components/IphoneSection";
 import { goToNextStep, OnboardingFrame } from "../../components/Onboarding";
 import { Button } from "../../components/ui";
 import { ApiError } from "../../lib/api";
-import { useGoogleConnect } from "../../lib/google";
+import { useGoogleAvailable, useGoogleConnect } from "../../lib/google";
 import { useProfile } from "../../lib/profile";
 import { useToday } from "../../lib/today";
 import { glass, radius, type, useTheme } from "../../theme";
@@ -26,6 +26,7 @@ export default function CalendarStep() {
     refreshToday();
   }, [refresh, refreshToday]);
   const google = useGoogleConnect(onGoogleDone);
+  const googleOk = useGoogleAvailable() === true;
   const reduceMotion = useReducedMotion();
   const [icalOpen, setIcalOpen] = useState(false);
   const [url, setUrl] = useState("");
@@ -69,6 +70,8 @@ export default function CalendarStep() {
     >
       <IphoneSection />
 
+      {/* Google : seulement si le serveur a ses clés (ou s'il est déjà relié). */}
+      {connected || googleOk ? (
       <View style={[styles.google, glass(p)]}>
         <Icon name="cal" size={20} color={p.accent} />
         <View style={{ flex: 1 }}>
@@ -85,6 +88,7 @@ export default function CalendarStep() {
           <Button label="Relier" onPress={google.connect} busy={google.busy} small kind="glass" accessibilityLabel="Relier Google Agenda" />
         )}
       </View>
+      ) : null}
 
       {/* iCloud et Outlook : n'apparaissent que si le serveur les propose. */}
       <View style={styles.others}>

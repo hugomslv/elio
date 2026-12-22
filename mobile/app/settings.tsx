@@ -20,7 +20,7 @@ import { TelegramSection } from "../components/TelegramSection";
 import { Button, Card, Divider, ErrorBanner, Header, IconButton, SectionLabel } from "../components/ui";
 import { openPrivacy, useAiConsent } from "../lib/aiConsent";
 import { ApiError } from "../lib/api";
-import { useGoogleConnect } from "../lib/google";
+import { useGoogleAvailable, useGoogleConnect } from "../lib/google";
 import { signOutAndForgetDevice } from "../lib/pushDevice";
 import { cleanFirstName, nearestSlot, rhythmIssue, timeSlots, type ProfileChanges } from "../lib/onboarding";
 import { useProfile } from "../lib/profile";
@@ -211,6 +211,7 @@ function GmailSection() {
   const gmail = useGoogleConnect(refresh, { gmail: true });
   const [cutting, setCutting] = useState(false);
   const connected = profile?.gmailConnected;
+  const googleOk = useGoogleAvailable();
 
   const cut = () =>
     Alert.alert(
@@ -234,6 +235,9 @@ function GmailSection() {
         },
       ],
     );
+
+  // Serveur sans les clés Google : la connexion échouerait, on ne la propose pas.
+  if (!connected && googleOk === false) return null;
 
   return (
     <>

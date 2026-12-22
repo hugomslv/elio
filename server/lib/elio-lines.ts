@@ -61,7 +61,7 @@ export const chatEntries = (access: Access): readonly ChatEntry[] => [
   { id: "elio", q: "Tu fais quoi ?", a: "Tu me parles en vrac, je range. Les rendez-vous vont dans ton Google Agenda, les tâches dans un trou de ta semaine, et je retiens ce que tu me dis sur tes proches." },
   { id: "quand", q: "Je peux t'avoir quand ?", a: access === "app" ? "Maintenant ! Je suis prêt, il te faut juste un iPhone." : "Bientôt. Je suis pas encore ouvert au public, mon app iPhone est en préparation." },
   { id: "horaire", q: "Tu connais HyperPlanning ?", a: "Oui, si ton école autorise l'export iCal. Tu me colles ton lien une fois et je tiens compte de tes cours." },
-  { id: "deplacer", q: "Tu touches à mes rendez-vous ?", a: "Jamais. Je bouge seulement ce qui est flexible, comme une révision ou des courses. Tes cours et tes rendez-vous restent où ils sont." },
+  { id: "deplacer", q: "Tu touches à mes rendez-vous ?", a: "Pas sans que tu me le demandes. Je décale seulement ce qui est flexible, comme une révision ou des courses." },
   { id: "prix", q: "Tu coûtes combien ?", a: "Mon prix n'est pas encore fixé." },
   { id: "donnees", q: "Et mes données ?", a: "Elles servent à faire marcher ton assistant. Elles ne sont ni vendues ni utilisées pour de la pub. Tes messages sont analysés par Claude, l'IA d'Anthropic." },
 ];

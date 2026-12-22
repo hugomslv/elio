@@ -14,7 +14,7 @@ import { Icon, type IconName } from "../components/Icon";
 import { Button, Card, Chip, ErrorBanner, IconButton, SectionLabel, Title } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import { localIsoDate } from "../lib/format";
-import { useGoogleConnect } from "../lib/google";
+import { useGoogleAvailable, useGoogleConnect } from "../lib/google";
 import {
   deliveryLabel,
   draftPreview,
@@ -65,6 +65,22 @@ function ConnectGmail({ onDone }: { onDone: () => void }) {
       <Button label="Connecter Gmail" onPress={connect} busy={busy} />
       <Text style={[type.footnote, { color: p.ink3, textAlign: "center", marginTop: 12 }]}>
         Elio ne modifie rien dans ta boîte et n'envoie jamais un mail sans ton accord.
+      </Text>
+    </Card>
+  );
+}
+
+/** Serveur sans les clés Google : pas de bouton qui échouerait, juste ce qui arrive. */
+function GmailSoon() {
+  const p = useTheme();
+  return (
+    <Card style={styles.connect}>
+      <View style={[styles.connectIcon, { borderColor: p.edge }]}>
+        <Icon name="mail" size={26} color={p.accent} />
+      </View>
+      <Text style={[type.title, { color: p.ink, textAlign: "center" }]}>Tes mails, bientôt</Text>
+      <Text style={[type.callout, { color: p.ink2, textAlign: "center", marginTop: 6 }]}>
+        La connexion à Gmail n'est pas encore ouverte. Elio te le dira ici dès qu'elle l'est.
       </Text>
     </Card>
   );
@@ -325,6 +341,7 @@ export default function MailScreen() {
   const draftGone = (id: string) => setData((d) => (d ? { ...d, drafts: d.drafts.filter((x) => x.id !== id) } : d));
 
   const connected = data?.connected ?? profile?.gmailConnected;
+  const googleOk = useGoogleAvailable();
   const nothing = data?.connected && !data.parcels.length && !data.important.length && !data.drafts.length;
   const eyebrow = data?.connected
     ? mailEyebrow({ drafts: data.drafts.length, parcels: data.parcels.length, important: data.important.length })
@@ -350,7 +367,7 @@ export default function MailScreen() {
 
       {!data && !error ? <Skeleton variant="person" rows={3} /> : null}
 
-      {data && !connected ? <ConnectGmail onDone={onConnected} /> : null}
+      {data && !connected ? googleOk === false ? <GmailSoon /> : <ConnectGmail onDone={onConnected} /> : null}
 
       {data?.drafts.length ? (
         <>

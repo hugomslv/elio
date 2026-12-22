@@ -110,7 +110,7 @@ export type CalendarsStatus = {
   accounts: { provider: Exclude<CalendarProvider, "google">; account: string | null; primary: boolean }[];
   hyperplanningConnected: boolean;
   /** Ce que le serveur sait relier (clés présentes). */
-  available: { icloud: boolean; outlook: boolean; iphone?: boolean };
+  available: { google?: boolean; icloud: boolean; outlook: boolean; iphone?: boolean };
 };
 
 /** Corps de PATCH /api/profile : tout est facultatif, on n'envoie que ce qui change. */

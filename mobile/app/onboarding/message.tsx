@@ -8,6 +8,7 @@ import { ElioMascot } from "../../components/ElioMascot";
 import { Icon, type IconName } from "../../components/Icon";
 import { OnboardingFrame } from "../../components/Onboarding";
 import { useChat } from "../../lib/chat";
+import { savedText } from "../../lib/heard";
 import { FIRST_MESSAGE_MAX, firstMessageIssue, firstMessageMood, recapSubtitle, recapTitle } from "../../lib/onboarding";
 import { useProfile } from "../../lib/profile";
 import type { SavedItem } from "../../lib/shareLogic";
@@ -70,12 +71,12 @@ export default function FirstMessageStep() {
                 entering={reduceMotion ? undefined : FadeInDown.delay(i * 120).duration(320)}
                 style={[styles.item, glass(p)]}
                 accessible
-                accessibilityLabel={`${look.label} : ${item.label}`}
+                accessibilityLabel={`${look.label} : ${savedText(item)}`}
               >
                 <Icon name={look.icon} size={18} color={look.tint(p)} />
                 <View style={{ flex: 1 }}>
                   <Text style={[type.eyebrow, { color: p.ink3, fontSize: 10.5 }]}>{look.label}</Text>
-                  <Text style={[type.subhead, { color: p.ink, marginTop: 2 }]}>{item.label}</Text>
+                  <Text style={[type.subhead, { color: p.ink, marginTop: 2 }]}>{savedText(item)}</Text>
                 </View>
               </Animated.View>
             );

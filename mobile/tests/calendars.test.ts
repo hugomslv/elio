@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import { googleAvailable,
   accountOf,
   calendarOutcome,
   calendarOutcomeMessage,
@@ -62,5 +62,25 @@ describe("retour de la connexion Outlook", () => {
     expect(isOutlookStartLink("https://evil.example/api/microsoft/start?t=abc", api)).toBe(false);
     expect(isOutlookStartLink("https://elio.vercel.app/api/microsoft/start", api)).toBe(false);
     expect(isOutlookStartLink("pas une url", api)).toBe(false);
+  });
+});
+
+describe("googleAvailable", () => {
+  const status = (google?: boolean): CalendarsStatus => ({
+    primary: null,
+    google: { connected: false },
+    accounts: [],
+    hyperplanningConnected: false,
+    available: { google, icloud: false, outlook: false },
+  });
+  it("suit le serveur", () => {
+    expect(googleAvailable(status(false))).toBe(false);
+    expect(googleAvailable(status(true))).toBe(true);
+  });
+  it("ne sait pas encore sans réponse", () => {
+    expect(googleAvailable(null)).toBeNull();
+  });
+  it("propose Google avec un serveur plus ancien, sans le champ", () => {
+    expect(googleAvailable(status(undefined))).toBe(true);
   });
 });

@@ -82,3 +82,12 @@ export function isOutlookStartLink(url: string, apiUrl: string): boolean {
     return false;
   }
 }
+
+/**
+ * Le serveur sait-il relier Google (clés présentes) ? `null` tant qu'on ne sait pas : on n'affiche pas encore
+ * le bouton, pour ne pas proposer une connexion qui échouerait. Un serveur plus ancien, sans le champ, le propose.
+ */
+export function googleAvailable(status: CalendarsStatus | null | undefined): boolean | null {
+  if (!status) return null;
+  return status.available.google ?? true;
+}

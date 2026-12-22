@@ -15,7 +15,7 @@ const MOMENTS = [
   { time: "Le matin", text: "ta to-do du jour, dans l'ordre" },
   { time: "Dans la journée", text: "10 min avant, puis pour savoir si c'est fait" },
   { time: "Le soir", text: "le bilan, et ce qui glisse à demain" },
-  { time: "Avant un anniversaire", text: "un rappel, avec des idées de cadeau" },
+  { time: "Avant un anniversaire", text: "un rappel deux semaines avant, puis le jour J" },
 ];
 
 export default function NotificationsScreen() {
@@ -24,7 +24,7 @@ export default function NotificationsScreen() {
   const [busy, setBusy] = useState(false);
   const decided = useRef(false);
 
-  // Fermé d'un glissement sans choisir : même effet que « Plus tard ».
+  // Fermé d'un glissement sans choisir : on ne redemande pas avant 14 jours.
   useEffect(
     () => () => {
       if (!decided.current) void rememberDismissed();
@@ -41,12 +41,6 @@ export default function NotificationsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
     // Refus ou erreur : iOS ne redemandera plus, rien d'autre à faire ici.
     await requestAndRegister().catch(() => false);
-    close();
-  };
-
-  const later = async () => {
-    decided.current = true;
-    await rememberDismissed();
     close();
   };
 
@@ -74,7 +68,7 @@ export default function NotificationsScreen() {
           <Text style={[type.largeTitle, styles.title, { color: p.ink, fontSize: 26, lineHeight: 32 }]} accessibilityRole="header">
             Elio t'envoie ta journée chaque matin
           </Text>
-          <Text style={[type.body, styles.lead, { color: p.ink2 }]}>Tu choisis lesquelles tu gardes dans les réglages. Jamais de pub.</Text>
+          <Text style={[type.body, styles.lead, { color: p.ink2 }]}>Les rappels de la journée se règlent un par un dans les réglages. Jamais de pub.</Text>
         </Rise>
 
         <Rise index={2} style={styles.moments}>
@@ -89,10 +83,8 @@ export default function NotificationsScreen() {
         </Rise>
       </View>
 
-      <View>
-        <Button label="Activer les notifications" onPress={enable} busy={busy} />
-        <Button label="Plus tard" kind="ghost" onPress={later} disabled={busy} style={styles.later} />
-      </View>
+      {/* Un seul bouton, « Continuer » : le choix se fait dans la fenêtre d'iOS (conseil de design d'Apple). */}
+      <Button label="Continuer" onPress={enable} busy={busy} />
     </View>
   );
 }
@@ -108,5 +100,4 @@ const styles = StyleSheet.create({
   moments: { gap: 12 },
   moment: { flexDirection: "row", alignItems: "center", gap: 12 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  later: { marginTop: 4 },
 });

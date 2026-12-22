@@ -46,8 +46,10 @@ export default function LandingLayout({ children }: { children: React.ReactNode 
         <nav aria-label="Pied de page">
           {/* Chargement complet exprès : la mesure d'audience ne suit jamais le visiteur dans son compte. */}
           <a href="/compte">Mon compte</a>
+          <Link href="/confidentialite">Confidentialité</Link>
+          <Link href="/aide">Aide</Link>
           <Link href="/mentions-legales">Mentions légales</Link>
-          <Link href="/cgv">CGV</Link>
+          <Link href="/cgv">Conditions</Link>
           <ConsentLink />
         </nav>
       </footer>

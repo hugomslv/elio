@@ -56,7 +56,7 @@ export function useAiConsent(): AiConsentState {
 
 /** Page de confidentialité du site, ouverte dans l'app. */
 export function openPrivacy() {
-  WebBrowser.openBrowserAsync(`${SITE_URL}/mentions-legales#donnees`).catch(() =>
+  WebBrowser.openBrowserAsync(`${SITE_URL}/confidentialite`).catch(() =>
     Alert.alert("Confidentialité", "La page n'a pas pu s'ouvrir. Vérifie ta connexion et réessaie."),
   );
 }

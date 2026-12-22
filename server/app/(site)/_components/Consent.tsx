@@ -57,7 +57,7 @@ export function ConsentBanner() {
       <p>
         Si tu acceptes, PostHog (serveurs dans l&apos;UE) pose un cookie et enregistre ta visite : clics, mouvements, défilement, jamais ce
         que tu écris. Sans réponse, on compte les pages et les sections vues, sans cookie. Si tu refuses, on arrête tout.{" "}
-        <Link href="/mentions-legales#mesure">En savoir plus</Link>
+        <Link href="/confidentialite#mesure">En savoir plus</Link>
         {choice && <> · Ton choix actuel : {choice === "accepte" ? "accepté" : "refusé"}.</>}
       </p>
       <div className="consent-actions">

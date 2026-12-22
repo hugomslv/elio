@@ -124,6 +124,8 @@ describe("prepareEvent", () => {
     expect(prepareEvent(event("x"), { ...state, landing: { variant: "b", experiment: false, preview: true } })).toBeNull();
     for (const pathname of ["/compte", "/login", "/merci", "/api/x"]) expect(prepareEvent(event("x"), { ...state, pathname })).toBeNull();
     expect(isTrackedPath("/prix")).toBe(true);
+    // Ouvertes depuis l'app : les mesurer reviendrait à collecter des données dans l'app.
+    for (const path of ["/confidentialite", "/aide"]) expect(isTrackedPath(path), path).toBe(false);
   });
 
   it("clics automatiques, cartes de chaleur et enregistrements seulement après accord", () => {

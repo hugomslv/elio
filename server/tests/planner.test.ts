@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, findSlot, fitsDuringSchool, resolveConflicts, rollover, type Busy, type FlexTask } from "@/lib/planner";
-import { localToMs, msToLocal, humanSlot } from "@/lib/time";
+import {
+  DEFAULT_SETTINGS,
+  findSlot,
+  fitsDuringSchool,
+  MAX_HORIZON_DAYS,
+  planningLastDay,
+  resolveConflicts,
+  rollover,
+  searchWindow,
+  type Busy,
+  type FlexTask,
+} from "@/lib/planner";
+import { addDays, localToMs, msToLocal, humanSlot } from "@/lib/time";
 
 const at = (date: string, time: string) => localToMs(date, time);
 const local = (ms: number) => {
@@ -146,5 +157,28 @@ describe("schoolTasks : petites tâches pendant les cours", () => {
     const slot = findSlot(vocab, busy, small, now, today)!;
     // 8 h 15 de marge après le dentiste, puis la tâche « autre » jusqu'à 9 h.
     expect(local(slot.start)).toBe("2026-12-28 09:00");
+  });
+});
+
+describe("fenêtre de recherche (ELIO-38)", () => {
+  const today = "2026-12-26";
+  const now = at(today, "08:00");
+
+  it("« pas avant dans 3 semaines » sans date limite : cherche à partir de cette date (avant : aucun créneau)", () => {
+    const slot = findSlot({ ...german, earliest: "2027-01-16" }, [], DEFAULT_SETTINGS, now, today)!;
+    expect(local(slot.start)).toBe("2027-01-16 07:00");
+    expect(searchWindow({ ...german, earliest: "2027-01-16" }, DEFAULT_SETTINGS, today)).toEqual({ from: "2027-01-16", lastDay: "2027-01-29" });
+  });
+
+  it("échéance lointaine : la fenêtre va jusqu'à la date limite, bornée à 90 jours", () => {
+    expect(searchWindow({ ...german, deadline: "2027-02-06" }, DEFAULT_SETTINGS, today)).toEqual({ from: today, lastDay: "2027-02-06" });
+    expect(searchWindow({ ...german, deadline: "2027-12-31" }, DEFAULT_SETTINGS, today)!.lastDay).toBe(addDays(today, MAX_HORIZON_DAYS - 1));
+    expect(searchWindow({ ...german, earliest: "2027-06-01" }, DEFAULT_SETTINGS, today)).toBeNull();
+  });
+
+  it("planningLastDay : le jour le plus lointain des tâches, null sans tâche", () => {
+    const tasks = [{ ...german, deadline: "2027-01-10" }, { ...german, earliest: "2027-01-20" }];
+    expect(planningLastDay(tasks, DEFAULT_SETTINGS, today)).toBe("2027-02-02");
+    expect(planningLastDay([], DEFAULT_SETTINGS, today)).toBeNull();
   });
 });

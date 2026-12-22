@@ -90,7 +90,8 @@ const defaultBusyEnd = (ctx: Ctx, now: number) => now + (ctx.settings.horizonDay
 async function readBusy(ctx: Ctx, from: number, to: number): Promise<Busy[]> {
   const [cal, school] = await Promise.all([
     calendarsOf(ctx).then((cals) => listAllBusy(cals, from, to)),
-    listSchool(ctx.profile.hyperplanning_url, from, to).catch((err) => {
+    // Déjà en panne pendant cette requête : inutile d'attendre à nouveau le délai de 10 s.
+    (ctx.schoolUnavailable ? Promise.resolve([]) : listSchool(ctx.profile.hyperplanning_url, from, to)).catch((err) => {
       console.error("HyperPlanning indisponible", ctx.userId, (err as Error).message);
       ctx.schoolUnavailable = true;
       return [];
@@ -99,9 +100,12 @@ async function readBusy(ctx: Ctx, from: number, to: number): Promise<Busy[]> {
   return [...cal, ...school];
 }
 
-/** Tout ce qui est occupé sur l'horizon de planification (ou jusqu'à `to`) : tous les agendas reliés + cours. */
-export async function loadBusy(ctx: Ctx, now: number, to = defaultBusyEnd(ctx, now)): Promise<Busy[]> {
-  return readBusy(ctx, now - DAY, to);
+/**
+ * Tout ce qui est occupé sur l'horizon de planification (et au moins jusqu'à `until`, pour vérifier un créneau
+ * plus lointain) : tous les agendas reliés + cours.
+ */
+export async function loadBusy(ctx: Ctx, now: number, until = 0): Promise<Busy[]> {
+  return readBusy(ctx, now - DAY, Math.max(defaultBusyEnd(ctx, now), until));
 }
 
 /**

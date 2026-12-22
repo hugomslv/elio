@@ -196,6 +196,33 @@ describe("horizon d'agenda (I4)", () => {
     expect(local(Date.parse(state.db.tables.tasks[0].scheduled_start as string))).toBe("2027-02-01 13:00");
   });
 
+  it("HyperPlanning déjà en panne : la lecture complémentaire n'attend pas un second délai", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const school = vi.fn(async () => {
+      throw new Error("The operation was aborted due to timeout");
+    });
+    state.school = school;
+    const ctx = await loadCtx("u1", profile as never);
+    const run: State = { busy: await loadBusy(ctx, now), tasks: [] };
+    await runActions(ctx, [addTask({ deadline: "2027-02-15" })], run, now);
+    expect(state.google.listBusy).toHaveBeenCalledTimes(2);
+    expect(school).toHaveBeenCalledTimes(1);
+    quiet.mockRestore();
+  });
+
+  it("l'agenda principal en panne pendant la lecture complémentaire : la tâche n'est pas placée", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const ctx = await loadCtx("u1", profile as never);
+    const run: State = { busy: await loadBusy(ctx, now), tasks: [] };
+    state.google.listBusy = vi.fn(async () => {
+      throw new Error("Google 503");
+    });
+    const lines = await runActions(ctx, [addTask({ deadline: "2027-02-15" })], run, now);
+    expect(lines[0]).toContain("Google 503");
+    expect(state.db.tables.tasks[0]?.scheduled_start ?? null).toBeNull();
+    quiet.mockRestore();
+  });
+
   it("une tâche proche ne relit pas l'agenda", async () => {
     const ctx = await loadCtx("u1", profile as never);
     const run: State = { busy: await loadBusy(ctx, now), tasks: [] };

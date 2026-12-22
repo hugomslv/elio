@@ -50,7 +50,9 @@ export async function answerPendingMoves(ctx: Ctx, text: string, now: number): P
     return rows.length === 1 ? `D'accord, « ${rows[0].title} » reste où elle est.` : "D'accord, je ne déplace rien.";
   }
 
-  const [tasks, busy] = await Promise.all([openTasks(ctx), loadBusy(ctx, now)]);
+  // Un créneau proposé peut tomber loin (date limite à plusieurs semaines, ELIO-38) : l'agenda est lu jusque-là.
+  const lastEnd = Math.max(...rows.map((r) => Date.parse(r.new_end)));
+  const [tasks, busy] = await Promise.all([openTasks(ctx), loadBusy(ctx, now, lastEnd + 86_400_000)]);
   const state: State = { tasks, busy };
   const out: string[] = [];
   for (const row of rows) {

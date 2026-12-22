@@ -3,14 +3,16 @@
 import { answerFromNotes, interpret, type Action } from "./interpret";
 import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { buildCalendars, linkedAccounts, listAllBusy, type CalendarAccountRow, type Calendars } from "./calendars";
-import type { EventInput, ProviderId } from "./calendars/types";
+import type { CalendarBusy, EventInput, ProviderId } from "./calendars/types";
+import { agendaBlock, buildTargets, historyBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
 import type { GoogleAccount } from "./gcal";
 import { listSchool } from "./hyperplanning";
+import { cancelItem, editItem, moveItem, Refusal } from "./itemActions";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
 import { createNote, escapeLike, notesLinkedTo, relinkPerson } from "./notes";
 import { addLink, addMemory } from "./peopleMedia";
 import { urlMentioned } from "./peopleMedia-core";
-import { DEFAULT_SETTINGS, findSlot, overlaps, planningLastDay, resolveConflicts, type Busy, type FlexTask, type Move, type Settings } from "./planner";
+import { DEFAULT_SETTINGS, findSlot, overlaps, planningLastDay, resolveConflicts, type FlexTask, type Interval, type Move, type Settings } from "./planner";
 import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
 
 /**
@@ -53,7 +55,7 @@ async function primary(ctx: Ctx) {
 }
 
 /** Crée l'événement dans l'agenda principal ; renvoie son id et l'agenda qui le porte. */
-async function createEvent(ctx: Ctx, input: EventInput): Promise<{ id: string; provider: ProviderId }> {
+export async function createEvent(ctx: Ctx, input: EventInput): Promise<{ id: string; provider: ProviderId }> {
   const cal = await primary(ctx);
   return { id: await cal.createEvent(input), provider: cal.id };
 }
@@ -87,7 +89,7 @@ const defaultBusyEnd = (ctx: Ctx, now: number) => now + (ctx.settings.horizonDay
  * Agendas reliés + cours entre `from` et `to`. Si HyperPlanning ne répond pas (réseau, délai, contenu illisible),
  * on continue sans les cours et on le note dans `ctx.schoolUnavailable`. L'agenda principal, lui, reste obligatoire.
  */
-async function readBusy(ctx: Ctx, from: number, to: number): Promise<Busy[]> {
+async function readBusy(ctx: Ctx, from: number, to: number): Promise<CalendarBusy[]> {
   const [cal, school] = await Promise.all([
     calendarsOf(ctx).then((cals) => listAllBusy(cals, from, to)),
     // Déjà en panne pendant cette requête : inutile d'attendre à nouveau le délai de 10 s.
@@ -104,7 +106,7 @@ async function readBusy(ctx: Ctx, from: number, to: number): Promise<Busy[]> {
  * Tout ce qui est occupé sur l'horizon de planification (et au moins jusqu'à `until`, pour vérifier un créneau
  * plus lointain) : tous les agendas reliés + cours.
  */
-export async function loadBusy(ctx: Ctx, now: number, until = 0): Promise<Busy[]> {
+export async function loadBusy(ctx: Ctx, now: number, until = 0): Promise<CalendarBusy[]> {
   return readBusy(ctx, now - DAY, Math.max(defaultBusyEnd(ctx, now), until));
 }
 
@@ -134,8 +136,17 @@ export type Handled = { reply: string; done: Action[] };
 /**
  * `linkSource` : le texte écrit par l'utilisateur lui-même, seul endroit d'où un lien peut être rangé (person_link).
  * Par défaut le message entier ; un partage ne donne que le mot de l'utilisateur et le lien qu'il a partagé.
+ * `allowChanges` : false pour un contenu écrit par d'autres (partage) : déplacer, modifier ou annuler y est refusé.
  */
-export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.now(), linkSource = text): Promise<Handled> {
+export async function handleMessageDetailed(
+  ctx: Ctx,
+  text: string,
+  now = Date.now(),
+  linkSource = text,
+  allowChanges = true,
+): Promise<Handled> {
+  // Lu avant d'enregistrer le message actuel, qui n'en fait donc pas partie.
+  const history = await loadHistory(ctx, now);
   await db().from("messages").insert({ owner: ctx.userId, role: "user", text });
 
   // « oui » / « non » à une proposition de déplacement (réglage moveMode « ask ») : pas besoin de Claude.
@@ -151,19 +162,23 @@ export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.n
     loadBusy(ctx, now),
   ]);
 
-  const result = await interpret(ctx.userId, text, buildContext(ctx, now, tasks, people, busy));
+  const targets = buildTargets(tasks, busy, now, contextEnd(now));
+  const result = await interpret(ctx.userId, text, buildContext(ctx, now, people, busy, targets, history));
   const done: Action[] = [];
-  const lines: string[] = [result.reply, ...(await runActions(ctx, result.actions, { busy, tasks, source: linkSource }, now, done))];
-  if (ctx.schoolUnavailable) lines.push(SCHOOL_UNAVAILABLE);
-
-  const reply = [...new Set(lines.filter(Boolean))].join("\n");
+  const lines = await runActions(ctx, result.actions, { busy, tasks, source: linkSource, ...(allowChanges ? { targets } : {}) }, now, done);
+  const reply = [composeReply(result.reply, result.actions, done, lines), ctx.schoolUnavailable ? SCHOOL_UNAVAILABLE : ""].filter(Boolean).join("\n");
   await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: reply });
   return { reply, done };
 }
 
 export type State = {
-  busy: Busy[];
+  busy: CalendarBusy[];
   tasks: TaskRow[];
+  /**
+   * Éléments que Claude peut viser par leur réf. (move, edit, cancel). Absent (mails, partages : contenu écrit par
+   * d'autres) : ces actions sont refusées, un tiers ne peut jamais déplacer ni annuler un rendez-vous.
+   */
+  targets?: Targets;
   /** Texte écrit par l'utilisateur : un lien n'est rangé que s'il y figure vraiment (ELIO-27). Absent (mails) : aucun lien. */
   source?: string;
   /** Jusqu'où `busy` a été lu (ms) ; absent : l'horizon par défaut de `loadBusy`. */
@@ -189,13 +204,20 @@ export async function runActions(
       done.push(action);
       if (extra) lines.push(extra);
     } catch (err) {
-      console.error("action failed", action.type, err);
       const msg = (err as Error).message;
-      lines.push(msg === NO_CALENDAR ? NO_CALENDAR : `(Je n'ai pas pu faire « ${describe(action)} » : ${msg})`);
+      if (err instanceof Refusal) {
+        lines.push(msg);
+        continue;
+      }
+      console.error("action failed", action.type, err);
+      lines.push(msg === NO_CALENDAR ? NO_CALENDAR : `(Je n'ai pas pu faire « ${describe(action, state)} » : ${msg})`);
     }
   }
   return lines;
 }
+
+/** Réponse quand un mail ou un contenu partagé (écrit par d'autres) demande de déplacer, modifier ou annuler. */
+export const NO_CHANGES = "Je ne déplace, ne modifie et n'annule rien à partir d'un mail ou d'un contenu partagé : dis-le-moi directement si tu veux le faire.";
 
 async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<string | null> {
   const today = todayLocal(now);
@@ -204,16 +226,11 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       const start = localToMs(a.date, a.start);
       const end = a.end ? localToMs(a.date, a.end) : start + (a.durationMin ?? 60) * MIN;
       const out: string[] = [];
-      const clash = state.busy.filter((b) => b.kind !== "flexible" && overlaps(b, { start, end }));
-      if (clash.length) out.push(`Attention, ça tombe en même temps que : ${clash.map((c) => c.title).join(", ")}.`);
-      const { id } = await createEvent(ctx, { title: a.title, start, end });
-      const taskMap = new Map(state.tasks.map((t) => [t.id, toFlex(t)]));
-      const bumped = state.busy.filter((b) => b.kind === "flexible" && overlaps(b, { start, end })).map((b) => taskMap.get(b.id));
-      await coverTasks(ctx, state, bumped.filter((t): t is FlexTask => !!t), now, today);
-      const moves = resolveConflicts({ start, end }, state.busy, taskMap, ctx.settings, now, today);
-      state.busy.push({ id, title: a.title, kind: "fixed", start, end });
-      const move = ctx.settings.moveMode === "ask" ? proposeMoves : applyMoves;
-      out.push(...(await move(ctx, moves, state)));
+      const clash = clashLine({ start, end }, state.busy);
+      if (clash) out.push(clash);
+      const { id, provider } = await createEvent(ctx, { title: a.title, start, end });
+      out.push(...(await makeRoom(ctx, { start, end }, state, now)));
+      state.busy.push({ id, title: a.title, kind: "fixed", start, end, elioEventId: id, provider });
       for (const name of a.people) {
         await upsertPerson(ctx, { name, facts: [`${a.title} le ${frDate(a.date)}`] });
       }
@@ -245,7 +262,7 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
     }
     case "complete_task": {
       const t = state.tasks.find((x) => x.title.toLowerCase().includes(a.title.toLowerCase()) || a.title.toLowerCase().includes(x.title.toLowerCase()));
-      if (!t) return `Je n'ai pas trouvé la tâche « ${a.title} ».`;
+      if (!t) throw new Refusal(`Je n'ai pas trouvé la tâche « ${a.title} ».`);
       await db().from("tasks").update({ status: "done", done_at: new Date(now).toISOString() }).eq("id", t.id).eq("owner", ctx.userId);
       state.tasks = state.tasks.filter((x) => x.id !== t.id);
       return null;
@@ -282,10 +299,38 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
     case "search": {
       return await search(ctx, a.query, a.names);
     }
+    case "move":
+    case "edit":
+    case "cancel":
+      if (!state.targets) throw new Refusal(NO_CHANGES);
+      if (a.type === "move") return await moveItem(ctx, a, state, now);
+      if (a.type === "edit") return await editItem(ctx, a, state, now);
+      return await cancelItem(ctx, a, state);
   }
 }
 
-async function schedule(ctx: Ctx, row: TaskRow, slot: { start: number; end: number }, state: State) {
+/** « Attention, ça tombe en même temps que … » si le créneau chevauche un rendez-vous ou un cours (sauf `selfId`). */
+export function clashLine(slot: Interval, busy: CalendarBusy[], selfId?: string): string | null {
+  const clash = busy.filter((b) => b.id !== selfId && b.kind !== "flexible" && overlaps(b, slot));
+  return clash.length ? `Attention, ça tombe en même temps que : ${clash.map((c) => c.title).join(", ")}.` : null;
+}
+
+/**
+ * Libère `slot` : les tâches flexibles qui le chevauchent (sauf `selfId`) sont déplacées, ou proposées au
+ * déplacement si l'utilisateur veut être consulté d'abord (réglage moveMode « ask »).
+ */
+export async function makeRoom(ctx: Ctx, slot: Interval, state: State, now: number, selfId?: string): Promise<string[]> {
+  const taskMap = new Map(state.tasks.filter((t) => t.id !== selfId).map((t) => [t.id, toFlex(t)]));
+  // Les tâches bousculées peuvent avoir une échéance lointaine : lire l'agenda jusque-là (ELIO-38).
+  const bumped = state.busy.filter((b) => b.id !== selfId && b.kind === "flexible" && overlaps(b, slot)).map((b) => taskMap.get(b.id));
+  await coverTasks(ctx, state, bumped.filter((t): t is FlexTask => !!t), now);
+  const busy = state.busy.filter((b) => b.id !== selfId);
+  const moves = resolveConflicts(slot, busy, taskMap, ctx.settings, now, todayLocal(now));
+  const move = ctx.settings.moveMode === "ask" ? proposeMoves : applyMoves;
+  return move(ctx, moves, state);
+}
+
+export async function schedule(ctx: Ctx, row: TaskRow, slot: { start: number; end: number }, state: State) {
   const event = await createEvent(ctx, { title: row.title, start: slot.start, end: slot.end, taskId: row.id });
   await db()
     .from("tasks")
@@ -345,23 +390,36 @@ export async function applyMoves(ctx: Ctx, moves: Move[], state: State, bumpPost
       );
       continue;
     }
-    const moved = await placeEvent(ctx, task, m.to);
-    await db()
-      .from("tasks")
-      .update({
-        scheduled_start: new Date(m.to.start).toISOString(),
-        scheduled_end: new Date(m.to.end).toISOString(),
-        gcal_event_id: task.gcal_event_id,
-        ...(moved ? { calendar_provider: task.calendar_provider } : {}),
-        ...(bumpPostpone ? { postpone_count: task.postpone_count + 1, priority: task.priority + 1 } : {}),
-      })
-      .eq("id", task.id)
-      .eq("owner", ctx.userId);
-    state.busy = state.busy.filter((b) => b.id !== task.id);
-    state.busy.push({ id: task.id, title: task.title, kind: "flexible", ...m.to });
+    await placeTask(ctx, task, m.to, state, bumpPostpone ? { postpone_count: task.postpone_count + 1, priority: task.priority + 1 } : {});
     out.push(`J'ai déplacé « ${m.title} » ${humanSlot(m.to.start)}.`);
   }
   return out;
+}
+
+/** Place une tâche déjà créée sur un nouveau créneau : agenda, base et état courant. */
+export async function placeTask(
+  ctx: Ctx,
+  task: TaskRow,
+  to: Interval,
+  state: State,
+  extra: Partial<Pick<TaskRow, "postpone_count" | "priority">> = {},
+): Promise<void> {
+  const moved = await placeEvent(ctx, task, to);
+  await db()
+    .from("tasks")
+    .update({
+      scheduled_start: new Date(to.start).toISOString(),
+      scheduled_end: new Date(to.end).toISOString(),
+      gcal_event_id: task.gcal_event_id,
+      ...(moved ? { calendar_provider: task.calendar_provider } : {}),
+      ...extra,
+    })
+    .eq("id", task.id)
+    .eq("owner", ctx.userId);
+  task.scheduled_start = new Date(to.start).toISOString();
+  task.scheduled_end = new Date(to.end).toISOString();
+  state.busy = state.busy.filter((b) => b.id !== task.id);
+  state.busy.push({ id: task.id, title: task.title, kind: "flexible", ...to });
 }
 
 type PersonPatch = Partial<Omit<Person, "id" | "name">> & { name: string };
@@ -432,27 +490,91 @@ async function search(ctx: Ctx, query: string, names: string[]): Promise<string>
   return await answerFromNotes(ctx.userId, query, material);
 }
 
-function buildContext(ctx: Ctx, now: number, tasks: TaskRow[], people: { name: string }[], busy: Busy[]): string {
+/** Fin de la fenêtre d'agenda montrée en détail à Claude : 7 jours après aujourd'hui. */
+const contextEnd = (now: number) => localToMs(addDays(todayLocal(now), 8), "00:00");
+
+/** Derniers messages échangés (24 h, au plus HISTORY_LIMIT), pour que Claude suive la conversation. */
+export async function loadHistory(ctx: Ctx, now: number): Promise<HistoryMessage[]> {
+  try {
+    return unwrap<HistoryMessage[]>(
+      await db()
+        .from("messages")
+        .select("role, text, created_at")
+        .eq("owner", ctx.userId)
+        .gte("created_at", new Date(now - HISTORY_WINDOW_MS).toISOString())
+        .order("created_at", { ascending: false })
+        .limit(HISTORY_LIMIT),
+    );
+  } catch (err) {
+    // Sans historique, Elio comprend encore les messages complets : on continue.
+    console.error("history", (err as Error).message);
+    return [];
+  }
+}
+
+export function buildContext(
+  ctx: Ctx,
+  now: number,
+  people: { name: string }[],
+  busy: CalendarBusy[],
+  targets: Targets,
+  history: HistoryMessage[],
+): string {
   const { date, time } = msToLocal(now);
   const weekday = new Intl.DateTimeFormat("fr-CH", { weekday: "long" }).format(new Date(localToMs(date, "12:00")));
-  const end = localToMs(addDays(date, 8), "00:00");
-  const agenda = busy
-    .filter((b) => b.end > now && b.start < end)
-    .sort((a, b) => a.start - b.start)
-    .map((b) => `- ${humanSlot(b.start)} : ${b.title} (${b.kind === "flexible" ? "tâche flexible" : "fixe"})`);
   return [
     `Nous sommes ${weekday} ${date}, il est ${time} (${ctx.profile.timezone}).`,
     ctx.profile.first_name ? `L'utilisateur s'appelle ${ctx.profile.first_name}.` : "",
     `Personnes connues : ${people.map((p) => p.name).join(", ") || "aucune"}.`,
-    `Tâches ouvertes :\n${tasks.map((t) => `- ${t.title}${t.scheduled_start ? ` (prévue ${humanSlot(Date.parse(t.scheduled_start))})` : ""}`).join("\n") || "aucune"}`,
-    `Agenda des 7 prochains jours :\n${agenda.join("\n") || "vide"}`,
+    tasksBlock(targets),
+    agendaBlock(targets, busy, now, contextEnd(now)),
+    historyBlock(history),
   ]
     .filter(Boolean)
     .join("\n\n");
 }
 
-function describe(a: Action): string {
+/** Ce que move, edit et cancel visent, pour les messages d'erreur. */
+function describe(a: Action, state: State): string {
+  if ("targets" in a) {
+    const t = a.targets.map((r) => state.targets?.get(r.trim().toUpperCase())).find(Boolean);
+    return t ? (t.kind === "task" ? t.task.title : t.event.title) : "ta demande";
+  }
   return "title" in a ? a.title : "name" in a ? a.name : a.type;
+}
+
+/** Actions qui confirment elles-mêmes ce qui a été fait (ou disent ce qui ne l'a pas été). */
+const SELF_CONFIRMING = new Set<Action["type"]>(["move", "edit", "cancel", "search"]);
+
+/** Ce qui a été fait, en quelques mots, pour une réponse honnête quand une autre action a échoué. */
+function doneLabel(a: Action): string | null {
+  switch (a.type) {
+    case "add_event":
+    case "add_task":
+      return `« ${a.title} » noté`;
+    case "complete_task":
+      return `« ${a.title} » cochée`;
+    case "person_info":
+    case "person_memory":
+    case "person_link":
+      return `fiche de ${a.name} complétée`;
+    case "note":
+      return "note enregistrée";
+    default:
+      return null;
+  }
+}
+
+/**
+ * Réponse envoyée à l'utilisateur, d'après ce qui a vraiment été fait. Si tout a marché : la réponse de Claude
+ * puis les précisions du code. Sinon, la réponse de Claude (qui peut annoncer « c'est fait ») est remplacée par
+ * la liste de ce qui a réellement été fait, suivie de ce qui ne l'a pas été.
+ */
+export function composeReply(reply: string, actions: Action[], done: Action[], lines: string[]): string {
+  const ok = done.length === actions.length;
+  const doneNow = done.filter((a) => !SELF_CONFIRMING.has(a.type)).flatMap((a) => doneLabel(a) ?? []);
+  const head = ok ? reply : doneNow.length ? `C'est fait : ${doneNow.join(", ")}.` : "";
+  return [...new Set([head, ...lines].filter(Boolean))].join("\n");
 }
 
 /** Une date AAAA-MM-JJ qui existe vraiment, sinon null (Claude peut se tromper de format). */

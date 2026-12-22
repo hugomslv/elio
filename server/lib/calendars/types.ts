@@ -23,13 +23,20 @@ export type EventInput = {
   taskId?: string;
 };
 
+/**
+ * Créneau lu dans un agenda. `elioEventId` : rendez-vous fixe créé par Elio (son id chez le fournisseur), qu'Elio
+ * peut donc déplacer, modifier ou supprimer ; absent pour les événements de l'utilisateur, qu'Elio ne touche jamais.
+ * `provider` : agenda qui le porte, ajouté par listAllBusy quand `elioEventId` est présent.
+ */
+export type CalendarBusy = Busy & { elioEventId?: string; provider?: ProviderId };
+
 export interface CalendarProvider {
   readonly id: ProviderId;
   /** Tout ce qui occupe l'agenda entre deux instants. Les journées entières et les créneaux « libres » ne bloquent pas. */
-  listBusy(from: number, to: number): Promise<Busy[]>;
+  listBusy(from: number, to: number): Promise<CalendarBusy[]>;
   /** Crée l'événement et renvoie son identifiant chez le fournisseur. */
   createEvent(input: EventInput): Promise<string>;
-  /** Déplace un événement créé par Elio (le titre sert aux fournisseurs qui réécrivent l'événement entier). */
+  /** Déplace ou renomme un événement créé par Elio (titre et horaires). */
   updateEvent(eventId: string, input: EventInput): Promise<void>;
   /** Supprime un événement créé par Elio ; un événement déjà absent n'est pas une erreur. */
   deleteEvent(eventId: string): Promise<void>;
@@ -37,3 +44,6 @@ export interface CalendarProvider {
 
 /** Nom de la propriété qui marque les tâches d'Elio dans les événements (ics : X-ELIO-TASK). */
 export const TASK_PROPERTY = "elioTask";
+
+/** Propriété qui marque les rendez-vous fixes créés par Elio (Google, Outlook ; iCloud : uid en « @elio »). */
+export const EVENT_PROPERTY = "elioEvent";

@@ -23,7 +23,7 @@ puis **redéployer** : les variables `NEXT_PUBLIC_` sont lues au build).
    - Signer le DPA proposé par PostHog.
 2. **Google Search Console** et **Bing Webmaster Tools** : ajouter le domaine et envoyer `/sitemap.xml`. Bing alimente aussi des moteurs IA.
 
-À faire relire avant la mise en ligne : le texte du bandeau et les mentions légales (`[À compléter]`), surtout la mesure sans cookie
+À faire relire avant la mise en ligne : le texte du bandeau et les pages légales (`[À compléter]` : tout se remplit dans `server/lib/legal.ts`), surtout la mesure sans cookie
 qui tourne avant la réponse au bandeau. Mettre une vraie adresse de contact avant d'ouvrir la liste d'attente.
 
 ## Elio sur la page
@@ -68,7 +68,7 @@ Le but du test A/B devient `clic_bouton` avec un `emplacement` qui commence par 
 
 ## Ce qui est mesuré, et quand
 
-Pages suivies : `/`, `/prix`, `/mentions-legales`, `/cgv`. Jamais `/compte`, `/login`, `/merci`, l'API ni l'app.
+Pages suivies : `/`, `/prix`, `/mentions-legales`, `/cgv`. Jamais `/confidentialite` ni `/aide` (ouvertes depuis l'app), `/compte`, `/login`, `/merci`, l'API ni l'app.
 
 | Situation | Stockage chez le visiteur | Ce qui part |
 | --- | --- | --- |
@@ -179,8 +179,8 @@ version dans `server/lib/waitlist-form.ts`, ne pas modifier l'ancienne.
 
 - `/robots.txt` : tout est ouvert, sauf `/api`, `/compte` et `/login`. Les robots de recherche IA sont nommés un par un. Les robots
   d'entraînement (GPTBot, ClaudeBot...) suivent la règle générale, donc autorisés : à changer dans `server/app/robots.ts` si ce n'est pas voulu.
-- Indexée pour l'instant : `/` seulement. `/prix` et les pages légales sont en noindex jusqu'à ce que le prix soit décidé et les
-  `[À compléter]` remplis (`INDEXED_PAGES` dans `server/lib/site.ts`).
+- Indexée pour l'instant : `/` seulement. `/prix` est en noindex jusqu'à ce que le prix soit décidé. Les pages légales et `/aide`
+  s'ajoutent toutes seules quand `server/lib/legal.ts` est rempli (`INDEXED_PAGES` dans `server/lib/site.ts`).
 - `/sitemap.xml`, `/llms.txt`, `/opengraph-image`.
 - Contenu, questions fréquentes et données structurées : `server/lib/site.ts`. La FAQ affichée et le JSON-LD viennent de la même liste.
 - `homeJsonLd()` et `llmsTxt()` disent si l'app est disponible d'après `NEXT_PUBLIC_APP_LINK`.

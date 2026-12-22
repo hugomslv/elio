@@ -3,7 +3,8 @@ import { NextRequest } from "next/server";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
-import { faq as faqItems, homeJsonLd, llmsTxt, pageMetadata } from "@/lib/site";
+import { faq as faqItems, homeJsonLd, INDEXED_PAGES, llmsTxt, pageMetadata } from "@/lib/site";
+import { legalReady } from "@/lib/legal";
 import { config, proxy } from "@/proxy";
 
 vi.mock("@supabase/ssr", () => ({ createServerClient: () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }) }));
@@ -19,10 +20,11 @@ describe("proxy.ts", () => {
     for (const path of ["/compte", "/api/people", "/api/waitlist"]) expect(runsProxy(path), path).toBe(true);
   });
 
-  it("ouvre /api/waitlist et /api/elio sans compte, et rien d'autre", async () => {
+  it("ouvre les pages publiques, /api/waitlist et /api/elio sans compte, et rien d'autre", async () => {
     const call = (path: string) => proxy(new NextRequest(`https://elio.test${path}`));
     expect((await call("/api/waitlist")).status).toBe(200);
     expect((await call("/api/elio")).status).toBe(200);
+    for (const path of ["/confidentialite", "/aide"]) expect((await call(path)).status, path).toBe(200);
     expect((await call("/api/waitlist/export")).status).toBe(401);
     expect((await call("/api/people")).status).toBe(401);
     expect((await call("/compte")).headers.get("location")).toContain("/login");
@@ -37,9 +39,12 @@ describe("robots, sitemap et métadonnées", () => {
   });
 
   it("le sitemap ne liste que les pages prêtes, les autres sont en noindex", () => {
-    expect(sitemap().map((p) => p.url)).toEqual(["https://elio.test/"]);
+    expect(sitemap().map((p) => p.url)).toEqual(INDEXED_PAGES.map((path) => `https://elio.test${path}`));
     expect(pageMetadata("/", "Elio").robots).toBeUndefined();
-    for (const path of ["/prix", "/mentions-legales", "/cgv"] as const) expect(pageMetadata(path, "x").robots).toMatchObject({ index: false });
+    expect(pageMetadata("/prix", "x").robots).toMatchObject({ index: false });
+    // Les pages légales attendent que lib/legal.ts soit rempli (voir aussi tests/legal.test.ts).
+    for (const path of ["/confidentialite", "/aide", "/mentions-legales", "/cgv"] as const)
+      expect(pageMetadata(path, "x").robots).toEqual(legalReady() ? undefined : { index: false, follow: true });
   });
 
   it("une seule adresse canonique, avec une image de partage", () => {

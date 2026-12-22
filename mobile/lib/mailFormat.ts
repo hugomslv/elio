@@ -69,7 +69,7 @@ export function draftPreview(body: string, maxChars = 160): string {
 export function sendConfirm(d: Pick<MailDraft, "toName" | "to" | "subject">): { title: string; message: string } {
   return {
     title: `Envoyer à ${d.toName} ?`,
-    message: `« ${d.subject} » partira depuis ton Gmail vers ${d.to.replace(/^.*<([^>]+)>.*$/, "$1")}.`,
+    message: `«\u00a0${d.subject}\u00a0» partira depuis ton Gmail vers ${d.to.replace(/^.*<([^>]+)>.*$/, "$1")}.`,
   };
 }
 
@@ -86,7 +86,7 @@ export function parcelHeading(p: Pick<Parcel, "merchant" | "description" | "labe
 
 /** Ligne sous la barre d'un colis : ce qu'Elio en fait dans la to-do (colis → to-do). */
 export function parcelTodoNote(p: Pick<Parcel, "expectedDate" | "status">, today: string): string {
-  if (p.status === "delivered") return "Livré : touche « Reçu » pour le ranger.";
+  if (p.status === "delivered") return "Livré : touche «\u00a0Reçu\u00a0» pour le ranger.";
   const n = daysUntil(p.expectedDate, today);
   if (p.status === "out_for_delivery" || n === 0) return "Dans ta to-do d'aujourd'hui.";
   if (n === 1) return "Ajouté à ta to-do de demain.";

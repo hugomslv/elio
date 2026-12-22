@@ -121,11 +121,28 @@ describe("orchestrateur et agendas multiples", () => {
     expect(state.db.tables.tasks[0]).toMatchObject({ gcal_event_id: "icloud-new", calendar_provider: "icloud" });
   });
 
-  it("sans aucun agenda : message clair", async () => {
+  it("sans aucun agenda : la tâche va dans l'agenda interne", async () => {
     state.db = fakeDb({ calendar_accounts: [], tasks: [task({ gcal_event_id: null })] });
     const ctx = await loadCtx("u1", profile(false) as never);
+    await applyMoves(ctx, [move], { busy: [], tasks: [task({ gcal_event_id: null })] as never[] });
+    expect(state.db.tables.tasks[0]).toMatchObject({ calendar_provider: "iphone", gcal_event_id: state.db.tables.elio_events[0].id });
+  });
+
+  it("compte relié mais illisible : l'erreur se voit, rien ne part dans l'agenda interne", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    state.db = fakeDb({ calendar_accounts: [{ ...icloudRow(true), secret_enc: "abîmé" }], tasks: [task({ gcal_event_id: null })] });
+    const ctx = await loadCtx("u1", profile(false) as never);
     await expect(applyMoves(ctx, [move], { busy: [], tasks: [task({ gcal_event_id: null })] as never[] })).rejects.toThrow(
-      "Connecte d'abord un agenda",
+      "Connecte d'abord le Calendrier de ton iPhone",
     );
+    expect(state.db.tables.elio_events ?? []).toHaveLength(0);
+    quiet.mockRestore();
+  });
+
+  it("iCloud déjà relié marche encore quand ICLOUD_ENABLED est éteint", async () => {
+    delete process.env.ICLOUD_ENABLED;
+    state.db = fakeDb({ calendar_accounts: [icloudRow(true)] });
+    const ctx = await loadCtx("u1", profile(false) as never);
+    expect((await loadBusy(ctx, Date.now())).map((b) => b.id)).toContain("icloud:a");
   });
 });

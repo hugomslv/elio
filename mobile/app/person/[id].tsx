@@ -2,9 +2,10 @@
 // et « Amie · Gym · 23 janv., dans 12 jours » (un appui modifie « Amie », ELIO-49), puis souvenirs et inspi (grille + cartes), à retenir, liens vers les
 // autres proches (cliquables quand Elio les connaît). Sous la planche : centres d'intérêt et notes qui en parlent.
 
+import * as Haptics from "expo-haptics";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Inspi } from "../../components/person/Inspi";
 import { MentionText } from "../../components/person/MentionText";
@@ -13,10 +14,10 @@ import { RelationMeta } from "../../components/person/RelationMeta";
 import { Relations } from "../../components/person/Relations";
 import { usePersonPhotos } from "../../components/person/usePersonPhotos";
 import { NoteCard } from "../../components/NoteCard";
-import { Chip, EmptyState, IconButton, SectionLabel, Title } from "../../components/ui";
-import { api } from "../../lib/api";
+import { Button, Chip, EmptyState, IconButton, SectionLabel, Title } from "../../components/ui";
+import { api, ApiError } from "../../lib/api";
 import { localIsoDate } from "../../lib/format";
-import { personHeroMeta } from "../../lib/peopleView";
+import { deletePersonText, personHeroMeta } from "../../lib/peopleView";
 import { usePeople } from "../../lib/people";
 import type { PersonDetail } from "../../lib/types";
 import { type, useTheme } from "../../theme";
@@ -40,6 +41,7 @@ export default function PersonScreen() {
   const person = people?.find((x) => x.id === id);
   const [detail, setDetail] = useState<Pick<PersonDetail, "notes" | "related">>({ notes: [] });
   const photos = usePersonPhotos(id);
+  const [deleting, setDeleting] = useState(false);
 
   // Ouverte depuis une note, la fiche peut arriver avant la liste des personnes.
   useEffect(() => {
@@ -82,6 +84,25 @@ export default function PersonScreen() {
   const firstName = person.name.trim().split(/\s+/)[0];
   const meta = personHeroMeta(person, today);
   const { notes } = detail;
+
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await api.deletePerson(person.id);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      back();
+      refresh();
+    } catch (err) {
+      setDeleting(false);
+      Alert.alert("Suppression impossible", err instanceof ApiError ? err.message : "Réessaie dans un instant.");
+    }
+  };
+
+  const confirmDelete = () =>
+    Alert.alert(`Supprimer la fiche de ${firstName} ?`, deletePersonText(person), [
+      { text: "Annuler", style: "cancel" },
+      { text: "Supprimer", style: "destructive", onPress: remove },
+    ]);
 
   return (
     <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}>
@@ -132,6 +153,8 @@ export default function PersonScreen() {
           ))}
         </Section>
       ) : null}
+
+      <Button label="Supprimer la fiche" kind="danger" icon="trash" small onPress={confirmDelete} busy={deleting} />
     </ScrollView>
   );
 }

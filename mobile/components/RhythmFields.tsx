@@ -137,7 +137,7 @@ export function MoveModePicker({ value, onChange }: { value: MoveMode; onChange:
       />
       <ChoiceCard
         title="Elio me demande avant"
-        body="Il te propose un nouveau créneau et attend ton « oui »."
+        body={"Il te propose un nouveau créneau et attend ton «\u00a0oui\u00a0»."}
         selected={value === "ask"}
         onPress={() => onChange("ask")}
       />

@@ -4,7 +4,7 @@
 import { connectedProfiles, connectedProfilesPage, db, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { checkReceipts, notify, type ReceiptsReport } from "./push";
 import { morningMail } from "./mail";
-import { applyMoves, calendarsOf, coverTasks, NO_CALENDAR, loadBusy, loadCtx, openTasks, SCHOOL_UNAVAILABLE, toFlex, type Ctx } from "./orchestrator";
+import { applyMoves, calendarsOf, coverTasks, loadBusy, loadCtx, noCalendarReason, openTasks, SCHOOL_UNAVAILABLE, toFlex, type Ctx } from "./orchestrator";
 import { rollover } from "./planner";
 import { toPlaceLine, unplaced } from "./toPlace";
 import { recordLeftovers } from "./streak";
@@ -36,8 +36,8 @@ export async function todayPlan(ctx: Ctx, now = Date.now(), today = todayLocal(n
   return {
     date: today,
     googleConnected: !!ctx.google,
-    /** Au moins un agenda relié (Google, iCloud ou Outlook, ELIO-26) : loadBusy a déjà lu les comptes. */
-    calendarConnected: !!ctx.google || !!ctx.calendars?.length,
+    /** Au moins un agenda relié (Google, iCloud ou Outlook, ELIO-26) : loadBusy a déjà lu les comptes. Dans le doute (base en panne), l'app n'en propose pas. */
+    calendarConnected: !!ctx.google || !!ctx.calendars?.length || !!ctx.calendarsUnread,
     /** HyperPlanning n'a pas répondu : les cours manquent à la liste (ELIO-38). */
     schoolUnavailable: !!ctx.schoolUnavailable,
     tasks: todays
@@ -104,8 +104,11 @@ export async function eveningRollover(ctx: Ctx, now = Date.now(), today = todayL
   await recordLeftovers(ctx, unfinished.map((t) => t.scheduled_start));
   // Agenda délié entre-temps : rien à déplacer, on le dit au lieu d'échouer à chaque tick.
   if (!(await calendarsOf(ctx)).primary) {
-    await notify(ctx.userId, "Bilan du soir", NO_CALENDAR, "/");
-    return NO_CALENDAR;
+    const reason = noCalendarReason(ctx);
+    // Base en panne : on échoue, le prochain tick réessaie.
+    if (ctx.calendarsUnread) throw new Error(reason);
+    await notify(ctx.userId, "Bilan du soir", reason, "/");
+    return reason;
   }
   const state = { busy: await loadBusy(ctx, now), tasks };
   // Lit l'agenda aussi loin que les dates limites des tâches à reporter (ELIO-38).
@@ -117,7 +120,7 @@ export async function eveningRollover(ctx: Ctx, now = Date.now(), today = todayL
   return lines.join("\n");
 }
 
-/** Rappels : 14 jours avant (goûts et idées cadeaux) et le jour J. */
+/** Rappels : 14 jours avant et le jour J. Ni goûts ni idées cadeaux : l'écran verrouillé peut être vu par la personne. */
 export async function birthdayCheck(ctx: Ctx, now = Date.now(), today = todayLocal(now, tzOf(ctx))): Promise<string[]> {
   const in14 = addDays(today, 14);
   const people = unwrap<Person[]>(await db().from("people").select("*").eq("owner", ctx.userId).not("birthday", "is", null));
@@ -128,12 +131,10 @@ export async function birthdayCheck(ctx: Ctx, now = Date.now(), today = todayLoc
       await notify(ctx.userId, `Anniversaire de ${p.name}`, `C'est l'anniversaire de ${p.name} aujourd'hui.`, "/people");
       sent.push(`${p.name} (jour J)`);
     } else if (md === in14.slice(5)) {
-      const likes = p.interests.length ? ` ${p.name} aime : ${p.interests.join(", ")}.` : "";
-      const gifts = p.gift_ideas.length ? ` Idées : ${p.gift_ideas.join(", ")}.` : "";
       await notify(
         ctx.userId,
         `Anniversaire de ${p.name} dans 2 semaines`,
-        `Le ${in14.slice(8)}.${in14.slice(5, 7)}, c'est l'anniversaire de ${p.name}.${likes}${gifts} Tu veux lui offrir quelque chose ?`,
+        `C'est le ${in14.slice(8)}.${in14.slice(5, 7)}. Tu veux lui préparer quelque chose ?`,
         "/people",
       );
       sent.push(`${p.name} (J-14)`);

@@ -4,7 +4,7 @@
 import { EXPERIMENT_KEY, type ScrollMark, type SectionId } from "./analytics-events";
 import type { Landing } from "./landing-types";
 
-/** Seules pages mesurées. /merci, /compte, /login et tout le reste ne chargent jamais PostHog. */
+/** Seules pages mesurées. /confidentialite et /aide, ouvertes depuis l'app, /merci, /compte, /login et tout le reste ne chargent jamais PostHog. */
 const TRACKED_PATHS = new Set(["/", "/prix", "/mentions-legales", "/cgv"]);
 export const isTrackedPath = (pathname: string) => TRACKED_PATHS.has(pathname);
 

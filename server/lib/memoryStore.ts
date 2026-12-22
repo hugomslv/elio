@@ -6,6 +6,7 @@ import { listAllBusy } from "./calendars";
 import { calendarsOf } from "./orchestrator";
 import { listSchool } from "./hyperplanning";
 import type { LinkRow } from "./links";
+import { gmailEnabled } from "./gmailSwitch";
 import type { ParcelDbRow } from "./mail-views";
 import { AGENDA_NEXT_DAYS, AGENDA_PAST_DAYS, buildMemory, type MemoryEvent, type MemoryFile, type MemoryMail, type MemorySource, type MemoryTask } from "./memory";
 import type { NoteRow } from "./notes";
@@ -68,6 +69,7 @@ export async function loadMemorySource(ctx: Ctx, now = Date.now(), opts: LoadOpt
   const toMs = localToMs(addDays(to, 1), "00:00", tz);
   const owner = ctx.userId;
   const none = Promise.resolve([]);
+  const mail = opts.mail !== false && gmailEnabled();
 
   const [tasks, agenda, people, notes, links, parcels, mails] = await Promise.all([
     loadTasks(ctx, new Date(Math.min(fromMs, localToMs(today, "00:00", tz))).toISOString()),
@@ -77,8 +79,8 @@ export async function loadMemorySource(ctx: Ctx, now = Date.now(), opts: LoadOpt
       ? none
       : db().from("notes").select("id, title, text, tags, created_at, updated_at").eq("owner", owner).order("updated_at", { ascending: false }).limit(NOTES_MAX).then(unwrap<NoteRow[]>),
     opts.notes === false ? none : db().from("links").select("from_type, from_id, to_type, to_id").eq("owner", owner).then(unwrap<LinkRow[]>),
-    opts.mail === false ? none : db().from("parcels").select("*").eq("owner", owner).is("received_at", null).then(unwrap<ParcelDbRow[]>),
-    opts.mail === false
+    !mail ? none : db().from("parcels").select("*").eq("owner", owner).is("received_at", null).then(unwrap<ParcelDbRow[]>),
+    !mail
       ? none
       : db()
           .from("mail_messages")
@@ -102,6 +104,7 @@ export async function loadMemorySource(ctx: Ctx, now = Date.now(), opts: LoadOpt
     links,
     parcels,
     mails,
+    mail: gmailEnabled(),
   };
 }
 

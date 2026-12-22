@@ -3,6 +3,7 @@ import {
   fitTransform,
   graphBounds,
   hitTest,
+  labelWidth,
   layoutGraph,
   layoutIterations,
   MAX_ZOOM,
@@ -98,6 +99,15 @@ describe("cadrage, zoom et toucher", () => {
     expect(t.x + t.k * b.maxX).toBeLessThanOrEqual(350 + 1e-6);
     expect(t.y + t.k * b.minY).toBeGreaterThanOrEqual(0);
     expect(t.y + t.k * b.maxY).toBeLessThanOrEqual(700);
+  });
+
+  it("graphBounds garde les noms affichés dans le cadre", () => {
+    const one: LayoutNode[] = [{ id: "a", type: "person", weight: 0 }];
+    const at = new Map([["a", { x: 0, y: 0 }]]);
+    const named = graphBounds(one, at, () => "Karim Benali");
+    expect(named.maxX - named.minX).toBeCloseTo(labelWidth("Karim Benali"));
+    expect(named.maxY).toBeGreaterThan(graphBounds(one, at).maxY);
+    expect(graphBounds(one, at, () => null)).toEqual(graphBounds(one, at));
   });
 
   it("zoomAt garde fixe le point sous les doigts et borne le zoom", () => {

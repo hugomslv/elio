@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Analytics } from "./_components/Analytics";
 import { ConsentBanner, ConsentLink } from "./_components/Consent";
+import { billingEnabled } from "@/lib/billing-core";
 import { waitlistOpen } from "@/lib/waitlist-form";
 import { Logo } from "./_components/Logo";
 
-/** Habillage du site public : en-tête collant et pied de page. */
+/** Habillage du site public : en-tête collant et pied de page. Pas de lien « Prix » en version gratuite : l'app ouvre ces pages. */
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="site">
@@ -16,7 +17,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </Link>
           <div className="site-links">
             <Link href="/#etudiants">Étudiants</Link>
-            {!waitlistOpen() && <Link href="/prix">Prix</Link>}
+            {billingEnabled() && !waitlistOpen() && <Link href="/prix">Prix</Link>}
             {/* Chargement complet exprès : la mesure d'audience ne suit jamais le visiteur dans son compte. */}
             <a href="/compte" className="site-pill">
               Mon compte
@@ -33,10 +34,12 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </div>
           <p>Ton assistant de la vie de tous les jours. Pensé en Suisse.</p>
           <nav>
-            {!waitlistOpen() && <Link href="/prix">Prix</Link>}
+            {billingEnabled() && !waitlistOpen() && <Link href="/prix">Prix</Link>}
             <a href="/compte">Mon compte</a>
+            <Link href="/confidentialite">Confidentialité</Link>
+            <Link href="/aide">Aide</Link>
             <Link href="/mentions-legales">Mentions légales</Link>
-            <Link href="/cgv">CGV</Link>
+            <Link href="/cgv">Conditions</Link>
             <ConsentLink />
           </nav>
         </div>

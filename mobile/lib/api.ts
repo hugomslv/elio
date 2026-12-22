@@ -121,6 +121,8 @@ export const api = {
   share: (body: ShareBody) => request<ShareResult>("/api/share", { method: "POST", body }),
   people: () => request<Person[]>("/api/people"),
   person: (id: string) => request<PersonDetail>(`/api/people/${encodeURIComponent(id)}`),
+  /** Supprime la fiche, ses photos, ses souvenirs et ses liens. */
+  deletePerson: (id: string) => request<{ ok: true }>(`/api/people/${encodeURIComponent(id)}`, { method: "DELETE" }),
   notes: () => request<Note[]>("/api/notes"),
   note: (id: string) => request<NoteDetail>(`/api/notes/${encodeURIComponent(id)}`),
   createNote: (body: NotePatch) => request<Note>("/api/notes", { method: "POST", body }),

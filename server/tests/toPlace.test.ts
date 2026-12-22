@@ -16,7 +16,6 @@ vi.mock("@/lib/hyperplanning", () => ({ listSchool: async () => [] }));
 
 const { deleteUnplaced, placeTask, toPlaceLine, unplaced } = await import("@/lib/toPlace");
 const { loadCtx, runActions } = await import("@/lib/orchestrator");
-const { HttpError } = await import("@/lib/api");
 
 const NOW = Date.parse("2026-12-22T08:00:00Z");
 
@@ -102,12 +101,11 @@ describe("Trouve-moi un créneau", () => {
     expect(state.db.tables.tasks[0].scheduled_start).toBeNull();
   });
 
-  it("sans agenda relié : erreur 409 claire", async () => {
+  it("sans agenda relié : la tâche va dans l'agenda interne", async () => {
     state.db = fakeDb({ calendar_accounts: [], tasks: [task()] });
     const ctx = await loadCtx("u1", profile(false) as never);
-    const err = await placeTask(ctx, task().id, NOW).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(HttpError);
-    expect((err as InstanceType<typeof HttpError>).status).toBe(409);
+    expect((await placeTask(ctx, task().id, NOW))?.placed).toBe(true);
+    expect(state.db.tables.elio_events).toHaveLength(1);
   });
 
   it("ignore la tâche d'un autre compte ou déjà placée", async () => {
@@ -146,12 +144,13 @@ describe("réponse d'Elio quand une tâche n'est pas placée", () => {
   const action = (deadline: string | null) =>
     ({ type: "add_task", title: "Dossier", durationMin: 60, deadline, earliest: null, priority: 1, schoolOk: false }) as const;
 
-  it("sans agenda : la tâche est gardée et la réponse parle de À placer", async () => {
+  it("sans agenda relié : la tâche est placée dans l'agenda interne", async () => {
     state.db = fakeDb({ calendar_accounts: [], tasks: [] });
     const ctx = await loadCtx("u1", profile(false) as never);
     const lines = await runActions(ctx, [action(null)], { busy: [], tasks: [] }, NOW);
-    expect(lines[0]).toMatch(/^« Dossier » : je l'ai mise dans À placer\. Connecte d'abord un agenda/);
-    expect(state.db.tables.tasks).toHaveLength(1);
+    expect(lines[0]).toMatch(/^« Dossier » : /);
+    expect(lines[0]).not.toContain("À placer");
+    expect(state.db.tables.tasks[0]).toMatchObject({ calendar_provider: "iphone", gcal_event_id: state.db.tables.elio_events[0].id });
   });
 
   it("sans créneau : la réponse parle de À placer", async () => {

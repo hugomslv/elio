@@ -36,7 +36,7 @@ export function PersonRow({ person, onPress, last }: { person: Person; onPress: 
   );
 }
 
-/** L'anniversaire qui approche (« Bientôt ») : avatar cyan, « Maya · 21 ans », la date et le compte à rebours. */
+/** L'anniversaire qui approche (« Bientôt ») : avatar cyan, « Zoé · 21 ans », la date et le compte à rebours. */
 export function SoonCard({ person, today, onPress }: { person: Person; today: string; onPress: () => void }) {
   const p = useTheme();
   const badge = birthdayCountdown(person.birthday, today);

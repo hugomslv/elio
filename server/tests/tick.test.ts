@@ -154,6 +154,14 @@ describe("tick", () => {
     expect(push.notify.mock.calls.map((c) => c[1])).toEqual(["Bonjour, voici ta journée", "Anniversaire de Léa"]);
   });
 
+  it("deux semaines avant : ni goûts ni idées cadeaux sur l'écran verrouillé", async () => {
+    db.people = [{ name: "Léa", birthday: "2000-01-04", interests: ["escalade"], gift_ideas: ["un pull"] }];
+    await tick(morning);
+    const [, title, body] = push.notify.mock.calls[1] as string[];
+    expect(title).toBe("Anniversaire de Léa dans 2 semaines");
+    expect(body).toBe("C'est le 04.01. Tu veux lui préparer quelque chose ?");
+  });
+
   it("parcourt les comptes page par page, sans en oublier", async () => {
     db.profiles = ["u5", "u2", "u4", "u1", "u3"].map(profile);
     expect(await tick(morning, { pageSize: 2, concurrency: 2 })).toEqual(done(5, 0));

@@ -1,4 +1,4 @@
-// « Liens » d'une fiche (maquette « Person v2 ») : avatar, « en couple avec Neil », chevron.
+// « Liens » d'une fiche (maquette « Person v2 ») : avatar, « en couple avec Théo », chevron.
 // Une relation qui a sa fiche s'ouvre d'un tap (ELIO-27) ; sinon, la ligne est seulement lue.
 
 import { router } from "expo-router";

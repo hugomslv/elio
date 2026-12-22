@@ -1,12 +1,9 @@
 // Accord avant d'envoyer des données à l'IA (Claude, d'Anthropic) : demandé une fois par compte et par appareil.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as WebBrowser from "expo-web-browser";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Alert } from "react-native";
 import { aiConsentKey, withdrawConsent } from "./aiConsentLogic";
 import { api } from "./api";
-import { SITE_URL } from "./env";
 
 type AiConsentState = {
   /** null : pas encore lu sur l'appareil. */
@@ -36,7 +33,6 @@ export function AiConsentProvider({ userId, children }: { userId: string; childr
 
   const withdraw = useCallback(async () => {
     await withdrawConsent({
-      gmailConnected: async () => (await api.profile()).gmailConnected,
       disconnectGmail: api.gmailDisconnect,
       telegramLinked: async () => (await api.telegram()).linked,
       unlinkTelegram: api.telegramUnlink,
@@ -53,11 +49,4 @@ export function useAiConsent(): AiConsentState {
   const ctx = useContext(AiConsentContext);
   if (!ctx) throw new Error("useAiConsent doit être utilisé sous <AiConsentProvider>");
   return ctx;
-}
-
-/** Page de confidentialité du site, ouverte dans l'app. */
-export function openPrivacy() {
-  WebBrowser.openBrowserAsync(`${SITE_URL}/mentions-legales#donnees`).catch(() =>
-    Alert.alert("Confidentialité", "La page n'a pas pu s'ouvrir. Vérifie ta connexion et réessaie."),
-  );
 }

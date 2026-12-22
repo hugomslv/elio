@@ -18,9 +18,10 @@ import { MoveModePicker, RhythmFields } from "../components/RhythmFields";
 import { RowAction, RowValue, SettingRow, SettingRows, StatusChip } from "../components/SettingRow";
 import { TelegramSection } from "../components/TelegramSection";
 import { Button, Card, Divider, ErrorBanner, Header, IconButton, SectionLabel } from "../components/ui";
-import { openPrivacy, useAiConsent } from "../lib/aiConsent";
+import { useAiConsent } from "../lib/aiConsent";
+import { openHelp, openPrivacy } from "../lib/sitePages";
 import { ApiError } from "../lib/api";
-import { useGoogleAvailable, useGoogleConnect } from "../lib/google";
+import { useGmailAvailable, useGoogleConnect } from "../lib/google";
 import { signOutAndForgetDevice } from "../lib/pushDevice";
 import { cleanFirstName, nearestSlot, rhythmIssue, timeSlots, type ProfileChanges } from "../lib/onboarding";
 import { useProfile } from "../lib/profile";
@@ -211,7 +212,7 @@ function GmailSection() {
   const gmail = useGoogleConnect(refresh, { gmail: true });
   const [cutting, setCutting] = useState(false);
   const connected = profile?.gmailConnected;
-  const googleOk = useGoogleAvailable();
+  const gmailOk = useGmailAvailable();
 
   const cut = () =>
     Alert.alert(
@@ -236,8 +237,8 @@ function GmailSection() {
       ],
     );
 
-  // Serveur sans les clés Google : la connexion échouerait, on ne la propose pas.
-  if (!connected && googleOk === false) return null;
+  // Gmail pas en service, ou serveur sans les clés Google : on n'en parle pas.
+  if (!connected && !gmailOk) return null;
 
   return (
     <>
@@ -275,12 +276,13 @@ function GmailSection() {
 function PrivacySection() {
   const p = useTheme();
   const { withdraw } = useAiConsent();
+  const gmailOk = useGmailAvailable();
   const [busy, setBusy] = useState(false);
 
   const ask = () =>
     Alert.alert(
       "Retirer ton accord ?",
-      "Elio n'enverra plus rien à l'IA. Gmail et Telegram seront coupés, et l'app te redemandera ton accord avant de s'ouvrir. Tes données restent sur ton compte.",
+      `Elio n'enverra plus rien à l'IA. ${gmailOk ? "Gmail et Telegram seront coupés s'ils sont reliés" : "Telegram sera coupé s'il est relié"}, et l'app te redemandera ton accord avant de s'ouvrir. Tes données restent sur ton compte.`,
       [
         { text: "Annuler", style: "cancel" },
         {
@@ -305,6 +307,7 @@ function PrivacySection() {
       <Card style={styles.group}>
         <SettingRows>
           <SettingRow icon="lock" label="Confidentialité" right={<Icon name="chev" size={18} color={p.ink3} />} onPress={openPrivacy} />
+          <SettingRow icon="mail" label="Aide et contact" right={<Icon name="chev" size={18} color={p.ink3} />} onPress={openHelp} />
           <SettingRow icon="spark" label="Retirer mon accord pour l'IA" labelColor={p.danger} onPress={ask} busy={busy} />
         </SettingRows>
       </Card>
@@ -358,7 +361,6 @@ export default function SettingsScreen() {
 
       {profile ? <GmailSection /> : null}
 
-      <SectionLabel>Messages</SectionLabel>
       <TelegramSection />
 
       <SectionLabel>Compte</SectionLabel>

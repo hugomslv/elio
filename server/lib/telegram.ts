@@ -102,14 +102,18 @@ export async function unlinkChat(chatId: number): Promise<boolean> {
   return unwrap<unknown[]>(await db().from("telegram_links").delete().eq("chat_id", chatId).select("chat_id")).length > 0;
 }
 
-export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean };
+/** Bot en service : le jeton pour écrire, le secret pour recevoir (sans lui, le webhook refuse tout). */
+export const telegramAvailable = (env: Record<string, string | undefined> = process.env) => !!env.TELEGRAM_BOT_TOKEN && !!env.TELEGRAM_WEBHOOK_SECRET;
+
+/** `available` : le serveur a un bot ; sinon l'app ne parle pas de Telegram (sauf chat déjà relié, à délier). */
+export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean; available: boolean };
 
 export async function telegramStatus(userId: string): Promise<TelegramStatus> {
   const rows = unwrap<{ username: string | null; notify: boolean }[]>(
     await db().from("telegram_links").select("username, notify").eq("owner", userId),
   );
   const row = rows[0];
-  return { linked: !!row, username: row?.username ?? null, notify: row?.notify ?? false };
+  return { linked: !!row, username: row?.username ?? null, notify: row?.notify ?? false, available: telegramAvailable() };
 }
 
 /** Délie depuis l'app. Renvoie le chat qui était relié (pour l'en avertir), ou null. */

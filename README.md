@@ -237,6 +237,12 @@ une explication. Les messages passent par le même chemin que l'app (abonnement,
 
 ## Gmail (courrier, colis, réponses)
 
+**Éteint dans la première version.** Sans `GMAIL_ENABLED=1` sur le serveur, l'app ne parle ni de Gmail ni de Courrier, personne ne peut
+le relier et le tick ne lit aucun mail ; Google Agenda reste possible. Avant de l'allumer : validation de Google (plus bas), ligne Gmail de
+nouveau dans les mentions légales, et `AI_CONSENT_VERSION` augmenté dans `mobile/lib/aiConsentLogic.ts` (nouvelle version de l'app), car
+l'accord donné jusque-là ne parle pas des mails. Avant de rallumer, remettre aussi `gmail_enabled` à false pour tous
+(`update profiles set gmail_enabled = false where gmail_enabled;`), sinon la lecture reprendrait sans nouvel accord. Tout ce qui suit décrit Gmail allumé.
+
 Elio lit les nouveaux mails à chaque tick (toutes les 15 min) : rendez-vous dans l'agenda, tâches placées par le planificateur,
 infos dans les fiches et les notes, **colis à venir** (Galaxus, Zalando, Amazon, La Poste, DHL, DPD, UPS, Planzer…) avec un rappel
 la veille au soir et le jour de livraison, une ligne « Courrier » dans la to-do du matin, et des **brouillons de réponse**.
@@ -329,12 +335,14 @@ et crée ses rendez-vous et tâches dans un seul : l'**agenda principal** (Régl
   fournisseur (`google.ts` = l'ancien code de `gcal.ts`, `caldav.ts` pour iCloud, `outlook.ts` pour Microsoft Graph), `ics.ts`
   (lecture et écriture iCalendar, heures en UTC), `secret.ts` (chiffrement), `index.ts` (agenda principal, union des créneaux).
   Un agenda secondaire en panne est ignoré ; si l'agenda principal ne répond pas, Elio le dit, comme avant avec Google.
-- **iCloud** : CalDAV sur `https://caldav.icloud.com` avec l'identifiant Apple et un **mot de passe pour app** (account.apple.com >
+- **iCloud** (éteint par défaut, `ICLOUD_ENABLED=1` pour permettre de nouvelles liaisons) : CalDAV sur `https://caldav.icloud.com` avec l'identifiant Apple et un **mot de passe pour app** (account.apple.com >
   Connexion et sécurité > Mots de passe pour app). `POST /api/calendars/icloud` vérifie auprès d'iCloud avant d'enregistrer,
   `DELETE` délie. Les identifiants ne partent que vers `*.icloud.com` en https, redirections comprises.
 - **Outlook / Microsoft 365** : OAuth Microsoft (point d'accès `common` : comptes d'école, d'entreprise et personnels), scopes
   `Calendars.ReadWrite offline_access openid email`. Même schéma que Google : `POST /api/microsoft/link` (lien à usage unique),
   `/api/microsoft/start` (page de confirmation), `/api/microsoft/callback` (state à usage unique + cookie), `DELETE /api/microsoft`.
+- **Sans agenda relié** : rendez-vous et tâches vont dans l'agenda interne (`elio_events`). Il reste lu après une liaison, et l'iPhone
+  le recopie dès qu'il est relié.
 - **Agenda principal** : `GET /api/calendars` (état, jamais de secret), `PATCH /api/calendars` `{ "primary": "icloud" }`.
   Une tâche dont l'événement est dans l'ancien agenda principal y est retirée et recréée dans le nouveau au prochain déplacement.
 - **Secrets** : mot de passe pour app et refresh token Microsoft chiffrés en AES-256-GCM avec `CALENDAR_SECRET_KEY`

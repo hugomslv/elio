@@ -8,7 +8,7 @@ const LEA = "11111111-0000-4000-8000-000000000001";
 const TOM = "22222222-0000-4000-8000-000000000002"; // fiche d'un autre compte
 
 type Obj = { size: number; contentType: string; bytes?: number[] };
-const state = vi.hoisted(() => ({ db: null as unknown as FakeDb, objects: new Map<string, Obj>(), signedUploads: [] as string[] }));
+const state = vi.hoisted(() => ({ db: null as unknown as FakeDb, objects: new Map<string, Obj>(), signedUploads: [] as string[], listFails: false }));
 
 const JPEG = [0xff, 0xd8, 0xff, 0xe0];
 
@@ -30,6 +30,11 @@ const storage = {
     download: async (path: string) => {
       const o = state.objects.get(path);
       return o ? { data: new Blob([new Uint8Array(o.bytes ?? JPEG)]), error: null } : { data: null, error: { message: "not found" } };
+    },
+    list: async (prefix: string) => {
+      if (state.listFails) return { data: null, error: { message: "Storage en panne" } };
+      const names = [...state.objects.keys()].filter((p) => p.startsWith(`${prefix}/`)).map((p) => p.slice(prefix.length + 1));
+      return { data: names.map((name) => ({ name, id: name })), error: null };
     },
     remove: async (paths: string[]) => {
       for (const p of paths) state.objects.delete(p);
@@ -75,6 +80,7 @@ const upload = (path: string, obj: Obj = { size: 300_000, contentType: "image/jp
 
 beforeEach(() => {
   state.objects.clear();
+  state.listFails = false;
   state.signedUploads.length = 0;
   net.safeFetch.mockReset();
   state.db = fakeDb({
@@ -264,5 +270,41 @@ describe("relation pour moi (ELIO-49)", () => {
     expect(rows[0]).not.toHaveProperty("relation_to_me");
     delete state.db.tables.people[0].relation_to_me;
     expect(((await (await list.GET(new Request("http://localhost/api/people"))).json()) as Record<string, unknown>[])[0].relationToMe).toBeNull();
+  });
+});
+
+describe("suppression d'une fiche", () => {
+  const links = () => [
+    { id: "k1", owner: USER, from_type: "note", from_id: "n1", to_type: "person", to_id: LEA },
+    { id: "k2", owner: USER, from_type: "person", from_id: LEA, to_type: "note", to_id: "n1" },
+    { id: "k3", owner: USER, from_type: "note", from_id: "n1", to_type: "note", to_id: "n2" },
+  ];
+
+  it("efface les fichiers du dossier (même jamais confirmés), les liens et la fiche, et rien d'autre", async () => {
+    upload(`${USER}/${LEA}/a.jpg`);
+    upload(`${USER}/${LEA}/jamais-confirmee.jpg`);
+    upload(`${OTHER}/${TOM}/b.jpg`);
+    state.db.tables.links = links();
+    expect(await call(person.DELETE, LEA, "DELETE")).toEqual({ status: 200, body: { ok: true } });
+    expect([...state.objects.keys()]).toEqual([`${OTHER}/${TOM}/b.jpg`]);
+    expect(state.db.tables.links.map((l) => l.id)).toEqual(["k3"]);
+    expect(state.db.tables.people.map((p) => p.id)).toEqual([TOM]);
+    expect((await call(person.DELETE, LEA, "DELETE")).status).toBe(404);
+  });
+
+  it("refuse la fiche d'un autre compte et un identifiant invalide", async () => {
+    upload(`${OTHER}/${TOM}/b.jpg`);
+    expect((await call(person.DELETE, TOM, "DELETE")).status).toBe(404);
+    expect((await call(person.DELETE, "pas-un-uuid", "DELETE")).status).toBe(404);
+    expect(state.db.tables.people).toHaveLength(2);
+    expect(state.objects.size).toBe(1);
+  });
+
+  it("Storage en panne : la fiche reste, on peut réessayer", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    state.listFails = true;
+    expect((await call(person.DELETE, LEA, "DELETE")).status).toBe(500);
+    expect(state.db.tables.people).toHaveLength(2);
+    quiet.mockRestore();
   });
 });

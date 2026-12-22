@@ -4,7 +4,7 @@ import { relationLabel, relationParts } from "../lib/relationLabel";
 describe("relationLabel", () => {
   it("met le nom après la préposition", () => {
     expect(relationLabel("sœur de", "Noah")).toBe("sœur de Noah");
-    expect(relationLabel("en couple avec", "Neil")).toBe("en couple avec Neil");
+    expect(relationLabel("en couple avec", "Théo")).toBe("en couple avec Théo");
     expect(relationParts("frère de", "Tom")).toEqual({ before: "frère de ", name: "Tom", after: "" });
   });
   it("élide « de » devant une voyelle ou un h", () => {

@@ -62,7 +62,7 @@ describe("agenda de l'iPhone sans Google", () => {
     const id = String(T().elio_events[0].id);
     const res = await syncDevice(await ctx(), { from: FROM, to: TO, calendar: cal({ deleted: [id] }) }, NOW);
     expect(res.events).toEqual([]);
-    expect(T().tasks[0]).toMatchObject({ status: "todo", scheduled_start: null, gcal_event_id: null });
+    expect(T().tasks[0]).toMatchObject({ status: "todo", scheduled_start: null, gcal_event_id: null, calendar_provider: null });
   });
 
   it("un autre compte ne peut pas modifier mes événements", async () => {

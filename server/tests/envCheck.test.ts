@@ -85,6 +85,7 @@ describe("checkEnv", () => {
     expect(calendars({}).level).toBe("facultatif");
     expect(calendars({}).ok).toBe(false);
     expect(calendars({ CALENDAR_SECRET_KEY: "a1".repeat(32) }).ok).toBe(true);
+    expect(calendars({ CALENDAR_SECRET_KEY: "a1".repeat(32), ICLOUD_ENABLED: "oui" }).ok).toBe(false);
     expect(calendars({ CALENDAR_SECRET_KEY: "trop-courte" }).vars[0]).toMatchObject({ state: "invalide" });
     const bad = calendars({
       CALENDAR_SECRET_KEY: "a1".repeat(32),

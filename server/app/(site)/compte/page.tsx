@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { billingEnabled, describeAccess } from "@/lib/billing-core";
 import { getProfile } from "@/lib/db";
+import { gmailEnabled } from "@/lib/gmailSwitch";
 import { authClient } from "@/lib/session";
 import { DeleteAccountButton, PortalButton, SignOutButton } from "../_components/AccountActions";
 import { AiAccess } from "../_components/AiAccess";
@@ -44,7 +45,7 @@ export default async function Account() {
         <SignOutButton />
       </div>
 
-      <AiAccess />
+      <AiAccess mail={gmailEnabled()} />
 
       <div className="account-actions">
         <DeleteAccountButton />

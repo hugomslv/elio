@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { consumeToken, peekToken } from "@/lib/googleLink";
+import { gmailEnabled } from "@/lib/gmailSwitch";
 import { redirectToGoogle, sameOrigin } from "@/lib/googleOAuth";
 import { googleConfirmPage, googleResultPage } from "@/lib/googlePage";
 
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
   const link = token ? await peekToken(token, ["link"]) : null;
   if (!token || !link) return googleResultPage("expired");
   const { data } = await db().auth.admin.getUserById(link.userId);
-  return googleConfirmPage(token, data.user?.email ?? null, { gmail: params.get("gmail") === "1" });
+  return googleConfirmPage(token, data.user?.email ?? null, { gmail: params.get("gmail") === "1" && gmailEnabled() });
 }
 
 /**

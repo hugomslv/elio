@@ -3,7 +3,9 @@
 import { z } from "zod";
 import { canUseElio, PRICING, TRIAL_DAYS } from "./billing-core";
 import type { Profile } from "./db";
+import { gmailOn } from "./gmailSwitch";
 import { googleStatus } from "./googleToken";
+import { LEGAL } from "./legal";
 import { DEFAULT_SETTINGS, type Settings } from "./planner";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -83,10 +85,12 @@ export function profileView(p: Profile, email: string | null, now = Date.now()) 
     googleConnected: google === "connected",
     /** « reconnect » : jeton illisible (clé absente ou changée), l'app affiche « Reconnecte Google ». */
     googleStatus: google,
-    gmailConnected: google === "connected" && !!p.gmail_enabled,
+    gmailConnected: google === "connected" && gmailOn(p),
     hyperplanningConnected: !!p.hyperplanning_url,
     onboarded: !!p.onboarded_at,
     settings: mergeSettings(p.settings),
+    /** Adresse d'aide (lib/legal.ts), pour « Signaler cette réponse ». null tant qu'elle n'est pas remplie : l'app ouvre /aide. */
+    supportEmail: LEGAL.email.trim() || null,
     /** Abonnement, pour la carte des réglages et l'écran Abonnement de l'app (ELIO-46). Aucun identifiant Stripe. */
     subscription: {
       status: p.subscription_status,

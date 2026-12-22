@@ -2,8 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { elioKeys } from "../lib/accountDeletion";
 import { aiConsentKey, withdrawConsent } from "../lib/aiConsentLogic";
 
-const deps = (gmail: boolean, telegram: boolean) => ({
-  gmailConnected: vi.fn(async () => gmail),
+const deps = (telegram: boolean) => ({
   disconnectGmail: vi.fn(async () => undefined),
   telegramLinked: vi.fn(async () => telegram),
   unlinkTelegram: vi.fn(async () => undefined),
@@ -17,23 +16,23 @@ describe("accord pour l'IA", () => {
   });
 
   it("retrait : coupe ce qui est relié, puis oublie l'accord", async () => {
-    const d = deps(true, true);
+    const d = deps(true);
     await withdrawConsent(d);
     expect(d.disconnectGmail).toHaveBeenCalledOnce();
     expect(d.unlinkTelegram).toHaveBeenCalledOnce();
     expect(d.forget).toHaveBeenCalledOnce();
   });
 
-  it("retrait : rien à couper si rien n'est relié", async () => {
-    const d = deps(false, false);
+  it("retrait : Gmail est coupé même s'il se dit non relié, il reprendrait une fois rallumé sur le serveur", async () => {
+    const d = deps(false);
     await withdrawConsent(d);
-    expect(d.disconnectGmail).not.toHaveBeenCalled();
+    expect(d.disconnectGmail).toHaveBeenCalledOnce();
     expect(d.unlinkTelegram).not.toHaveBeenCalled();
     expect(d.forget).toHaveBeenCalledOnce();
   });
 
   it("retrait : l'accord n'est pas oublié si Gmail n'a pas pu être coupé", async () => {
-    const d = deps(true, false);
+    const d = deps(false);
     d.disconnectGmail.mockRejectedValue(new Error("hors ligne"));
     await expect(withdrawConsent(d)).rejects.toThrow("hors ligne");
     expect(d.forget).not.toHaveBeenCalled();

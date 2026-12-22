@@ -72,7 +72,7 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 
 | Ticket | Sujet | État |
 | --- | --- | --- |
-| ELIO-50 | Version 1 gratuite (abonnement en veille, `BILLING_ENABLED`), accord avant l'IA, lien confidentialité dans l'app | PR ouverte |
+| ELIO-50 | Version 1 gratuite (abonnement en veille, `BILLING_ENABLED`), accord avant l'IA, lien confidentialité dans l'app | Fait |
 
 ## Apps de l'iPhone (22.12) : se connecter sans Google
 
@@ -85,6 +85,7 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 | ELIO-54 | Sport : lire les entraînements d'Apple Santé (version installée seulement ; Strava interdit l'usage par une IA) | À faire |
 | ELIO-55 | Trains (transport.opendata.ch) et météo dans le brief du matin | À faire |
 | ELIO-56 | **Demande joe** : petites notifs « Hey boss » (10 min avant, « c'est fait ? », points dans la journée), réglables, posées sur le téléphone | Fait |
+| ELIO-57 | **Demande joe** : règles de l'App Store (confidentialité, aide, compte de démonstration, Gmail et iCloud en veille, suppression de fiche, agenda interne, manifestes, premier build) | PR ouverte |
 
 ## Sprint 5 (proposé)
 

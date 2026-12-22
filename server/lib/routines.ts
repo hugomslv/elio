@@ -4,7 +4,7 @@
 import { connectedProfiles, connectedProfilesPage, db, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { checkReceipts, notify, type ReceiptsReport } from "./push";
 import { morningMail } from "./mail";
-import { applyMoves, loadBusy, loadCtx, openTasks, toFlex, type Ctx } from "./orchestrator";
+import { applyMoves, coverTasks, loadBusy, loadCtx, openTasks, SCHOOL_UNAVAILABLE, toFlex, type Ctx } from "./orchestrator";
 import { rollover } from "./planner";
 import { dueRoutines, runKey, type RoutineName } from "./schedule";
 import { addDays, localToMs, msToLocal, todayLocal, userTimeZone } from "./time";
@@ -36,6 +36,8 @@ export async function todayPlan(ctx: Ctx, now = Date.now(), today = todayLocal(n
     googleConnected: !!ctx.google,
     /** Au moins un agenda relié (Google, iCloud ou Outlook, ELIO-26) : loadBusy a déjà lu les comptes. */
     calendarConnected: !!ctx.google || !!ctx.calendars?.length,
+    /** HyperPlanning n'a pas répondu : les cours manquent à la liste (ELIO-38). */
+    schoolUnavailable: !!ctx.schoolUnavailable,
     tasks: todays
       .map((t) => ({
         id: t.id,
@@ -77,7 +79,8 @@ export async function morningBrief(ctx: Ctx, now = Date.now(), today = todayLoca
     console.error("morning mail failed", ctx.userId, (err as Error).message);
     return [];
   });
-  const body = [items.length ? items.join("\n") : "Rien de prévu aujourd'hui.", ...mail].join("\n");
+  const school = plan.schoolUnavailable ? [SCHOOL_UNAVAILABLE] : [];
+  const body = [items.length ? items.join("\n") : "Rien de prévu aujourd'hui.", ...school, ...mail].join("\n");
   await notify(ctx.userId, `${hello}, voici ta journée`, body, "/");
   return body;
 }
@@ -91,9 +94,13 @@ export async function eveningRollover(ctx: Ctx, now = Date.now(), today = todayL
     await notify(ctx.userId, "Bilan du soir", "Tout est fait aujourd'hui. Bravo !", "/");
     return "rien à reporter";
   }
+  const tomorrow = addDays(today, 1);
   const state = { busy: await loadBusy(ctx, now), tasks };
-  const moves = rollover(unfinished.map(toFlex), state.busy, ctx.settings, now, addDays(today, 1));
+  // Lit l'agenda aussi loin que les dates limites des tâches à reporter (ELIO-38).
+  await coverTasks(ctx, state, unfinished.map((t) => ({ ...toFlex(t), earliest: tomorrow })), now, tomorrow);
+  const moves = rollover(unfinished.map(toFlex), state.busy, ctx.settings, now, tomorrow);
   const lines = await applyMoves(ctx, moves, state, true);
+  if (ctx.schoolUnavailable) lines.push(SCHOOL_UNAVAILABLE);
   await notify(ctx.userId, "Bilan du soir", lines.join("\n"), "/");
   return lines.join("\n");
 }

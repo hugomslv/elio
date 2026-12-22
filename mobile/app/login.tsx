@@ -1,4 +1,4 @@
-// Connexion : e-mail, puis code à 6 chiffres reçu par e-mail (Supabase Auth).
+// Connexion : e-mail, puis code à 8 chiffres reçu par e-mail (Supabase Auth).
 
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
@@ -18,7 +18,8 @@ import { Button, Title } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { font, glass, type, useTheme } from "../theme";
 
-const CODE_LENGTH = 6;
+/** Longueur du code envoyé par Supabase (Auth > Email OTP Length, 8 par défaut sur les projets récents). */
+const CODE_LENGTH = 8;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Délai avant de pouvoir redemander un code (Supabase limite aussi les envois). */
 const RESEND_DELAY = 60;
@@ -125,7 +126,7 @@ export default function LoginScreen() {
             <Text style={[type.callout, styles.hint, { color: p.ink2 }]}>
               Code envoyé à <Text style={{ color: p.ink, fontFamily: font.semibold }}>{email}</Text>
             </Text>
-            <Pressable onPress={() => codeInput.current?.focus()} style={styles.boxes} accessibilityLabel="Code à 6 chiffres">
+            <Pressable onPress={() => codeInput.current?.focus()} style={styles.boxes} accessibilityLabel={`Code à ${CODE_LENGTH} chiffres`}>
               {Array.from({ length: CODE_LENGTH }, (_, i) => {
                 const active = i === code.length;
                 return (
@@ -209,7 +210,7 @@ const styles = StyleSheet.create({
   form: { width: "100%", maxWidth: 420, alignSelf: "center" },
   input: { borderRadius: 26, paddingHorizontal: 20, minHeight: 52, fontSize: 17, fontFamily: font.regular },
   hint: { textAlign: "center", marginBottom: 14 },
-  boxes: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
+  boxes: { flexDirection: "row", justifyContent: "space-between", gap: 6 },
   box: { flex: 1, aspectRatio: 0.82, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   digit: { fontFamily: font.monoSemibold, fontSize: 24 },
   hidden: { position: "absolute", opacity: 0, width: 1, height: 1 },

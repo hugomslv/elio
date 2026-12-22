@@ -9,9 +9,9 @@
 # dans les minutes gratuites d'un repo privé (voir docs/mise-en-route.md).
 name: Tick des routines
 
+# Depuis le passage au plan Vercel Pro, c'est Vercel Cron (server/vercel.json) qui appelle le tick toutes les 15 min.
+# Ce workflow ne part plus tout seul, pour ne pas lancer le tick deux fois : il reste lançable à la main (Run workflow).
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 concurrency:

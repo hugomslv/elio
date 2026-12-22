@@ -5,7 +5,7 @@ import { useState } from "react";
 
 const supabase = () => createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 
-/** Connexion par code à 6 chiffres reçu par e-mail (crée le compte au premier passage). */
+/** Connexion par code à 8 chiffres reçu par e-mail (crée le compte au premier passage). */
 export function LoginForm({ next }: { next: string }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -60,7 +60,7 @@ export function LoginForm({ next }: { next: string }) {
             autoComplete="one-time-code"
             pattern="[0-9]*"
             maxLength={8}
-            placeholder="123456"
+            placeholder="12345678"
             required
             autoFocus
             value={code}

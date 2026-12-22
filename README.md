@@ -168,8 +168,12 @@ Les comptes sont lus par pages de 100 et servis 5 par 5 ; après 240 s, le tick 
 et le suivant reprend là où il en était (les comptes déjà servis n'ont plus rien de dû). Il lit ensuite les reçus
 des notifications envoyées il y a au moins 15 min et retire les appareils désinscrits (migration `011_reliability.sql`).
 
-Le plan Vercel **Hobby** n'accepte que des crons quotidiens (un `*/15` fait échouer le déploiement). Le tick est donc
-appelé gratuitement par GitHub Actions (`.github/workflows/tick.yml`) :
+Le projet Vercel est en plan **Pro** : `server/vercel.json` déclare un Vercel Cron qui appelle `/api/cron/tick` toutes les
+15 min. Vercel envoie lui-même `Authorization: Bearer <CRON_SECRET>` : il suffit que la variable `CRON_SECRET` existe sur Vercel.
+Le workflow GitHub `tick.yml` ne part plus tout seul (sinon le tick tournerait deux fois) ; il reste lançable à la main.
+
+Sur le plan **Hobby** (crons quotidiens seulement, un `*/15` fait échouer le déploiement), il faudrait retirer `crons` de
+`server/vercel.json` et remettre le `schedule` de `tick.yml`, appelé gratuitement par GitHub Actions :
 
 1. Choisis une longue valeur aléatoire (`openssl rand -hex 32`) et mets-la dans `CRON_SECRET` sur Vercel.
 2. Sur GitHub : Settings > Secrets and variables > Actions > New repository secret :

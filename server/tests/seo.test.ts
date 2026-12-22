@@ -19,9 +19,10 @@ describe("proxy.ts", () => {
     for (const path of ["/compte", "/api/people", "/api/waitlist"]) expect(runsProxy(path), path).toBe(true);
   });
 
-  it("ouvre /api/waitlist sans compte, et rien d'autre", async () => {
+  it("ouvre /api/waitlist et /api/elio sans compte, et rien d'autre", async () => {
     const call = (path: string) => proxy(new NextRequest(`https://elio.test${path}`));
     expect((await call("/api/waitlist")).status).toBe(200);
+    expect((await call("/api/elio")).status).toBe(200);
     expect((await call("/api/waitlist/export")).status).toBe(401);
     expect((await call("/api/people")).status).toBe(401);
     expect((await call("/compte")).headers.get("location")).toContain("/login");

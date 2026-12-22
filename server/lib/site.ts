@@ -126,7 +126,8 @@ export function llmsTxt(): string {
 
 - État : ${STATUS[app?.kind ?? "soon"]}${app ? `\n- Installation : ${app.url}` : ""}
 - Prix : pas encore fixé.
-- Agenda : écrit dans Google Agenda. Les rendez-vous et les cours ne sont jamais déplacés, seules les tâches flexibles le sont.
+- Agenda : écrit dans Google Agenda. Les rendez-vous et les cours ne sont jamais déplacés sans demande, seules les tâches flexibles le sont.
+- Sur demande (« annule mon dentiste », « décale ma révision à jeudi »), il déplace, modifie ou annule ce qu'on lui nomme.
 - Études : lit un horaire HyperPlanning à partir de son lien.
 - Chaque jour : to-do le matin, bilan le soir, rappel des anniversaires deux semaines avant et le jour même.
 - Langue de l'interface : français.

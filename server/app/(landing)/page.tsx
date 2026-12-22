@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { trackSection } from "@/lib/analytics-events";
 import { appLink, pageAccess } from "@/lib/app-link";
 import { faq, HOME_DESCRIPTION, HOME_TITLE, homeJsonLd, pageMetadata } from "@/lib/site";
+import { siteChatOpen } from "@/lib/site-chat-core";
 import { readLanding } from "@/lib/variant";
 import { waitlistOpen } from "@/lib/waitlist-form";
 import { Faq } from "../(site)/_components/Faq";
@@ -108,7 +109,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           )}
         </section>
       </main>
-      <Companion variant={landing.variant} access={access} app={app} />
+      <Companion variant={landing.variant} access={access} app={app} ai={siteChatOpen()} />
     </>
   );
 }

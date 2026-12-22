@@ -45,6 +45,7 @@ const guid = (value: string) =>
 
 const positiveNumber = (value: string) => (Number(value) > 0 ? null : "doit être un nombre positif");
 
+const count = (value: string) => (/^\d+$/.test(value) ? null : "doit être un nombre entier (0 = éteint)");
 const onOff = (value: string) => (value === "1" || value === "0" ? null : "doit être 1 (allumé) ou 0 (éteint)");
 
 /** Clé de chiffrement en base : jeton Google (ELIO-40), mots de passe iCloud, jetons Outlook. */
@@ -175,6 +176,7 @@ export const ENV_GROUPS: EnvGroup[] = [
         optional: true,
         check: (v) => (/^https:\/\/(apps\.apple\.com\/.+\/id\d+|testflight\.apple\.com\/join\/\w+)/.test(v) ? null : "doit être un lien apps.apple.com/.../id123 ou testflight.apple.com/join/..."),
       },
+      { name: "SITE_CHAT_DAILY_LIMIT", where: "réponses de l'IA par jour dans le chat du site, ex. 100 (migration 017 requise)", optional: true, check: count },
       { name: "LANDING_EXPERIMENT", where: "1 pour lancer le test A/B", optional: true, check: onOff },
       {
         name: "LANDING_AB_SALT",

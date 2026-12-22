@@ -1,4 +1,4 @@
-// Ce que dit Elio sur la page d'accueil. Tout est écrit à l'avance : aucune IA n'est appelée, donc aucun coût par visiteur.
+// Ce que dit Elio sur la page d'accueil. Tout est écrit à l'avance, sans IA ni coût. Les questions libres du chat passent par lib/site-chat-core.ts.
 // Même règle que lib/site.ts : rien d'invérifiable, pas de prix, pas de prénom de vrais proches.
 
 import type { SectionId } from "./analytics-events";

@@ -30,7 +30,7 @@ const spotOf = (el: Element): Spot => {
  * dans le coin comme une bulle de chat. Il commente la section qu'on lit, suit le doigt ou la souris des yeux, et on peut le toucher.
  * La position est écrite directement dans le style à chaque image ; React ne gère que ce qu'il dit et son humeur.
  */
-export function Companion({ variant, access, app }: { variant: Variant; access: Access; app: AppLink | null }) {
+export function Companion({ variant, access, app, ai }: { variant: Variant; access: Access; app: AppLink | null; ai: boolean }) {
   const chatId = useId();
   const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLButtonElement>(null);
@@ -291,12 +291,13 @@ export function Companion({ variant, access, app }: { variant: Variant; access: 
     else body.current?.focus({ preventScroll: true });
   }, []);
   const close = useCallback(() => toggle(false), [toggle]);
+  const moved = useCallback(() => wake.current(), []);
 
   const mood: Mood = open ? chatMood : speaking && line ? line.mood : asleep ? "dort" : "pote";
   return (
     <div className="companion" ref={root} data-open={open}>
       <span className="companion-dock" ref={dock} aria-hidden />
-      {open && <Chat id={chatId} access={access} app={app} onMood={setChatMood} onClose={close} />}
+      {open && <Chat id={chatId} access={access} app={app} ai={ai} onMood={setChatMood} onMoved={moved} onClose={close} />}
       <p className="companion-bubble" ref={bubble} data-on={speaking && !open} aria-hidden>
         {line && french(line.text)}
       </p>

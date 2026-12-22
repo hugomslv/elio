@@ -38,7 +38,7 @@ export default function ConsentScreen() {
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 12 }]}>
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <View style={styles.hero}>
-          <ElioMascot size={96} halo={false} />
+          <ElioMascot size={72} halo={false} />
         </View>
         <Title size={28}>Elio a besoin d'une IA pour te comprendre</Title>
         <Text style={[type.body, { color: p.ink2 }]}>
@@ -58,7 +58,7 @@ export default function ConsentScreen() {
         </Pressable>
         {/* Le compte existe déjà : on peut le supprimer sans accepter l'IA (règle 5.1.1(v) d'Apple). */}
         <View style={styles.remove}>
-          <DeleteAccount onConfirming={setDeleting} />
+          <DeleteAccount quiet onConfirming={setDeleting} />
         </View>
       </ScrollView>
       {deleting ? null : (

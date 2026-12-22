@@ -282,7 +282,7 @@ function PrivacySection() {
   const ask = () =>
     Alert.alert(
       "Retirer ton accord ?",
-      `Elio n'enverra plus rien à l'IA. ${gmailOk ? "Gmail et Telegram seront coupés" : "Telegram sera coupé"}, et l'app te redemandera ton accord avant de s'ouvrir. Tes données restent sur ton compte.`,
+      `Elio n'enverra plus rien à l'IA. ${gmailOk ? "Gmail et Telegram seront coupés s'ils sont reliés" : "Telegram sera coupé s'il est relié"}, et l'app te redemandera ton accord avant de s'ouvrir. Tes données restent sur ton compte.`,
       [
         { text: "Annuler", style: "cancel" },
         {

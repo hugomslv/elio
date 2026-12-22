@@ -19,7 +19,7 @@ import { Card, SectionLabel } from "./ui";
 const KINDS: { key: "before" | "after" | "day"; icon: IconName; label: string; sub: string }[] = [
   { key: "before", icon: "clock", label: "10 min avant", sub: "«\u00a0Hey boss, dans 10 min : …\u00a0»" },
   { key: "after", icon: "check", label: "C'est fait ?", sub: "À la fin d'une tâche, avec un bouton Fait" },
-  { key: "day", icon: "spark", label: "Points dans la journée", sub: "La suite à midi, le reste en fin d'après-midi" },
+  { key: "day", icon: "spark", label: "Points dans la journée", sub: "La suite à midi, le reste vers le soir" },
 ];
 
 /** Les notifs « Hey boss » : l'interrupteur général déplie les autres réglages. */

@@ -91,7 +91,7 @@ export function buildMcpServer(userId: string, now = () => Date.now()): McpServe
       title: "Lire la mémoire d'Elio",
       description:
         `Lit un fichier markdown de la mémoire (ex. « Aujourd'hui.md », « Rappels.md », ${gmailEnabled() ? "« Colis.md », « Courrier.md », " : ""}` +
-        "« Agenda/2026-12-24.md », « Personnes/Maya.md », « Notes/Vacances.md »). Sans chemin : l'index et la liste de tous les fichiers.",
+        "« Agenda/2026-12-24.md », « Personnes/Inès.md », « Notes/Vacances.md »). Sans chemin : l'index et la liste de tous les fichiers.",
       inputSchema: z.object({
         chemin: z.string().max(300).optional().describe("Chemin du fichier, avec ou sans .md. Vide pour l'index."),
       }),
@@ -126,7 +126,7 @@ export function buildMcpServer(userId: string, now = () => Date.now()): McpServe
         "Recherche plein texte (sans tenir compte des accents ni de la casse) dans les notes, les fiches des personnes et les tâches. " +
         "Tous les mots doivent apparaître. Renvoie le type, le titre, le fichier à lire avec lire_memoire et un extrait.",
       inputSchema: z.object({
-        requete: z.string().min(1).max(200).describe("Mots à chercher, ex. « cadeau Maya » ou « dentiste »"),
+        requete: z.string().min(1).max(200).describe("Mots à chercher, ex. « cadeau Inès » ou « dentiste »"),
         limite: z.number().int().min(1).max(50).optional().describe("Nombre de résultats (20 par défaut)"),
       }),
       annotations: readOnly,

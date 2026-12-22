@@ -4,13 +4,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
-import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, ApiError } from "../lib/api";
 import { deleteAccountFlow, DELETE_WORD, elioKeys, isDeleteWord } from "../lib/accountDeletion";
 import { useGmailAvailable } from "../lib/google";
 import { supabase } from "../lib/supabase";
 import { clearWidget } from "../lib/widget";
-import { type, useTheme } from "../theme";
+import { font, type, useTheme } from "../theme";
 import { Button, Card, SectionLabel } from "./ui";
 
 /** Le compte n'existe plus côté serveur : on vide tout ce que cet appareil garde, puis on ferme la session. */
@@ -34,7 +34,7 @@ const deleteMyAccount = () =>
  * Le bouton « Supprimer mon compte » et ses deux confirmations, partagés entre les Réglages et l'écran d'accord pour l'IA
  * (le compte existe déjà à ce moment-là). `onConfirming` : le mot à taper est affiché ou non.
  */
-export function DeleteAccount({ onConfirming }: { onConfirming?: (on: boolean) => void }) {
+export function DeleteAccount({ onConfirming, quiet }: { onConfirming?: (on: boolean) => void; quiet?: boolean }) {
   const gmailOk = useGmailAvailable();
   const p = useTheme();
   const [confirming, setConfirmingState] = useState(false);
@@ -111,6 +111,10 @@ export function DeleteAccount({ onConfirming }: { onConfirming?: (on: boolean) =
         />
       </View>
     </>
+  ) : quiet ? (
+    <Pressable onPress={ask} hitSlop={10} accessibilityRole="button">
+      <Text style={[type.footnote, { color: p.danger, fontFamily: font.semibold }]}>Supprimer mon compte</Text>
+    </Pressable>
   ) : (
     <Button label="Supprimer mon compte" kind="danger" icon="trash" onPress={ask} />
   );

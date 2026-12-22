@@ -78,6 +78,8 @@ describe("réglages", () => {
     expect(siteChatSystem("liste")).toContain("Rejoindre la liste");
     expect(siteChatSystem("bientot")).not.toContain("Rejoindre la liste");
     expect(siteChatSystem("bientot")).toContain("Prix : pas encore fixé");
+    // Elio répétait « la fiche ne dit rien » aux visiteurs.
+    expect(siteChatSystem("liste")).not.toContain("<fiche>");
   });
 });
 

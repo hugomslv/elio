@@ -7,6 +7,7 @@ import { errorMessage } from "./errors";
 import { forgetDevice, once } from "./forgetDevice";
 import { supabase } from "./supabase";
 import type { Agenda } from "./agenda";
+import type { ContactBirthday, SyncBody, SyncResult } from "./iphoneLogic";
 import type { SavedItem, ShareBody, ShareResult } from "./shareLogic";
 import type {
   CalendarProvider,
@@ -164,6 +165,12 @@ export const api = {
   unlinkIcloud: () => request<CalendarsStatus>("/api/calendars/icloud", { method: "DELETE" }),
   outlookLink: () => request<{ url: string; expiresAt: string }>("/api/microsoft/link", { method: "POST" }),
   unlinkOutlook: () => request<CalendarsStatus>("/api/microsoft", { method: "DELETE" }),
+  /** Apps de l'iPhone (ELIO-51) : agenda du téléphone, synchronisation, anniversaires des Contacts. */
+  linkIphone: () => request<CalendarsStatus>("/api/calendars/iphone", { method: "POST" }),
+  unlinkIphone: () => request<CalendarsStatus>("/api/calendars/iphone", { method: "DELETE" }),
+  syncDevice: (body: SyncBody) => request<SyncResult>("/api/device/sync", { method: "POST", body }),
+  importBirthdays: (people: ContactBirthday[]) =>
+    request<{ added: number; completed: number }>("/api/device/birthdays", { method: "POST", body: { people } }),
   /** Supprime définitivement le compte (ELIO-40) ; relançable après un échec partiel. */
   deleteAccount: () => request<{ deleted: true }>("/api/account", { method: "DELETE", body: { confirm: DELETE_WORD } }),
 };

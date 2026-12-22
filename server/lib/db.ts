@@ -56,6 +56,9 @@ export type Person = {
   relation_to_me?: string | null;
 };
 
+/** Un rappel de l'iPhone tel qu'Elio l'a vu pour la dernière fois. `due` : « AAAA-MM-JJ ». */
+export type ReminderState = { title: string; due: string | null; done: boolean };
+
 export type TaskRow = {
   id: string;
   title: string;
@@ -71,7 +74,10 @@ export type TaskRow = {
   /** Id de l'événement dans l'agenda qui le porte (nom historique : Google à l'origine). */
   gcal_event_id: string | null;
   /** Agenda qui porte l'événement (migration 013) ; null = Google. */
-  calendar_provider?: "google" | "icloud" | "outlook" | null;
+  calendar_provider?: "google" | "icloud" | "outlook" | "iphone" | null;
+  /** Rappel de l'iPhone dont la tâche est la copie (migration 019), et son état à la dernière synchronisation. */
+  reminder_id?: string | null;
+  reminder_state?: ReminderState | null;
 };
 
 export function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -85,17 +91,23 @@ export async function getProfile(userId: string): Promise<Profile> {
   return unwrap<Profile>(await db().from("profiles").insert({ user_id: userId }).select().single());
 }
 
-/** Les comptes qui ont connecté Google : ceux pour qui les routines du matin et du soir tournent. */
+/**
+ * Comptes pour qui les routines tournent : Google relié, ou introduction terminée (ELIO-36). Un compte qui n'a que
+ * l'agenda de l'iPhone, iCloud ou Outlook reçoit donc aussi sa to-do du matin et ses anniversaires.
+ */
+const ACTIVE = "google_refresh_token.not.is.null,onboarded_at.not.is.null";
+
+/** Les comptes pour qui les routines du matin et du soir tournent. */
 export async function connectedProfiles(): Promise<Profile[]> {
-  return unwrap<Profile[]>(await db().from("profiles").select("*").not("google_refresh_token", "is", null));
+  return unwrap<Profile[]>(await db().from("profiles").select("*").or(ACTIVE));
 }
 
 /**
- * Une page de comptes connectés à Google, triés par user_id, après `after` (pagination par curseur) :
+ * Une page de ces comptes, triés par user_id, après `after` (pagination par curseur) :
  * le tick ne charge jamais tous les comptes d'un coup (ELIO-17).
  */
 export async function connectedProfilesPage(after: string | null, limit: number): Promise<Profile[]> {
-  let q = db().from("profiles").select("*").not("google_refresh_token", "is", null);
+  let q = db().from("profiles").select("*").or(ACTIVE);
   if (after) q = q.gt("user_id", after);
   return unwrap<Profile[]>(await q.order("user_id").limit(limit));
 }

@@ -40,7 +40,20 @@
         {
           "photosPermission": "Elio ouvre ta photothèque pour ajouter des photos et des souvenirs à tes fiches.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. L'audio n'est pas gardé."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Elio lit tes rendez-vous pour placer tes tâches dans les vrais trous, et ajoute dans ton calendrier ce que tu lui demandes.",
+          "remindersPermission": "Elio ajoute tes rappels à ta to-do et les coche quand tu les as faits."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Elio lit le nom et l'anniversaire de tes contacts pour te prévenir à temps."
         }
       ],
       [
@@ -97,6 +110,16 @@
           ],
           "androidMultiIntentFilters": [
             "image/*"
+          ]
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. L'audio n'est pas gardé.",
+          "speechRecognitionPermission": "Elio utilise la reconnaissance vocale d'Apple pour transformer ta voix en texte et ranger ce que tu lui dis.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
           ]
         }
       ],

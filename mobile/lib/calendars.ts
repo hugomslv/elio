@@ -9,6 +9,7 @@ export const CALENDAR_LABELS: Record<CalendarProvider, string> = {
   google: "Google Agenda",
   icloud: "Apple (iCloud)",
   outlook: "Outlook",
+  iphone: "Calendrier de l'iPhone",
 };
 
 /** Étapes pour créer un mot de passe pour app Apple (Apple refuse le vrai mot de passe en CalDAV). */
@@ -36,7 +37,7 @@ export function icloudIssue(appleId: string, appPassword: string): string | null
 export function connectedCalendars(status: CalendarsStatus | null): CalendarProvider[] {
   if (!status) return [];
   const out: CalendarProvider[] = status.google.connected ? ["google"] : [];
-  for (const p of ["icloud", "outlook"] as const) if (status.accounts.some((a) => a.provider === p)) out.push(p);
+  for (const p of ["iphone", "icloud", "outlook"] as const) if (status.accounts.some((a) => a.provider === p)) out.push(p);
   return out;
 }
 

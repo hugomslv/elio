@@ -12,6 +12,7 @@ import { CalendarsSection } from "../components/CalendarsSection";
 import { DangerZone } from "../components/DangerZone";
 import { ElioMark } from "../components/ElioMark";
 import { Icon } from "../components/Icon";
+import { IphoneSection } from "../components/IphoneSection";
 import { NotificationsSection } from "../components/NotificationsSection";
 import { MoveModePicker, RhythmFields } from "../components/RhythmFields";
 import { RowAction, RowValue, SettingRow, SettingRows, StatusChip } from "../components/SettingRow";
@@ -344,6 +345,8 @@ export default function SettingsScreen() {
       <AccountCard />
 
       {profile ? <RhythmSection settings={profile.settings} /> : null}
+
+      <IphoneSection />
 
       <CalendarsSection />
 

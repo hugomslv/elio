@@ -9,7 +9,8 @@ import { Avatar } from "../../components/Avatar";
 import { useDockSpace } from "../../components/Dock";
 import { ElioSays } from "../../components/ElioSays";
 import { EmptyDay } from "../../components/EmptyDay";
-import { GoogleCard } from "../../components/GoogleCard";
+import { ConnectCard } from "../../components/ConnectCard";
+import { useIphone } from "../../lib/iphone";
 import { Icon } from "../../components/Icon";
 import { ProgressBar } from "../../components/ProgressBar";
 import { Rise } from "../../components/Rise";
@@ -41,6 +42,7 @@ export default function TodayScreen() {
   const dockSpace = useDockSpace();
   const now = useNow();
   const { plan, error, refreshing, refresh, toggle, streak } = useToday();
+  const iphone = useIphone();
   const { messages, thinking } = useChat();
   const { profile } = useProfile();
   const { gmail, mail, reload } = useMail();
@@ -111,7 +113,7 @@ export default function TodayScreen() {
         </View>
       ) : null}
 
-      {plan && !plan.googleConnected ? <GoogleCard onDone={() => refresh()} /> : null}
+      {plan && (iphone.lost || iphone.denied.calendar || !(plan.calendarConnected ?? plan.googleConnected)) ? <ConnectCard onDone={() => refresh()} /> : null}
 
       {!plan && !error ? (
         <Skeleton variant="timeline" />

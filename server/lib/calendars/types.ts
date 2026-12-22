@@ -1,9 +1,9 @@
-// Ce qu'Elio attend de n'importe quel agenda (Google, iCloud, Outlook) : lire ce qui est occupé, créer,
+// Ce qu'Elio attend de n'importe quel agenda (Google, iCloud, Outlook, iPhone) : lire ce qui est occupé, créer,
 // déplacer et supprimer ses propres événements.
 
 import type { Busy } from "../planner";
 
-export type ProviderId = "google" | "icloud" | "outlook";
+export type ProviderId = "google" | "icloud" | "outlook" | "iphone";
 
 /** Agendas reliés par un compte enregistré dans calendar_accounts (Google reste dans profiles). */
 export type LinkedProviderId = Exclude<ProviderId, "google">;
@@ -12,6 +12,7 @@ export const PROVIDER_LABELS: Record<ProviderId, string> = {
   google: "Google Agenda",
   icloud: "iCloud",
   outlook: "Outlook",
+  iphone: "Calendrier de l'iPhone",
 };
 
 export type EventInput = {

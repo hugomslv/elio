@@ -74,6 +74,17 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 | --- | --- | --- |
 | ELIO-50 | Version 1 gratuite (abonnement en veille, `BILLING_ENABLED`), accord avant l'IA, lien confidentialité dans l'app | PR ouverte |
 
+## Apps de l'iPhone (22.12) : se connecter sans Google
+
+| Ticket | Sujet | État |
+| --- | --- | --- |
+| ELIO-51 | **Demande joe** : Calendrier et Rappels de l'iPhone dans les deux sens, anniversaires des Contacts | PR ouverte |
+| ELIO-36 | Routines du matin et du soir sans compte Google | Fait avec ELIO-51 |
+| ELIO-52 | Plusieurs liens iCal (école, Moodle, club) au lieu du seul lien HyperPlanning | À faire |
+| ELIO-53 | Siri et Raccourcis : « Dis Siri, demande à Elio… » (version installée seulement) | À faire |
+| ELIO-54 | Sport : lire les entraînements d'Apple Santé (version installée seulement ; Strava interdit l'usage par une IA) | À faire |
+| ELIO-55 | Trains (transport.opendata.ch) et météo dans le brief du matin | À faire |
+
 ## Sprint 5 (proposé)
 
 | Ticket | Sujet |

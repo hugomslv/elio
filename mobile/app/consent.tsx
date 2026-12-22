@@ -12,7 +12,8 @@ import { font, type, useTheme } from "../theme";
 
 const SENT: { icon: IconName; text: string }[] = [
   { icon: "mic", text: "Tes messages, tes notes dictées et ce que tu partages avec Elio" },
-  { icon: "cal", text: "Ce qu'il faut de ton agenda, de tes tâches, de tes fiches et de tes notes" },
+  { icon: "cal", text: "Ce qu'il faut de ton agenda, de tes tâches et de tes rappels, y compris ceux de l'iPhone si tu les relies" },
+  { icon: "people", text: "Ce qu'il faut de tes fiches (dont les noms et anniversaires pris dans tes contacts) et de tes notes" },
   { icon: "mail", text: "Tes mails récents, seulement si tu relies Gmail" },
 ];
 

@@ -12,6 +12,7 @@ Deux voies pour l'iPhone, à choisir à l'étape 8 :
 | Icône Elio sur l'écran d'accueil | non, Elio s'ouvre dans Expo Go | oui |
 | Notifications (to-do du matin, bilan du soir) | oui sur iPhone, après `eas init` (Expo Go ne les a plus sur Android depuis le SDK 53) | oui |
 | Bouton Partager d'iOS vers Elio (à venir, ELIO-12/19) | non | oui |
+| Parler à Elio à voix haute (dictée dans la mascotte, ELIO-34) | non : micro du clavier iPhone | oui |
 | Le Mac doit rester allumé | oui, l'app est servie par le Mac | non |
 
 Conseil : commence par la voie A pour essayer tout de suite, et lance l'inscription Apple (étape 9.1) en parallèle, car
@@ -80,7 +81,7 @@ par mois, soit environ 6 USD si chaque passage compte pour une minute. Le reste 
 Ce fichier est fait pour un projet neuf. Plus tard, quand une nouvelle migration arrive (ex. `009_....sql`), colle
 seulement ce nouveau fichier de `server/supabase/migrations/`, pas tout `all_migrations.sql`.
 
-### 2.3 Les e-mails de connexion (code à 6 chiffres)
+### 2.3 Les e-mails de connexion (code à 8 chiffres)
 
 L'app te connecte avec un code reçu par e-mail. Deux réglages de Supabase bloquent ça au départ :
 l'envoi d'e-mails intégré ne part que vers les membres de l'équipe Supabase, 2 e-mails par heure au maximum,
@@ -336,6 +337,21 @@ Il arrive avec le premier build qui le contient (`npx testflight`, ou un build d
 4. Toucher une case coche la tâche tout de suite (iOS 17 ou plus) ; Elio l'envoie au serveur à la prochaine ouverture de
    l'app (ou tout de suite si elle tourne). Toucher le reste du widget ouvre Aujourd'hui.
 
+### 9.7 Parler à Elio à voix haute
+
+La vraie dictée (toucher la mascotte et parler, comme à une personne) a besoin de la vraie app : **elle n'existe pas dans
+Expo Go**, où « Parler » ouvre la saisie et où tu dictes avec le micro du clavier iPhone.
+
+1. Fais un nouveau build qui contient le module (`npx testflight`, ou un build de développement 9.5). Rien à configurer
+   chez Apple : les autorisations sont déjà dans l'app.
+2. Premier appui sur **Parler** : iOS demande l'accès au **micro** puis à la **reconnaissance vocale** : accepte les deux.
+   Refusé par erreur ? **Réglages** > **Elio** > active **Micro** et **Reconnaissance vocale**.
+3. Parle, puis tais-toi ~1,5 s : la phrase part toute seule. Touche à nouveau la mascotte pour l'envoyer tout de suite,
+   ou le bouton clavier pour corriger avant d'envoyer.
+4. Si la dictée est indisponible : **Réglages** > **Siri** (ou **Général** > **Clavier**) > active **Dictée**.
+5. Pour plus tard : le lien `elio://talk?listen=1` ouvre Elio directement en écoute (raccourci Siri « Parler à Elio »,
+   bouton Action, widget).
+
 ## 10. Stripe : les abonnements (30 min, frais par paiement seulement)
 
 **À sauter pour la première version : Elio est gratuit.** L'abonnement ne s'active qu'avec `BILLING_ENABLED=1` sur Vercel, et pas avant
@@ -409,6 +425,21 @@ Bon à savoir : certaines écoles ou entreprises interdisent aux élèves d'auto
 « Approbation de l'administrateur requise ». Seul le service informatique peut l'accorder (ou il faut vérifier l'éditeur,
 « Publisher verification », dans **Branding & properties**). Les comptes personnels ne sont pas concernés.
 Pour retirer l'accès : délier Outlook dans Elio, puis account.microsoft.com > **Confidentialité** > **Applications et services**.
+
+## 12. Les apps de l'iPhone (Calendrier, Rappels, Contacts)
+
+Rien à créer chez Apple ni chez Google, et ça marche déjà dans Expo Go.
+
+1. Supabase > **SQL Editor** : colle `server/supabase/migrations/019_iphone.sql` > **Run**, puis redéploie le serveur.
+2. Dans Elio : **Réglages** > **Apps de l'iPhone** > **Connecter** en face de Calendrier, puis de Rappels. iOS demande l'accès :
+   choisis **l'accès complet** (dans Expo Go, le message est en anglais et parle d'« Expo Go » ; dans l'app installée, il est en français).
+3. **Anniversaires (Contacts)** > **Importer**.
+
+Comment ça se passe : le serveur ne peut pas ouvrir ton téléphone. C'est l'app qui synchronise, à chaque ouverture et après
+chaque message à Elio. Elio écrit dans un agenda à part, nommé « Elio ». Si tu y déplaces un événement, Elio suit ; si tu en
+supprimes un, sa tâche retourne dans « À placer ». Les rappels copiés arrivent aussi dans « À placer ».
+
+Limite : ce que tu ajoutes dans Calendrier ou Rappels pendant qu'Elio est fermé n'est vu qu'à la prochaine ouverture.
 
 ## Checklist
 

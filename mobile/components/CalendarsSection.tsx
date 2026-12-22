@@ -6,7 +6,7 @@
 import { useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
 import * as WebBrowser from "expo-web-browser";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, ApiError } from "../lib/api";
 import {
@@ -23,6 +23,7 @@ import {
 } from "../lib/calendars";
 import { API_URL } from "../lib/env";
 import { useGoogleConnect } from "../lib/google";
+import { useIphone } from "../lib/iphone";
 import { useProfile } from "../lib/profile";
 import { useToday } from "../lib/today";
 import type { CalendarProvider, CalendarsStatus } from "../lib/types";
@@ -51,6 +52,9 @@ export function CalendarsSection() {
       .catch(() => undefined); // serveur sans ELIO-26 : seules Google et HyperPlanning s'affichent
   }, []);
   useFocusEffect(load);
+  // L'agenda de l'iPhone se relie juste au-dessus (IphoneSection) : le choix de l'agenda principal suit.
+  const iphoneLinked = useIphone().prefs.calendar;
+  useEffect(load, [load, iphoneLinked]);
 
   const onGoogleDone = useCallback(() => {
     refreshProfile();
@@ -215,7 +219,7 @@ export function CalendarsSection() {
 
   return (
     <>
-      <SectionLabel>Agendas connectés</SectionLabel>
+      <SectionLabel>Autres agendas</SectionLabel>
       <Card style={styles.card}>
         <SettingRows>
           {googleRow()}

@@ -187,7 +187,7 @@ export async function cancelItem(ctx: Ctx, a: CancelAction, state: State): Promi
 }
 
 /** Retire l'événement d'une tâche de l'agenda qui le porte (s'il est encore relié). */
-async function removeTaskEvent(ctx: Ctx, task: TaskRow) {
+export async function removeTaskEvent(ctx: Ctx, task: TaskRow) {
   if (!task.gcal_event_id) return;
   const where = task.calendar_provider ?? "google";
   const cal = (await calendarsOf(ctx)).all.find((p) => p.id === where);

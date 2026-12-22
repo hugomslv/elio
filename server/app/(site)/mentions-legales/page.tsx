@@ -47,7 +47,8 @@ export default function LegalNotice() {
       <p>
         Dans l&apos;app, Elio envoie à Claude, l&apos;IA d&apos;Anthropic (États-Unis), ce qu&apos;il faut pour te comprendre et te
         répondre : tes messages et tes notes dictées, les textes et les images que tu partages avec Elio, et les éléments utiles de ton
-        agenda, de tes tâches, de tes fiches et de tes notes. Si tu relies Gmail, tes mails récents sont lus de la même façon. Anthropic
+        agenda, de tes tâches, de tes fiches et de tes notes. Si tu relies le Calendrier, les Rappels ou les Contacts de ton iPhone, cela
+        comprend les titres et les horaires de tes événements et rappels, et les noms et anniversaires ajoutés à tes fiches. Si tu relies Gmail, tes mails récents sont lus de la même façon. Anthropic
         les traite selon ses propres règles de conservation.
       </p>
       <p>

@@ -3,6 +3,7 @@
 // en parallèle pour mesurer le volume entrerait en conflit avec la dictée (le système coupe l'un ou
 // l'autre) et ne mesurerait de toute façon rien pendant qu'elle tourne. On simule donc un niveau :
 // une respiration douce, et un sursaut à chaque mot dicté qui arrive dans la saisie.
+// Dans un build natif, la vraie dictée (lib/useDictation.ts) fournit le vrai volume et remplace cette simulation.
 // Le niveau vit dans une valeur partagée Reanimated : aucun rendu React à chaque image.
 
 import { useEffect, useRef } from "react";

@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AiConsentProvider, useAiConsent } from "../lib/aiConsent";
 import { ChatProvider } from "../lib/chat";
+import { IphoneProvider } from "../lib/iphone";
 import { MascotLookRoot } from "../lib/mascotLook";
 import { NotesProvider } from "../lib/notes";
 import { PeopleProvider } from "../lib/people";
@@ -86,15 +87,17 @@ function SignedIn() {
 function UserData({ userId, children }: { userId: string; children: ReactNode }) {
   return (
     <ProfileProvider key={userId}>
-      <TodayProvider>
-        <PeopleProvider>
-          <NotesProvider>
-            <ChatProvider>
-              <PendingShareProvider>{children}</PendingShareProvider>
-            </ChatProvider>
-          </NotesProvider>
-        </PeopleProvider>
-      </TodayProvider>
+      <IphoneProvider userId={userId}>
+        <TodayProvider>
+          <PeopleProvider>
+            <NotesProvider>
+              <ChatProvider>
+                <PendingShareProvider>{children}</PendingShareProvider>
+              </ChatProvider>
+            </NotesProvider>
+          </PeopleProvider>
+        </TodayProvider>
+      </IphoneProvider>
     </ProfileProvider>
   );
 }

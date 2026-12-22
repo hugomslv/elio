@@ -9,6 +9,7 @@ import { api, ApiError } from "./api";
 import { withTaskDone } from "./timeline";
 import { CELEBRATED_KEY, celebrationFor, type Celebration } from "./streak";
 import type { Streak, TodayPlan } from "./types";
+import { useIphone } from "./iphone";
 import { useProfile } from "./profile";
 import { clearWidget, dropWidgetToggle, flushWidgetToggles, onWidgetPress, refreshWidgetParcels, writeWidget } from "./widget";
 
@@ -70,6 +71,7 @@ export function TodayProvider({ children }: { children: ReactNode }) {
     if (read === readSeq.current && tick === tickSeq.current) applyStreak(next);
   }, [applyStreak]);
 
+  const { sync: syncIphone } = useIphone();
   const saveDone = useCallback(async (id: string, done: boolean) => {
     const known = streakRef.current;
     const tick = ++tickSeq.current;
@@ -77,6 +79,8 @@ export function TodayProvider({ children }: { children: ReactNode }) {
     if (pending.current++) reread.current = true;
     try {
       const { streak: next } = await api.setTaskDone(id, done);
+      // Tâche venue d'un rappel de l'iPhone : il se coche aussi, sans attendre la prochaine ouverture.
+      void syncIphone();
       if (!next) {
         reread.current = true;
         return;
@@ -99,7 +103,7 @@ export function TodayProvider({ children }: { children: ReactNode }) {
         refreshStreak().catch(() => undefined);
       }
     }
-  }, [applyStreak, refreshStreak]);
+  }, [applyStreak, refreshStreak, syncIphone]);
 
   const refresh = useCallback(async (pull = false) => {
     if (pull) setRefreshing(true);
@@ -111,12 +115,14 @@ export function TodayProvider({ children }: { children: ReactNode }) {
       const [next] = await Promise.all([api.today(), refreshWidgetParcels()]);
       setPlan(next);
       setError(null);
+      // La journée s'affiche tout de suite ; elle n'est relue que si l'iPhone apporte du nouveau (ELIO-51).
+      if (await syncIphone()) setPlan(await api.today());
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Impossible de charger ta journée.");
     } finally {
       if (pull) setRefreshing(false);
     }
-  }, [refreshStreak]);
+  }, [refreshStreak, syncIphone]);
 
   const toggle = useCallback((id: string, done: boolean) => {
     const before = planRef.current;

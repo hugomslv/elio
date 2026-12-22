@@ -2,7 +2,7 @@
 // Même forme que la journée de GET /api/tasks (todayPlan), un objet par jour.
 
 import { db, unwrap, type TaskRow } from "./db";
-import { listAllBusy } from "./calendars";
+import { listAllBusy, withoutCopies } from "./calendars";
 import { calendarsOf } from "./orchestrator";
 import { listSchool } from "./hyperplanning";
 import { HttpError } from "./api";
@@ -90,5 +90,5 @@ export async function agenda(ctx: Ctx, start: string, days: number): Promise<{ g
       .lt("scheduled_start", new Date(to).toISOString())
       .then(unwrap<TaskRow[]>),
   ]);
-  return { googleConnected: !!ctx.google, days: agendaDays(start, days, tz, [...cal, ...school], tasks) };
+  return { googleConnected: !!ctx.google, days: agendaDays(start, days, tz, [...withoutCopies(cal, school), ...school], tasks) };
 }

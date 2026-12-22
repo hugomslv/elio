@@ -1,6 +1,6 @@
 // Chat public d'Elio sur la page d'accueil : un visiteur sans compte pose une question, Claude répond à partir de la fiche du site.
-// Chaque réponse coûte à Elio. Deux freins : un débit par visiteur (en mémoire) et un plafond par jour pour tout le site (en base).
-// Rien de ce qui est écrit n'est enregistré ni mis dans les journaux.
+// Chaque réponse coûte à Elio. Deux plafonds par jour, comptés en base : par visiteur et pour tout le site.
+// Un débit en mémoire évite en plus de solliciter la base pour rien. Rien de ce qui est écrit n'est enregistré ni mis dans les journaux.
 
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
@@ -9,8 +9,9 @@ import { clientIp } from "@/lib/clientIp";
 import { db } from "@/lib/db";
 import { sameOrigin } from "@/lib/googleOAuth";
 import { createRateLimit } from "@/lib/rateLimit";
-import { parseQuestion, siteChatDailyLimit, siteChatOpen, siteChatSystem } from "@/lib/site-chat-core";
-import type { SiteChatBody, SiteChatError, SiteChatReply } from "@/lib/site-chat-form";
+import { parseQuestion, siteChatDailyLimit, siteChatOpen, siteChatSystem, visitorKey } from "@/lib/site-chat-core";
+import { VISITOR_LIMIT, type SiteChatBody, type SiteChatError, type SiteChatReply } from "@/lib/site-chat-form";
+import { todayLocal } from "@/lib/time";
 import { waitlistOpen } from "@/lib/waitlist-form";
 
 /** Fixé ici et pas par CLAUDE_MODEL : le plafond de dépense annoncé dans docs/landing.md dépend de ce modèle. */
@@ -54,7 +55,8 @@ async function answer({ question, history }: SiteChatBody): Promise<string | nul
 export async function POST(req: Request) {
   if (!siteChatOpen()) return fail(503, "plafond");
   if (!sameOrigin(req)) return fail(403, "invalide");
-  if (!allow(clientIp(req.headers) ?? "inconnue")) return fail(429, "debit");
+  const ip = clientIp(req.headers) ?? "inconnue";
+  if (!allow(ip)) return fail(429, "debit");
 
   let body: unknown = null;
   try {
@@ -68,12 +70,17 @@ export async function POST(req: Request) {
 
   try {
     // Base injoignable : on n'appelle pas Claude, sinon le plafond ne vaudrait plus rien.
-    const slot = await db().rpc("take_site_chat_answer", { p_limit: siteChatDailyLimit() });
+    const slot = await db().rpc("take_site_chat_answer", {
+      p_visitor: visitorKey(ip, todayLocal(), process.env.SUPABASE_SERVICE_ROLE_KEY!),
+      p_visitor_limit: VISITOR_LIMIT,
+      p_limit: siteChatDailyLimit(),
+    });
     if (slot.error) {
       console.error("elio", slot.error.code); // PGRST202 : la migration 017 manque
       return fail(502, "panne");
     }
-    if (!slot.data) return fail(503, "plafond");
+    if (slot.data === "visiteur") return fail(429, "visiteur");
+    if (slot.data !== "ok") return fail(503, "plafond");
     const text = await answer(asked);
     return text ? reply(200, { answer: text }) : fail(502, "panne");
   } catch (err) {

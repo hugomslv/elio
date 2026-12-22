@@ -7,7 +7,7 @@ puis **redéployer** : les variables `NEXT_PUBLIC_` sont lues au build).
 | --- | --- |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Mesure d'audience, bandeau de consentement, lien « Cookies et mesure » en pied de page |
 | `NEXT_PUBLIC_WAITLIST=1` | Affiche la liste d'attente et ouvre `POST /api/waitlist` (coller d'abord `015_waitlist.sql` dans Supabase) |
-| `SITE_CHAT_DAILY_LIMIT=500` | On peut écrire à Elio dans le petit chat, Claude répond (coller d'abord `017_site_chat.sql`). Pas besoin de rebuild, un redéploiement suffit |
+| `SITE_CHAT_DAILY_LIMIT=100` | On peut écrire à Elio dans le petit chat, Claude répond (coller d'abord `017_site_chat.sql`). Pas besoin de rebuild, un redéploiement suffit |
 | `NEXT_PUBLIC_APP_LINK` | Lien App Store ou invitation publique TestFlight : la page passe à « disponible » |
 | `LANDING_EXPERIMENT=1` | Lance le test A/B. Les deux versions sont prêtes |
 | `LANDING_AB_SALT` | `openssl rand -hex 32`. Sans elle, le test reste éteint. Ne pas la changer pendant un test |
@@ -45,11 +45,13 @@ Avec `SITE_CHAT_DAILY_LIMIT`, un champ apparaît dans le petit chat. `POST /api/
 Claude Haiku 5.5, avec comme seule source le contenu de `/llms.txt` : corriger `lib/site.ts` corrige aussi Elio. Consignes : `lib/site-chat-core.ts`.
 
 - **Dépense** : `SITE_CHAT_DAILY_LIMIT` est le nombre de réponses par jour pour tout le site, compté dans Supabase (`site_chat_days`).
-  Une réponse longue avec un historique plein coûte environ 0,001 $ (3 500 jetons lus, 1 024 écrits), donc 500 par jour font environ 15 $ par mois. Base
+  Une réponse longue avec un historique plein coûte environ 0,001 $ (3 500 jetons lus, 1 024 écrits), donc 100 par jour font environ 3 $ par mois. Base
   injoignable : aucune réponse, pour que le plafond tienne toujours. Changer de modèle dans `app/api/elio/route.ts` change ce calcul.
-- **Par visiteur** : 30 questions par 10 minutes et par IP, en mémoire. Quelqu'un peut donc épuiser le plafond du jour : le champ
-  disparaît, les questions proposées restent. En cas d'abus, ajouter une règle sur `/api/elio` dans Vercel > Firewall.
+- **Par visiteur** : 3 questions par jour et par adresse IP (`VISITOR_LIMIT` dans `lib/site-chat-form.ts`), comptées dans
+  `site_chat_visitors`. Des visiteurs derrière le même Wi-Fi ou le même opérateur mobile partagent ces 3 questions. Limite atteinte :
+  le champ disparaît, les questions proposées restent.
 - **Vie privée** : ni la question ni la réponse ne sont enregistrées ou journalisées, et elles sont masquées dans les enregistrements PostHog.
+  L'IP n'est pas stockée : une empreinte à clé secrète la remplace, effacée à la première question d'un jour suivant.
 - **Éteindre** : `SITE_CHAT_DAILY_LIMIT=0`, puis redéployer.
 
 Réponses par jour : `select * from site_chat_days order by day desc;`

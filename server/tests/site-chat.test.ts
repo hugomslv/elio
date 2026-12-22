@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { parseQuestion, siteChatDailyLimit, siteChatSystem } from "@/lib/site-chat-core";
+import { parseQuestion, siteChatDailyLimit, siteChatSystem, visitorKey } from "@/lib/site-chat-core";
 import { MAX_QUESTION } from "@/lib/site-chat-form";
 
 const rpc = vi.fn();
@@ -30,7 +30,8 @@ async function post(body: unknown, headers: Record<string, string> = {}) {
 beforeEach(() => {
   vi.stubEnv("SITE_CHAT_DAILY_LIMIT", "500");
   vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-test");
-  rpc.mockReset().mockResolvedValue({ data: true, error: null });
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "clé-secrète");
+  rpc.mockReset().mockResolvedValue({ data: "ok", error: null });
   create.mockReset().mockResolvedValue(said("Oui, avec ton lien."));
 });
 afterEach(() => {
@@ -48,6 +49,18 @@ describe("parseQuestion", () => {
   it("refuse une question vide ou trop longue, ignore un historique illisible", () => {
     for (const bad of [null, "x", {}, { question: " " }, { question: "x".repeat(MAX_QUESTION + 1) }]) expect(parseQuestion(bad)).toBeNull();
     expect(parseQuestion({ question: "Salut", history: [{ role: "system" }] })).toEqual({ question: "Salut", history: [] });
+  });
+});
+
+describe("visitorKey", () => {
+  const key = (ip: string, day = "2026-12-22") => visitorKey(ip, day, "clé");
+  it("change avec l'adresse, le jour et la clé, sans contenir l'adresse", () => {
+    expect(new Set([key("203.0.113.9"), key("203.0.113.10"), key("203.0.113.9", "2026-12-23"), visitorKey("203.0.113.9", "2026-12-22", "autre")]).size).toBe(4);
+    expect(key("::ffff:203.0.113.9")).toBe(key("203.0.113.9"));
+  });
+  it("compte un bloc IPv6 /64 comme un seul visiteur", () => {
+    expect(key("2001:db8:0:1::1")).toBe(key("2001:0DB8:0000:0001:aaaa:bbbb:cccc:dddd"));
+    expect(key("2001:db8::1")).not.toBe(key("2001:db8:0:1::1"));
   });
 });
 
@@ -69,7 +82,7 @@ describe("POST /api/elio", () => {
   it("réserve une réponse, puis appelle Claude avec l'historique", async () => {
     const res = await post({ question: "Et Outlook ?", history: [{ q: "HyperPlanning ?", a: "Oui." }] });
     expect(res).toEqual({ status: 200, body: { answer: "Oui, avec ton lien." } });
-    expect(rpc).toHaveBeenCalledWith("take_site_chat_answer", { p_limit: 500 });
+    expect(rpc).toHaveBeenCalledWith("take_site_chat_answer", { p_visitor: expect.stringMatching(/^[0-9a-f]{64}$/), p_visitor_limit: 3, p_limit: 500 });
     expect(create.mock.calls[0][0]).toMatchObject({
       model: "claude-haiku-5-5",
       messages: [
@@ -80,9 +93,11 @@ describe("POST /api/elio", () => {
     });
   });
 
-  it("n'appelle jamais Claude quand le plafond est atteint, la base en panne ou le chat éteint", async () => {
+  it("n'appelle jamais Claude quand une limite est atteinte, la base en panne ou le chat éteint", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    rpc.mockResolvedValueOnce({ data: false, error: null });
+    rpc.mockResolvedValueOnce({ data: "visiteur", error: null });
+    expect(await post({ question: "Salut" })).toEqual({ status: 429, body: { error: "visiteur" } });
+    rpc.mockResolvedValueOnce({ data: "plafond", error: null });
     expect(await post({ question: "Salut" })).toEqual({ status: 503, body: { error: "plafond" } });
     rpc.mockResolvedValueOnce({ data: null, error: { message: "relation absente" } });
     expect((await post({ question: "Salut" })).status).toBe(502);

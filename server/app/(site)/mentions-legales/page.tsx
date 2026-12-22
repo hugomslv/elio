@@ -68,8 +68,9 @@ export default function LegalNotice() {
       <p>
         Quand tu écris une question à Elio sur la page d&apos;accueil, elle est envoyée avec tes derniers échanges à Claude, l&apos;IA
         d&apos;Anthropic (États-Unis), qui rédige la réponse. Anthropic la traite selon ses propres règles de conservation. De notre côté, nous n&apos;enregistrons ni la
-        question ni la réponse, seulement le nombre de réponses par jour. Ton adresse IP sert à limiter les abus : elle reste
-        temporairement en mémoire et n&apos;est jamais enregistrée. N&apos;écris rien de privé dans cette discussion.
+        question ni la réponse, seulement le nombre de réponses par jour. Pour limiter chaque visiteur à
+        quelques questions, nous enregistrons une empreinte de ton adresse IP, calculée avec une clé secrète. Elle change chaque jour et est
+        effacée ensuite ; l&apos;adresse elle-même n&apos;est pas enregistrée. N&apos;écris rien de privé dans cette discussion.
       </p>
 
       <h2>Liste d&apos;attente</h2>

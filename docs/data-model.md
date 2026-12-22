@@ -187,7 +187,7 @@ Le serveur les lit à la demande (`lib/gcal.ts`, `lib/hyperplanning.ts`).
 | `telegram_links` / `telegram_link_tokens` / `telegram_updates` | Chat relié, jetons de liaison hachés, mises à jour déjà traitées | `lib/telegram.ts` |
 | `stripe_events` | Événements Stripe déjà appliqués (idempotence) | `lib/billing.ts` |
 | `usage` | Chaque appel à Claude : modèle, jetons, coût. `kind` : `interpret`, `answer`, `mail`, `note` (012) | `lib/usage.ts` |
-| `site_chat_days` (017) | Chat public de la page d'accueil : nombre de réponses de l'IA par jour, rien d'autre | `app/api/elio` |
+| `site_chat_days` / `site_chat_visitors` (017) | Chat public de la page d'accueil : réponses de l'IA par jour, et par empreinte d'IP du jour | `app/api/elio` |
 | `google_link_tokens` | Jetons à usage unique (10 min) pour relier Google depuis l'app, hachés | `lib/googleLink.ts` |
 | `mcp_tokens` (012) | Jetons personnels du serveur MCP, hachés ; nom choisi, dernière utilisation, expiration (90 jours) | `lib/mcpTokens.ts` |
 

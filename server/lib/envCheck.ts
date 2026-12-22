@@ -176,7 +176,7 @@ export const ENV_GROUPS: EnvGroup[] = [
         optional: true,
         check: (v) => (/^https:\/\/(apps\.apple\.com\/.+\/id\d+|testflight\.apple\.com\/join\/\w+)/.test(v) ? null : "doit être un lien apps.apple.com/.../id123 ou testflight.apple.com/join/..."),
       },
-      { name: "SITE_CHAT_DAILY_LIMIT", where: "réponses de l'IA par jour dans le chat du site, ex. 500 (migration 017 requise)", optional: true, check: count },
+      { name: "SITE_CHAT_DAILY_LIMIT", where: "réponses de l'IA par jour dans le chat du site, ex. 100 (migration 017 requise)", optional: true, check: count },
       { name: "LANDING_EXPERIMENT", where: "1 pour lancer le test A/B", optional: true, check: onOff },
       {
         name: "LANDING_AB_SALT",

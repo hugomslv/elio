@@ -5,11 +5,14 @@ import { track } from "@/lib/analytics";
 import { trackCta } from "@/lib/analytics-events";
 import type { Access, AppLink } from "@/lib/app-link";
 import { chatEntries, type ChatEntry, type Mood } from "@/lib/elio-lines";
-import { EXCUSES, MAX_HISTORY, MAX_QUESTION, type SiteChatBody, type SiteChatError, type SiteChatReply } from "@/lib/site-chat-form";
+import { EXCUSES, MAX_HISTORY, MAX_QUESTION, VISITOR_LIMIT, type SiteChatBody, type SiteChatError, type SiteChatReply } from "@/lib/site-chat-form";
 import { french } from "@/lib/typography";
 
 /** `id` : question proposée. `a` null : Elio réfléchit. `error` : l'IA n'a pas répondu, `a` est une excuse. */
 type Turn = { id?: string; q: string; a: string | null; error?: SiteChatError };
+
+/** Plus de questions libres aujourd'hui : le champ disparaît. */
+const isOver = (error?: SiteChatError) => error === "visiteur" || error === "plafond";
 
 async function askClaude(body: SiteChatBody, signal: AbortSignal): Promise<SiteChatReply> {
   try {
@@ -77,7 +80,7 @@ export function Chat({ id, access, app, ai, onMood, onMoved, onClose }: { id: st
     setTurns((list) => [...list.slice(0, -1), { ...turn, ...result }]);
     onMood(result.error ? "pote" : "joie");
     // Le champ va disparaître : on garde le focus dans le chat, sinon Échap ne le fermerait plus.
-    if (result.error === "plafond") panel.current?.focus({ preventScroll: true });
+    if (isOver(result.error)) panel.current?.focus({ preventScroll: true });
   }
 
   function choose(entry: ChatEntry) {
@@ -102,7 +105,7 @@ export function Chat({ id, access, app, ai, onMood, onMoved, onClose }: { id: st
   }
 
   const left = chatEntries(access).filter((c) => !turns.some((t) => t.id === c.id));
-  const canWrite = ai && !turns.some((t) => t.error === "plafond");
+  const canWrite = ai && !turns.some((t) => isOver(t.error));
   return (
     <section
       className="chat"
@@ -169,7 +172,7 @@ export function Chat({ id, access, app, ai, onMood, onMoved, onClose }: { id: st
             </button>
           </div>
           <p id={`${id}-note`}>
-            Réponses d&apos;une IA, elle peut se tromper. N&apos;écris rien de privé. <a href="/mentions-legales#chat">En savoir plus</a>
+            {VISITOR_LIMIT} questions par jour. Réponses d&apos;une IA, elle peut se tromper. N&apos;écris rien de privé. <a href="/mentions-legales#chat">En savoir plus</a>
           </p>
         </form>
       )}

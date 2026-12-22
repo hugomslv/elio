@@ -1,5 +1,6 @@
 // Chat public d'Elio, côté serveur : validation, plafond et consignes données à Claude. Pur.
 
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 import type { Access } from "./app-link";
 import { llmsTxt } from "./site";
@@ -9,6 +10,23 @@ import { MAX_HISTORY, MAX_QUESTION, type SiteChatBody } from "./site-chat-form";
 export function siteChatDailyLimit(): number {
   const limit = Math.floor(Number(process.env.SITE_CHAT_DAILY_LIMIT));
   return Number.isFinite(limit) && limit > 0 ? limit : 0;
+}
+
+/**
+ * Empreinte d'un visiteur pour compter ses questions sans garder son adresse. Elle change chaque jour et ne se retrouve pas sans la clé.
+ * En IPv6, un seul appareil dispose de tout un bloc /64 : c'est le bloc qui compte.
+ */
+export function visitorKey(ip: string, day: string, secret: string): string {
+  return createHmac("sha256", secret).update(`site-chat\n${day}\n${network(ip)}`).digest("hex");
+}
+
+function network(ip: string): string {
+  if (!ip.includes(":") || ip.includes(".")) return ip.replace(/^::ffff:/i, "");
+  const [head, tail] = ip.toLowerCase().split("::");
+  const start = head ? head.split(":") : [];
+  const end = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? start : [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end];
+  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":");
 }
 
 export const siteChatOpen = () => siteChatDailyLimit() > 0 && !!process.env.ANTHROPIC_API_KEY;

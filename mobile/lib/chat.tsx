@@ -12,7 +12,6 @@ import {
   type SetStateAction,
 } from "react";
 import { api, ApiError } from "./api";
-import { SITE_URL } from "./env";
 import { chatNotice, errorMessage } from "./errors";
 import { usePeople } from "./people";
 import type { SavedItem } from "./shareLogic";
@@ -23,7 +22,6 @@ export type ChatMessage = {
   from: "me" | "elio" | "notice";
   text: string;
   /** Bouton facultatif sous un avis (ex. vers la page d'abonnement). */
-  action?: { label: string; url: string };
   /** Réponse d'Elio : ce qu'il a rangé (cartes « J'ai compris » de l'écran Parler). */
   saved?: SavedItem[];
 };
@@ -51,7 +49,7 @@ const msg = (m: Omit<ChatMessage, "id">): ChatMessage => ({ ...m, id: `${Date.no
 function noticeFor(err: unknown): ChatMessage {
   const notice =
     err instanceof ApiError
-      ? chatNotice(err.status, err.body, SITE_URL)
+      ? chatNotice(err.status, err.body)
       : { text: `Elio n'a pas pu répondre. ${errorMessage(500, {})}` };
   return msg({ from: "notice", ...notice });
 }

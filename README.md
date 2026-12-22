@@ -331,7 +331,11 @@ et crée ses rendez-vous et tâches dans un seul : l'**agenda principal** (Régl
 
 ## Abonnements
 
-Elio se vend sur le site (pas via l'App Store pour l'instant) : essai gratuit de 7 jours sans carte, puis abonnement Stripe.
+**La première version est gratuite** : sans `BILLING_ENABLED=1` sur le serveur, personne n'est bloqué et rien n'est vendu sur le site.
+L'app iPhone ne montre ni prix ni lien de paiement (règles 3.1.1 et 3.1.3 d'Apple). N'active pas l'abonnement avant d'avoir ajouté
+l'achat intégré d'Apple dans l'app.
+
+Avec `BILLING_ENABLED=1` : essai gratuit de 7 jours sans carte, puis abonnement Stripe sur le site.
 Sans essai ni abonnement, `POST /api/message` répond `402` avec un message et l'URL de `/prix` ; la lecture (tâches, personnes) reste ouverte.
 Les montants affichés sont dans `server/lib/billing-core.ts` (`PRICING`, à garder alignés avec les prix Stripe).
 

@@ -2,7 +2,6 @@
 // « J'ai compris » avec une carte par élément rangé (icône, titre, détail, coche cyan),
 // la réponse d'Elio en une ligne, les avis d'erreur, et l'indicateur « Elio réfléchit » (trois points).
 
-import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import type { ChatMessage } from "../lib/chat";
@@ -60,9 +59,6 @@ function Answer({ m }: { m: ChatMessage }) {
           <Icon name="spark" size={16} color={p.accent} style={{ marginTop: 2 }} />
           <Text style={[type.callout, { color: p.ink, flex: 1 }]}>{m.text}</Text>
         </View>
-        {m.action ? (
-          <Button label={m.action.label} onPress={() => WebBrowser.openBrowserAsync(m.action!.url)} small style={styles.action} />
-        ) : null}
       </View>
     );
   }
@@ -154,5 +150,4 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 3.5 },
   notice: { borderRadius: radius, padding: 14 },
   noticeRow: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
-  action: { alignSelf: "flex-start", marginTop: 12, marginLeft: 26 },
 });

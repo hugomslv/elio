@@ -2,7 +2,7 @@
 
 import Stripe from "stripe";
 import { HttpError } from "./api";
-import { canApply, hasAccess, paywall, processEvent, withPastDueSince, type BillingPatch, type CurrentBilling, type Plan, type Target, TRIAL_DAYS } from "./billing-core";
+import { billingEnabled, canApply, canUseElio, paywall, processEvent, withPastDueSince, type BillingPatch, type CurrentBilling, type Plan, type Target, TRIAL_DAYS } from "./billing-core";
 import { db, unwrap, type Profile } from "./db";
 import type { Ctx } from "./orchestrator";
 
@@ -23,9 +23,9 @@ export function siteUrl(req?: Request): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || (req ? new URL(req.url).origin : "http://localhost:3000")).replace(/\/$/, "");
 }
 
-/** Bloque l'assistant (pas la lecture) quand l'essai et l'abonnement sont terminés. */
+/** Bloque l'assistant (pas la lecture) quand l'essai et l'abonnement sont terminés. Jamais sans BILLING_ENABLED. */
 export function requireAccess(profile: Profile, now = Date.now()): void {
-  if (!hasAccess(profile, now)) throw new HttpError(402, paywall(siteUrl()));
+  if (!canUseElio(profile, now)) throw new HttpError(402, paywall(siteUrl()));
 }
 
 function priceFor(plan: Plan): string {
@@ -68,6 +68,8 @@ export async function createCheckout(ctx: Ctx, plan: Plan, req: Request, now = D
   const base = siteUrl(req);
   // Déjà abonné (ou paiement en retard) : un second Checkout créerait un deuxième abonnement.
   if (["active", "trialing", "past_due"].includes(ctx.profile.subscription_status) && ctx.profile.stripe_customer_id) return createPortal(ctx, req);
+  // Version gratuite : aucune vente, même par une ancienne page restée ouverte.
+  if (!billingEnabled()) throw new HttpError(400, "Elio est gratuit pour le moment : rien à payer.");
   const customer = await customerFor(ctx);
 
   // Abonné pendant l'essai gratuit : le premier paiement tombe à la fin de l'essai (Stripe exige au moins 48 h).

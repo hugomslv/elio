@@ -2,7 +2,7 @@
 // Principe : un mail est d'abord inscrit (pending), puis « réservé » par une mise à jour conditionnelle
 // avant tout traitement. Deux ticks qui se chevauchent ne traitent donc jamais le même mail.
 
-import { hasAccess } from "./billing-core";
+import { canUseElio } from "./billing-core";
 import { db, unwrap, type Profile, type TaskRow } from "./db";
 import { GmailError, getMessage, gmailProfile, historySince, searchIds, sendRaw } from "./gmail";
 import { buildMime, cleanMailText, initialQuery, mailHeaders, receivedAt, skipReason, toBase64Url, uniqueIds } from "./mail-core";
@@ -309,7 +309,7 @@ export async function mailTick(
   for (const p of await gmailProfiles()) {
     if (Date.now() > started + budget) break;
     // Essai fini et pas d'abonnement : Elio ne lit plus les mails (pas d'appel à Claude à nos frais).
-    if (!hasAccess(p, now)) continue;
+    if (!canUseElio(p, now)) continue;
     const ctx = await loadCtx(p.user_id, p);
     // Jeton Google illisible (clé absente ou changée) : rien à lire tant que l'utilisateur n'a pas reconnecté.
     if (!ctx.google) continue;

@@ -1,5 +1,5 @@
-// Réglages (planche Settings v2) : la carte du compte et de l'abonnement, ta journée, les agendas connectés,
-// les notifications, puis le courrier, Telegram, le compte, la déconnexion et la suppression du compte.
+// Réglages (planche Settings v2) : la carte du compte, ta journée, les agendas connectés,
+// les notifications, puis le courrier, Telegram, le compte, l'IA et la confidentialité, la déconnexion et la suppression du compte.
 
 import Constants from "expo-constants";
 import { router, useFocusEffect } from "expo-router";
@@ -18,42 +18,35 @@ import { MoveModePicker, RhythmFields } from "../components/RhythmFields";
 import { RowAction, RowValue, SettingRow, SettingRows, StatusChip } from "../components/SettingRow";
 import { TelegramSection } from "../components/TelegramSection";
 import { Button, Card, Divider, ErrorBanner, Header, IconButton, SectionLabel } from "../components/ui";
+import { openPrivacy, useAiConsent } from "../lib/aiConsent";
 import { ApiError } from "../lib/api";
 import { useGoogleAvailable, useGoogleConnect } from "../lib/google";
 import { signOutAndForgetDevice } from "../lib/pushDevice";
 import { cleanFirstName, nearestSlot, rhythmIssue, timeSlots, type ProfileChanges } from "../lib/onboarding";
 import { useProfile } from "../lib/profile";
 import { useSession } from "../lib/session";
-import { planLine } from "../lib/subscription";
 import type { MoveMode, Rhythm, Settings } from "../lib/types";
 import { font, type, useTheme } from "../theme";
 
 const SLOTS = timeSlots();
 
-/** Carte du haut : prénom et état de l'abonnement ; elle ouvre l'écran Abonnement. */
+/** Carte du haut : prénom et adresse du compte. */
 function AccountCard() {
   const p = useTheme();
   const { profile } = useProfile();
   const { session } = useSession();
   const name = profile?.firstName || "Ton compte";
-  const line = profile?.subscription ? planLine(profile.subscription, Date.now()) : null;
-  const lineColor = !line || line.tone === "ok" ? p.accent : p.danger;
   return (
-    <Card
-      style={styles.account}
-      onPress={() => router.push("/subscribe")}
-      accessibilityLabel={`${name}. ${line?.text ?? "Abonnement"}. Ouvrir l'abonnement`}
-    >
+    <Card style={styles.account}>
       <Avatar name={profile?.firstName || "?"} size={48} highlight />
       <View style={styles.accountText}>
         <Text style={[type.headline, { color: p.ink }]} numberOfLines={1}>
           {name}
         </Text>
-        <Text style={[type.footnote, { color: line ? lineColor : p.ink3 }]} numberOfLines={1}>
-          {line?.text ?? profile?.email ?? session?.user.email ?? "Elio Plus"}
+        <Text style={[type.footnote, { color: p.ink3 }]} numberOfLines={1}>
+          {profile?.email ?? session?.user.email ?? ""}
         </Text>
       </View>
-      <Icon name="chev" size={18} color={p.ink3} />
     </Card>
   );
 }
@@ -278,6 +271,47 @@ function GmailSection() {
   );
 }
 
+/** Page de confidentialité, et retrait de l'accord donné pour l'IA (règles 5.1.1 et 5.1.2 d'Apple). */
+function PrivacySection() {
+  const p = useTheme();
+  const { withdraw } = useAiConsent();
+  const [busy, setBusy] = useState(false);
+
+  const ask = () =>
+    Alert.alert(
+      "Retirer ton accord ?",
+      "Elio n'enverra plus rien à l'IA. Gmail et Telegram seront coupés, et l'app te redemandera ton accord avant de s'ouvrir. Tes données restent sur ton compte.",
+      [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Retirer",
+          style: "destructive",
+          onPress: async () => {
+            setBusy(true);
+            try {
+              await withdraw();
+            } catch (err) {
+              setBusy(false);
+              Alert.alert("Accord pour l'IA", err instanceof ApiError ? err.message : "Le retrait n'a pas abouti. Réessaie.");
+            }
+          },
+        },
+      ],
+    );
+
+  return (
+    <>
+      <SectionLabel>IA et confidentialité</SectionLabel>
+      <Card style={styles.group}>
+        <SettingRows>
+          <SettingRow icon="lock" label="Confidentialité" right={<Icon name="chev" size={18} color={p.ink3} />} onPress={openPrivacy} />
+          <SettingRow icon="spark" label="Retirer mon accord pour l'IA" labelColor={p.danger} onPress={ask} busy={busy} />
+        </SettingRows>
+      </Card>
+    </>
+  );
+}
+
 export default function SettingsScreen() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
@@ -336,6 +370,8 @@ export default function SettingsScreen() {
           <SettingRow icon="spark" tint={p.accent} label="Revoir l'introduction" right={<Icon name="chev" size={18} color={p.ink3} />} onPress={replayOnboarding} />
         </SettingRows>
       </Card>
+
+      <PrivacySection />
 
       <Button label="Se déconnecter" kind="danger" icon="logout" onPress={signOut} style={styles.signOut} />
 

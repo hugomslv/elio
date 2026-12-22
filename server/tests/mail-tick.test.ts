@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type FakeDb } from "./helpers/fakeDb";
 
 // Base simulée partagée par le module mail et le test.
@@ -106,7 +106,15 @@ beforeEach(() => {
 });
 
 describe("tick des mails", () => {
-  it("sans essai ni abonnement : aucun mail lu, aucun appel à Claude", async () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("version gratuite : les mails sont lus même après l'essai", async () => {
+    state.db = fakeDb({ profiles: [{ ...profile, subscription_status: "none", trial_ends_at: "2026-12-01T00:00:00Z" }] });
+    expect(await mailTick(now, noPause)).toMatchObject({ users: 1, processed: 2 });
+  });
+
+  it("abonnement en service, sans essai ni abonnement : aucun mail lu, aucun appel à Claude", async () => {
+    vi.stubEnv("BILLING_ENABLED", "1");
     state.db = fakeDb({ profiles: [{ ...profile, subscription_status: "canceled", trial_ends_at: "2026-12-01T00:00:00Z" }] });
     expect(await mailTick(now, noPause)).toMatchObject({ users: 0, processed: 0 });
     expect(gmail.searchIds).not.toHaveBeenCalled();

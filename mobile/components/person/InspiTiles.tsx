@@ -2,8 +2,23 @@
 // et la carte étiquetée (TIKTOK, IDÉE…).
 
 import type { ReactNode } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { type AccessibilityActionEvent, ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { font, glass, useTheme } from "../../theme";
+
+/**
+ * Le retrait par appui long, rendu aussi accessible à VoiceOver : une action « Retirer » (balayage vertical)
+ * et l'appui long (double tap maintenu) annoncé dans l'indice.
+ */
+function removeAction(run: (() => void) | undefined, label: string) {
+  if (!run) return {};
+  return {
+    accessibilityHint: `Appui long pour ${label.toLowerCase()}`,
+    accessibilityActions: [{ name: "longpress", label }],
+    onAccessibilityAction: (e: AccessibilityActionEvent) => {
+      if (e.nativeEvent.actionName === "longpress") run();
+    },
+  };
+}
 
 /** Case carrée de la grille : une photo (ou rien) et une petite légende en bas à gauche. */
 export function Tile({
@@ -33,6 +48,7 @@ export function Tile({
       style={({ pressed }) => [styles.tile, { width: size, height: size }, pressed && { opacity: 0.7 }]}
       accessibilityRole={url ? "imagebutton" : "button"}
       accessibilityLabel={accessibilityLabel}
+      {...removeAction(onLongPress, "Supprimer")}
     >
       {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors /> : null}
       {busy ? <ActivityIndicator style={styles.busy} size="small" color={p.accent} /> : null}
@@ -51,6 +67,7 @@ export function Tile({
 export function TagCard({
   tag,
   width,
+  link,
   onPress,
   onLongPress,
   accessibilityLabel,
@@ -58,6 +75,8 @@ export function TagCard({
 }: {
   tag: string;
   width: number;
+  /** La carte ouvre une adresse (annoncée comme lien) ; sinon c'est un bouton. */
+  link?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
   accessibilityLabel: string;
@@ -70,9 +89,9 @@ export function TagCard({
       onLongPress={onLongPress}
       delayLongPress={400}
       style={({ pressed }) => [styles.card, glass(p), { width }, pressed && { opacity: 0.7 }]}
-      accessibilityRole={onPress ? "link" : "text"}
+      accessibilityRole={link ? "link" : "button"}
       accessibilityLabel={accessibilityLabel}
-      accessibilityHint={onLongPress ? "Appui long pour retirer" : undefined}
+      {...removeAction(onLongPress, "Retirer")}
     >
       <Text style={[styles.tag, { color: p.accent }]} numberOfLines={1}>
         {tag}

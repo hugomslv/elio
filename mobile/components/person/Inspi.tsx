@@ -113,6 +113,9 @@ export function Inspi({ personId, people, photos, ideas: initialIdeas, onIdeasSa
       void photos.remove(photo);
     });
 
+  const removeIdeaPrompt = (idea: string) =>
+    confirm("Retirer cette idée ?", idea, "Retirer", () => void saveIdeas(removeIdea(ideas, idea)));
+
   const openLink = (link: PersonLink) => Linking.openURL(link.url).catch(() => Alert.alert("Impossible d'ouvrir ce lien"));
 
   return (
@@ -222,6 +225,7 @@ export function Inspi({ personId, people, photos, ideas: initialIdeas, onIdeasSa
               key={link.id}
               tag={linkTag(link)}
               width={half}
+              link
               onPress={() => void openLink(link)}
               onLongPress={() => confirm("Retirer ce lien ?", link.title ?? shortUrl(link.url), "Retirer", () => void inspi.deleteLink(link))}
               accessibilityLabel={`${linkTag(link)} : ${link.title ?? shortUrl(link.url)}`}
@@ -234,7 +238,9 @@ export function Inspi({ personId, people, photos, ideas: initialIdeas, onIdeasSa
               key={idea}
               tag="IDÉE"
               width={half}
-              onLongPress={() => confirm("Retirer cette idée ?", idea, "Retirer", () => void saveIdeas(removeIdea(ideas, idea)))}
+              // Avant la planche, chaque idée avait sa croix : un tap propose de la retirer, pour que ça reste trouvable.
+              onPress={() => removeIdeaPrompt(idea)}
+              onLongPress={() => removeIdeaPrompt(idea)}
               accessibilityLabel={`Idée : ${idea}`}
             >
               {idea}

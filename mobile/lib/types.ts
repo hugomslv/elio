@@ -14,7 +14,15 @@ export type TodayPlan = {
   calendarConnected?: boolean;
   tasks: PlanTask[];
   events: PlanEvent[];
+  /** Tâches à faire sans créneau (ELIO-41 ; absent d'un ancien serveur). */
+  toPlace?: ToPlaceTask[];
 };
+
+/** Tâche de la liste « À placer » : pas de créneau trouvé, ou aucun agenda relié. */
+export type ToPlaceTask = { id: string; title: string; durationMin: number; deadline: string | null };
+
+/** POST /api/tasks/:id/place : « Trouve-moi un créneau ». */
+export type PlaceResult = { placed: boolean; message: string };
 
 /** GET /api/people : une personne de l'entourage. */
 export type Person = {

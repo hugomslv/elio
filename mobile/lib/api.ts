@@ -19,6 +19,7 @@ import type {
   Parcel,
   Person,
   PersonDetail,
+  PlaceResult,
   Profile,
   ProfilePatch,
   TelegramStatus,
@@ -105,6 +106,10 @@ export const api = {
   agenda: (start: string, days: number) =>
     request<Agenda>(`/api/agenda?start=${encodeURIComponent(start)}&days=${days}`),
   setTaskDone: (id: string, done: boolean) => request<{ ok: true }>("/api/tasks", { method: "POST", body: { id, done } }),
+  /** « Trouve-moi un créneau » pour une tâche à placer (ELIO-41). */
+  placeTask: (id: string) => request<PlaceResult>(`/api/tasks/${encodeURIComponent(id)}/place`, { method: "POST" }),
+  /** Supprime une tâche à placer (ELIO-41). */
+  deleteTask: (id: string) => request<{ ok: true }>(`/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" }),
   send: (text: string) => request<{ reply: string }>("/api/message", { method: "POST", body: { text } }),
   /** Message, capture ou lien partagé depuis iOS (ELIO-19). */
   share: (body: ShareBody) => request<ShareResult>("/api/share", { method: "POST", body }),

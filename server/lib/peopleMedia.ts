@@ -9,12 +9,14 @@ import { fetchPreview, type Fetcher } from "./linkPreview";
 import {
   cleanUrl,
   isJpeg,
+  listTree,
   MAX_PHOTOS_PER_PERSON,
   pathBelongsTo,
   PEOPLE_BUCKET,
   photoMetaOk,
   photoPath,
   READ_URL_TTL_S,
+  REMOVE_BATCH,
   type LinkInput,
   type LinkKind,
   type MemoryInput,
@@ -123,6 +125,30 @@ async function removePhotos(ctx: Ctx, personId: string, rows: PhotoRow[]): Promi
       )
       .select("id"),
   );
+}
+
+// ---------- Fiche ----------
+
+/**
+ * Supprime la fiche. Les fichiers d'abord (tout le dossier <owner>/<person>, envois jamais confirmés compris) : si le
+ * Storage échoue, la fiche reste et on peut réessayer. Souvenirs, photos et liens d'inspi partent avec elle (cascade).
+ * Les notes gardent leur texte, sans lien. false si la fiche n'est pas à l'utilisateur.
+ */
+export async function deletePerson(ctx: Ctx, personId: string): Promise<boolean> {
+  if (!(await ownedPerson(ctx, personId))) return false;
+  const files = await listTree(`${ctx.userId}/${personId}`, async (path, offset) => {
+    const { data, error } = await bucket().list(path, { limit: 1000, offset, sortBy: { column: "name", order: "asc" } });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+  for (let i = 0; i < files.length; i += REMOVE_BATCH) {
+    const { error } = await bucket().remove(files.slice(i, i + REMOVE_BATCH));
+    if (error) throw new Error(error.message);
+  }
+  unwrap(await db().from("links").delete().eq("owner", ctx.userId).eq("from_type", "person").eq("from_id", personId).select("id"));
+  unwrap(await db().from("links").delete().eq("owner", ctx.userId).eq("to_type", "person").eq("to_id", personId).select("id"));
+  unwrap(await db().from("people").delete().eq("owner", ctx.userId).eq("id", personId).select("id"));
+  return true;
 }
 
 // ---------- Souvenirs ----------

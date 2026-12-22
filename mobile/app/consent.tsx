@@ -4,9 +4,12 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ElioMascot } from "../components/ElioMascot";
+import { DeleteAccount } from "../components/DangerZone";
 import { Icon, type IconName } from "../components/Icon";
 import { Button, Title } from "../components/ui";
-import { openPrivacy, useAiConsent } from "../lib/aiConsent";
+import { useGmailAvailable } from "../lib/google";
+import { useAiConsent } from "../lib/aiConsent";
+import { openPrivacy } from "../lib/sitePages";
 import { signOutAndForgetDevice } from "../lib/pushDevice";
 import { font, type, useTheme } from "../theme";
 
@@ -21,7 +24,9 @@ export default function ConsentScreen() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
   const { accept } = useAiConsent();
+  const gmailOk = useGmailAvailable();
   const [leaving, setLeaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const refuse = async () => {
     setLeaving(true);
@@ -31,16 +36,16 @@ export default function ConsentScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 12 }]}>
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <View style={styles.hero}>
-          <ElioMascot size={96} halo={false} />
+          <ElioMascot size={72} halo={false} />
         </View>
         <Title size={28}>Elio a besoin d'une IA pour te comprendre</Title>
         <Text style={[type.body, { color: p.ink2 }]}>
           Il envoie ces données à Claude, l'IA de la société Anthropic, aux États-Unis :
         </Text>
         <View style={styles.list}>
-          {SENT.map((s) => (
+          {SENT.filter((s) => s.icon !== "mail" || gmailOk).map((s) => (
             <View key={s.icon} style={styles.row}>
               <Icon name={s.icon} size={20} color={p.accent} />
               <Text style={[type.callout, styles.rowText, { color: p.ink }]}>{s.text}</Text>
@@ -51,18 +56,28 @@ export default function ConsentScreen() {
         <Pressable onPress={openPrivacy} hitSlop={10} accessibilityRole="link">
           <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold }]}>Lire la page de confidentialité</Text>
         </Pressable>
+        {/* Le compte existe déjà : on peut le supprimer sans accepter l'IA (règle 5.1.1(v) d'Apple). */}
+        <View style={styles.remove}>
+          <DeleteAccount quiet onConfirming={setDeleting} />
+        </View>
       </ScrollView>
-      <Button label="J'accepte" onPress={accept} disabled={leaving} />
-      <Button label="Refuser et me déconnecter" kind="ghost" onPress={refuse} busy={leaving} />
+      {deleting ? null : (
+        <>
+          <Button label="J'accepte" onPress={accept} disabled={leaving} />
+          <Button label="Refuser et me déconnecter" kind="ghost" onPress={refuse} busy={leaving} />
+        </>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 24 },
-  body: { gap: 16, paddingBottom: 24 },
+  // La mascotte flotte vers le haut : la marge est dans la zone qui défile, sinon elle serait coupée.
+  body: { gap: 16, paddingTop: 12, paddingBottom: 24 },
   hero: { alignItems: "center", marginBottom: 12 },
   list: { gap: 14, paddingVertical: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 14 },
   rowText: { flex: 1 },
+  remove: { gap: 12, marginTop: 8 },
 });

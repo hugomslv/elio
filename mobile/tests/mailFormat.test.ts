@@ -66,7 +66,7 @@ describe("brouillons", () => {
   it("confirmation d'envoi avec le destinataire", () => {
     expect(sendConfirm({ toName: "Léa", to: "Léa <lea@x.ch>", subject: "Re: Café" })).toEqual({
       title: "Envoyer à Léa ?",
-      message: "« Re: Café » partira depuis ton Gmail vers lea@x.ch.",
+      message: "«\u00a0Re: Café\u00a0» partira depuis ton Gmail vers lea@x.ch.",
     });
     expect(sendConfirm({ toName: "lea", to: "lea@x.ch", subject: "Re: x" }).message).toContain("vers lea@x.ch");
   });

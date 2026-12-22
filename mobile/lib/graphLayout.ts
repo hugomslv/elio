@@ -155,17 +155,26 @@ export function layoutGraph(
 
 export type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 
-/** Rectangle qui contient tous les nœuds, rayons compris. */
-export function graphBounds(nodes: LayoutNode[], positions: Map<string, Point>): Bounds {
+/** Taille des noms du graphe, et écart entre le bas du point et la ligne d'écriture. */
+export const LABEL_SIZE = 12;
+export const LABEL_DROP = 15;
+
+/** Largeur approchée d'un nom écrit sur le graphe (le SVG ne la donne pas avant l'affichage), plutôt large. */
+export const labelWidth = (label: string) => label.length * LABEL_SIZE * 0.58;
+
+/** Rectangle qui contient tous les nœuds, rayons compris. `labelOf` : le nom écrit sous un nœud, à garder aussi dans le cadre. */
+export function graphBounds<N extends LayoutNode>(nodes: N[], positions: Map<string, Point>, labelOf?: (node: N) => string | null): Bounds {
   const b: Bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
   for (const node of nodes) {
     const p = positions.get(node.id);
     if (!p) continue;
     const r = nodeRadius(node);
-    b.minX = Math.min(b.minX, p.x - r);
+    const label = labelOf?.(node);
+    const half = Math.max(r, label ? labelWidth(label) / 2 : 0);
+    b.minX = Math.min(b.minX, p.x - half);
     b.minY = Math.min(b.minY, p.y - r);
-    b.maxX = Math.max(b.maxX, p.x + r);
-    b.maxY = Math.max(b.maxY, p.y + r);
+    b.maxX = Math.max(b.maxX, p.x + half);
+    b.maxY = Math.max(b.maxY, p.y + r + (label ? LABEL_DROP + 4 : 0));
   }
   return Number.isFinite(b.minX) ? b : { minX: 0, minY: 0, maxX: 0, maxY: 0 };
 }

@@ -3,12 +3,11 @@
 // L'app compare et corrige : rejouer une synchronisation interrompue ne crée jamais de doublon.
 
 import { z } from "zod";
-import { linkedAccounts } from "./calendars";
 import type { DeviceEvent, ElioEventRow } from "./calendars/iphone";
 import { db, unwrap, type Person, type TaskRow } from "./db";
 import { removeTaskEvent } from "./itemActions";
 import { relinkPerson } from "./notes";
-import { calendarsOf, type Ctx } from "./orchestrator";
+import { accountsOf, calendarsOf, type Ctx } from "./orchestrator";
 import { deadlineOf, planReminders, type DeviceReminder } from "./reminders-core";
 import { recordLateDone } from "./streak";
 import { addDays, MIN, msToLocal, todayLocal, userTimeZone } from "./time";
@@ -73,8 +72,7 @@ async function wantedEvents(ctx: Ctx, from: number, to: number) {
 }
 
 async function syncCalendar(ctx: Ctx, input: NonNullable<SyncInput["calendar"]>): Promise<{ linked: boolean; changed: boolean }> {
-  ctx.calendars ??= await linkedAccounts(ctx.userId);
-  if (!ctx.calendars.some((a) => a.provider === "iphone")) return { linked: false, changed: false };
+  if (!(await accountsOf(ctx)).some((a) => a.provider === "iphone")) return { linked: false, changed: false };
 
   for (const e of input.edits) await applyEdit(ctx, e);
   for (const id of input.deleted) await applyDeletion(ctx, id);
@@ -128,7 +126,7 @@ async function applyDeletion(ctx: Ctx, id: string) {
   unwrap(
     await db()
       .from("tasks")
-      .update({ scheduled_start: null, scheduled_end: null, gcal_event_id: null })
+      .update({ scheduled_start: null, scheduled_end: null, gcal_event_id: null, calendar_provider: null })
       .eq("owner", ctx.userId)
       .eq("id", row.task_id)
       .eq("gcal_event_id", row.id)
@@ -172,7 +170,7 @@ async function syncReminders(ctx: Ctx, reminders: DeviceReminder[], now: number)
         .update({
           ...patch,
           ...(patch.status ? { done_at: done ? new Date(now).toISOString() : null } : {}),
-          ...(unschedule ? { scheduled_start: null, scheduled_end: null, gcal_event_id: null } : {}),
+          ...(unschedule ? { scheduled_start: null, scheduled_end: null, gcal_event_id: null, calendar_provider: null } : {}),
         })
         .eq("owner", ctx.userId)
         .eq("id", task.id)

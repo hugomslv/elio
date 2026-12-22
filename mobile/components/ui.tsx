@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     borderRadius: 13,
     borderWidth: 1,
-    alignSelf: "flex-start",
+    alignSelf: "center",
   },
   chipTap: { minHeight: 32, borderRadius: 16, paddingHorizontal: 13 },
   filters: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

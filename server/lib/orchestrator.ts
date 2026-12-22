@@ -3,6 +3,7 @@
 import { answerFromNotes, interpret, type Action } from "./interpret";
 import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { buildCalendars, linkedAccounts, listAllBusy, withoutCopies, type CalendarAccountRow, type Calendars } from "./calendars";
+import { iphoneProvider } from "./calendars/iphone";
 import type { CalendarBusy, EventInput, ProviderId } from "./calendars/types";
 import { agendaBlock, buildTargets, historyBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
 import type { GoogleAccount } from "./gcal";
@@ -27,6 +28,8 @@ export type Ctx = {
   google: GoogleAccount | null;
   settings: Settings;
   calendars?: CalendarAccountRow[];
+  /** Vrai si ces comptes n'ont pas pu être lus : on ne sait pas ce qui est relié (`calendars` est alors vide). */
+  calendarsUnread?: boolean;
   /** Vrai si le flux HyperPlanning n'a pas pu être lu pendant cette requête : Elio planifie sans les cours et le dit (ELIO-38). */
   schoolUnavailable?: boolean;
 };
@@ -42,18 +45,52 @@ export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
   };
 }
 
-export const NO_CALENDAR = "Connecte d'abord un agenda (iPhone, Google, iCloud ou Outlook, dans les Réglages) pour que je puisse remplir ton agenda.";
+export const NO_CALENDAR = "Connecte d'abord le Calendrier de ton iPhone dans les Réglages.";
 
-/** Les agendas de l'utilisateur : Google + comptes reliés. */
+const RECONNECT_GOOGLE = "Reconnecte Google dans les Réglages : je n'ai plus accès à ton agenda.";
+const CALENDARS_UNREAD = "Je n'arrive pas à lire tes agendas pour l'instant. Réessaie dans un instant.";
+
+/** Google relié, mais son jeton n'est plus lisible : à reconnecter, ce n'est pas « aucun agenda ». */
+const googleLost = (ctx: Ctx) => !ctx.google && !!ctx.profile.google_refresh_token;
+
+/** Pourquoi il n'y a pas d'agenda où écrire. */
+export function noCalendarReason(ctx: Ctx): string {
+  if (ctx.calendarsUnread) return CALENDARS_UNREAD;
+  return googleLost(ctx) ? RECONNECT_GOOGLE : NO_CALENDAR;
+}
+
+/** Comptes reliés, lus une fois par requête. En cas de panne on continue avec Google seul, et on le note. */
+export async function accountsOf(ctx: Ctx): Promise<CalendarAccountRow[]> {
+  if (ctx.calendars) return ctx.calendars;
+  try {
+    ctx.calendars = await linkedAccounts(ctx.userId);
+  } catch (err) {
+    console.error("calendar_accounts", (err as Error).message);
+    ctx.calendars = [];
+    ctx.calendarsUnread = true;
+  }
+  return ctx.calendars;
+}
+
+/**
+ * Les agendas de l'utilisateur : Google + comptes reliés, et toujours l'agenda interne d'Elio (elio_events, celui que
+ * l'iPhone recopie une fois relié). Sans rien de relié, c'est lui qui reçoit rendez-vous et tâches ; ensuite il reste lu,
+ * pour que ce qui a été noté avant ne se perde pas. L'app, elle, propose toujours de relier un agenda.
+ */
 export async function calendarsOf(ctx: Ctx): Promise<Calendars> {
-  ctx.calendars ??= await linkedAccounts(ctx.userId);
-  return buildCalendars(ctx.google, ctx.calendars);
+  const rows = await accountsOf(ctx);
+  const cals = buildCalendars(ctx.google, rows);
+  if (cals.all.some((c) => c.id === "iphone")) return cals;
+  const internal = iphoneProvider(ctx.userId);
+  // Un compte illisible (clé changée, Google à reconnecter, base en panne) n'est pas « aucun agenda » : l'erreur doit se voir.
+  const nothingLinked = !ctx.google && !googleLost(ctx) && !ctx.calendarsUnread && !rows.length;
+  return { primary: nothingLinked ? internal : cals.primary, all: [...cals.all, internal] };
 }
 
 /** L'agenda qui reçoit ce qu'Elio crée. */
 async function primary(ctx: Ctx) {
   const cal = (await calendarsOf(ctx)).primary;
-  if (!cal) throw new Error(NO_CALENDAR);
+  if (!cal) throw new Error(noCalendarReason(ctx));
   return cal;
 }
 
@@ -263,7 +300,7 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       );
       state.tasks.push(row);
       // Sans agenda ou sans créneau, la tâche reste enregistrée sans créneau : l'app la montre dans « À placer » (ELIO-41).
-      if (!(await calendarsOf(ctx)).primary) return `« ${a.title} » : je l'ai mise dans À placer. ${NO_CALENDAR}`;
+      if (!(await calendarsOf(ctx)).primary) return `« ${a.title} » : je l'ai mise dans À placer. ${noCalendarReason(ctx)}`;
       await coverTasks(ctx, state, [toFlex(row)], now, today);
       const slot = findSlot(toFlex(row), state.busy, ctx.settings, now, today);
       if (!slot) return `Je n'ai pas trouvé de créneau pour « ${a.title} »${a.deadline ? " avant la date limite" : ""} : je l'ai mise dans À placer. Tu veux libérer du temps ou repousser ?`;
@@ -343,24 +380,20 @@ export async function makeRoom(ctx: Ctx, slot: Interval, state: State, now: numb
 
 export async function schedule(ctx: Ctx, row: TaskRow, slot: { start: number; end: number }, state: State) {
   const event = await createEvent(ctx, { title: row.title, start: slot.start, end: slot.end, taskId: row.id });
-  await db()
-    .from("tasks")
-    .update({
-      scheduled_start: new Date(slot.start).toISOString(),
-      scheduled_end: new Date(slot.end).toISOString(),
-      gcal_event_id: event.id,
-      ...providerColumn(event.provider),
-    })
-    .eq("id", row.id)
-    .eq("owner", ctx.userId);
+  const placed = {
+    scheduled_start: new Date(slot.start).toISOString(),
+    scheduled_end: new Date(slot.end).toISOString(),
+    gcal_event_id: event.id,
+    calendar_provider: providerColumn(event.provider),
+  };
+  await db().from("tasks").update(placed).eq("id", row.id).eq("owner", ctx.userId);
+  // L'état courant suit : une action suivante du même message déplace cet événement au lieu d'en créer un second.
+  Object.assign(row, placed);
   state.busy.push({ id: row.id, title: row.title, kind: "flexible", ...slot });
 }
 
-/**
- * Colonne tasks.calendar_provider (migration 013) : laissée vide pour Google, comme avant, pour qu'une base
- * sans la migration continue de marcher pour les utilisateurs Google seuls.
- */
-const providerColumn = (provider: ProviderId) => (provider === "google" ? {} : { calendar_provider: provider });
+/** Colonne tasks.calendar_provider : null = Google. Toujours écrite, une tâche peut venir d'un autre agenda. */
+const providerColumn = (provider: ProviderId) => (provider === "google" ? null : provider);
 
 /**
  * Place l'événement d'une tâche au nouveau créneau. S'il est dans l'agenda principal, on le déplace ;
@@ -370,7 +403,7 @@ const providerColumn = (provider: ProviderId) => (provider === "google" ? {} : {
 async function placeEvent(ctx: Ctx, task: TaskRow, to: { start: number; end: number }): Promise<boolean> {
   const cals = await calendarsOf(ctx);
   const cal = cals.primary;
-  if (!cal) throw new Error(NO_CALENDAR);
+  if (!cal) throw new Error(noCalendarReason(ctx));
   const input = { title: task.title, start: to.start, end: to.end, taskId: task.id };
   const where = task.calendar_provider ?? "google";
   if (task.gcal_event_id && where === cal.id) {
@@ -383,7 +416,7 @@ async function placeEvent(ctx: Ctx, task: TaskRow, to: { start: number; end: num
   }
   task.gcal_event_id = await cal.createEvent(input);
   const changed = where !== cal.id;
-  task.calendar_provider = cal.id === "google" ? null : cal.id;
+  task.calendar_provider = providerColumn(cal.id);
   return changed;
 }
 

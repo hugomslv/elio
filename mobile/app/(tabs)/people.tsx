@@ -104,7 +104,7 @@ export default function PeopleScreen() {
         <EmptyState
           icon="people"
           title="Personne pour l'instant"
-          body="Parle de tes proches à Elio : « Léa adore l'escalade, son anniversaire c'est le 9 mars. »"
+          body={"Parle de tes proches à Elio : «\u00a0Léa adore l'escalade, son anniversaire c'est le 9 mars.\u00a0»"}
         />
       ) : filtered.length ? (
         <Card style={styles.list}>
@@ -113,7 +113,7 @@ export default function PeopleScreen() {
           ))}
         </Card>
       ) : people && !soon ? (
-        <EmptyState icon="search" title="Aucun résultat" body={query.trim() ? `Personne ne correspond à « ${query.trim()} ».` : "Personne dans ce groupe."} />
+        <EmptyState icon="search" title="Aucun résultat" body={query.trim() ? `Personne ne correspond à «\u00a0${query.trim()}\u00a0».` : "Personne dans ce groupe."} />
       ) : null}
     </ScrollView>
   );

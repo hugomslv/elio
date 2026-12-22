@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDaysIso, agendaChange, assignLanes, blockFrame, dayHeader, endHours, hourWindow, isoWeek, mondayOf, shortDay, syncLabel, weekLabel } from "../lib/agenda";
+import { addDaysIso, agendaChange, assignLanes, blockFrame, blockText, dayHeader, endHours, hourWindow, isoWeek, mondayOf, shortDay, syncLabel, weekLabel } from "../lib/agenda";
 
 describe("semaines", () => {
   it("trouve le lundi de la semaine", () => {
@@ -49,6 +49,18 @@ describe("grille", () => {
   it("calcule la fin d'un rendez-vous ou d'une tâche", () => {
     expect(endHours({ title: "x", time: "20:00", end: "24:00", kind: "fixed" })).toBe(24);
     expect(endHours({ id: "1", title: "t", time: "13:30", durationMin: 90, done: false })).toBe(15);
+  });
+});
+
+describe("blockText", () => {
+  it("ne compte que les lignes entières", () => {
+    expect(blockText(21)).toEqual({ lines: 1, padding: 4 }); // 1 h
+    expect(blockText(33)).toEqual({ lines: 2, padding: 4 }); // 1 h 30
+    expect(blockText(45)).toEqual({ lines: 3, padding: 4 }); // 2 h
+  });
+  it("réduit la marge d'un bloc court au lieu de couper son titre", () => {
+    expect(blockText(15)).toEqual({ lines: 1, padding: 1 });
+    expect(blockText(10)).toEqual({ lines: 1, padding: 0 });
   });
 });
 

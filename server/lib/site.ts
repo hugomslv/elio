@@ -4,16 +4,17 @@
 
 import type { Metadata } from "next";
 import { appLink, type AppLink } from "./app-link";
+import { legalReady } from "./legal";
 
 /** Adresse publique sans / final. Les adresses canoniques en dépendent : NEXT_PUBLIC_SITE_URL doit être le vrai domaine. */
 export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "");
 
-export type PublicPage = "/" | "/prix" | "/offre" | "/mentions-legales" | "/cgv";
+export type PublicPage = "/" | "/prix" | "/offre" | "/mentions-legales" | "/confidentialite" | "/aide" | "/cgv";
 /**
- * Pages à indexer (sitemap). Les autres sont en noindex : le prix n'est pas décidé et les pages légales ont encore des
- * « À compléter ». Les ajouter ici quand elles sont prêtes.
+ * Pages à indexer (sitemap). Les autres sont en noindex : le prix n'est pas décidé, et les pages légales attendent
+ * que lib/legal.ts soit rempli.
  */
-export const INDEXED_PAGES: readonly PublicPage[] = ["/"];
+export const INDEXED_PAGES: readonly PublicPage[] = legalReady() ? ["/", "/confidentialite", "/aide", "/mentions-legales", "/cgv"] : ["/"];
 
 export const HOME_TITLE = "Elio, l'assistant qui remplit ton agenda tout seul";
 export const HOME_DESCRIPTION =
@@ -135,6 +136,8 @@ export function llmsTxt(): string {
 ## Pages
 
 - [Accueil](${url}/) : fonctionnement et questions fréquentes
+- [Confidentialité](${url}/confidentialite) : données utilisées, IA, durées, suppression
+- [Aide](${url}/aide) : contact et problèmes courants
 
 ## Questions fréquentes
 

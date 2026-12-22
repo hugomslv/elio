@@ -4,7 +4,7 @@
 
 import { db, unwrap, type TaskRow } from "./db";
 import { HttpError } from "./api";
-import { calendarsOf, loadBusy, NO_CALENDAR, schedule, toFlex, type Ctx } from "./orchestrator";
+import { calendarsOf, loadBusy, noCalendarReason, schedule, toFlex, type Ctx } from "./orchestrator";
 import { findSlot } from "./planner";
 import { humanSlot, todayLocal, userTimeZone } from "./time";
 
@@ -38,7 +38,7 @@ export type PlaceResult = { placed: boolean; message: string };
 export async function placeTask(ctx: Ctx, id: string, now = Date.now()): Promise<PlaceResult | null> {
   const task = await unplacedTask(ctx, id);
   if (!task) return null;
-  if (!(await calendarsOf(ctx)).primary) throw new HttpError(409, NO_CALENDAR);
+  if (!(await calendarsOf(ctx)).primary) throw new HttpError(409, noCalendarReason(ctx));
   const tz = userTimeZone(ctx.profile.timezone);
   const busy = await loadBusy(ctx, now);
   const slot = findSlot(toFlex(task), busy, ctx.settings, now, todayLocal(now, tz));

@@ -6,6 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * /api/health : état du déploiement, que des booléens (aucune valeur, aucune donnée).
  * /api/waitlist : inscription publique à la liste d'attente (validée et limitée dans la route).
  * /api/offre : réponses anonymes au test de prix (validées et limitées dans la route).
+ * /api/fixed-code : connexion du compte de démonstration d'Apple (éteinte par défaut, vérifiée et limitée dans la route).
  * /api/mcp : serveur MCP en lecture seule, qui vérifie son propre jeton personnel (lib/mcpTokens.ts).
  */
 const PUBLIC_API = new Set([
@@ -14,6 +15,7 @@ const PUBLIC_API = new Set([
   "/api/microsoft/start",
   "/api/microsoft/callback",
   "/api/health",
+  "/api/fixed-code",
   "/api/mcp",
   "/api/waitlist",
   "/api/offre",
@@ -21,7 +23,7 @@ const PUBLIC_API = new Set([
 ]);
 
 /** Site vitrine et webhooks (Stripe, Telegram : chacun vérifie sa signature ou son secret) : accessibles sans compte. */
-const PUBLIC_PATHS = new Set(["/", "/prix", "/offre", "/merci", "/mentions-legales", "/cgv", "/api/stripe/webhook", "/api/telegram/webhook"]);
+const PUBLIC_PATHS = new Set(["/", "/prix", "/offre", "/merci", "/mentions-legales", "/confidentialite", "/aide", "/cgv", "/api/stripe/webhook", "/api/telegram/webhook"]);
 
 /** Rafraîchit la session Supabase et renvoie vers /login si personne n'est connecté. */
 export async function proxy(req: NextRequest) {

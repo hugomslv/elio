@@ -71,7 +71,7 @@ describe("mailSummary", () => {
   });
 
   it("résume réponses et colis de la to-do", () => {
-    const mail = { drafts: [draft("d1", "Marc"), draft("d2", "Léa")], parcels: [parcel("p1", "2027-01-13"), parcel("p2", "2027-02-01")] };
+    const mail = { drafts: [draft("d1", "Karim"), draft("d2", "Léa")], parcels: [parcel("p1", "2027-01-13"), parcel("p2", "2027-02-01")] };
     expect(mailSummary(true, mail, today)).toBe("2 réponses à valider · 1 colis demain");
     expect(mailSummary(true, { drafts: [], parcels: [parcel("p1", today), parcel("p3", "2027-01-13")] }, today)).toBe("2 colis");
     expect(mailSummary(true, { drafts: [], parcels: [] }, today)).toBe("Rien d'important dans tes mails");

@@ -128,7 +128,7 @@ export function normalizeApp(name: string | null | undefined): string | null {
 
 /**
  * Appli d'où vient un texte partagé, d'après sa forme.
- * WhatsApp copie ses messages en « [21.12.26, 14:03] Neil: ... » (ou « 21/12/2026 14:03 - Neil: ... » à l'export).
+ * WhatsApp copie ses messages en « [21.12.26, 14:03] Théo: ... » (ou « 21/12/2026 14:03 - Théo: ... » à l'export).
  */
 export function detectSourceFromText(text: string | null, url: string | null = null): string | null {
   if (url && /(^https?:\/\/)?([a-z0-9-]+\.)*(whatsapp\.com|wa\.me)\b/i.test(url)) return "WhatsApp";

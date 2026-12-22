@@ -93,6 +93,7 @@ const analysis = (over: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
+  vi.stubEnv("GMAIL_ENABLED", "1");
   state.db = fakeDb({ profiles: [{ ...profile }] });
   for (const f of [gmail.gmailProfile, gmail.searchIds, gmail.historySince, gmail.getMessage, ai.analyzeMail, push.notify, orchestrator.runActions]) f.mockReset();
   gmail.gmailProfile.mockResolvedValue({ emailAddress: "joe@gmail.com", historyId: "100" });
@@ -111,6 +112,15 @@ describe("tick des mails", () => {
   it("version gratuite : les mails sont lus même après l'essai", async () => {
     state.db = fakeDb({ profiles: [{ ...profile, subscription_status: "none", trial_ends_at: "2026-12-01T00:00:00Z" }] });
     expect(await mailTick(now, noPause)).toMatchObject({ users: 1, processed: 2 });
+  });
+
+  it("Gmail pas en service : rien n'est lu ni annoncé, même pour un compte déjà relié", async () => {
+    vi.stubEnv("GMAIL_ENABLED", "");
+    expect(await mailTick(now, noPause)).toEqual({ users: 0, processed: 0, skipped: 0, failed: 0, notified: 0 });
+    expect(gmail.searchIds).not.toHaveBeenCalled();
+    expect(ai.analyzeMail).not.toHaveBeenCalled();
+    const ctx = await orchestrator.loadCtx("u1", profile);
+    expect(await morningMail(ctx as never, "2026-12-21")).toEqual([]);
   });
 
   it("abonnement en service, sans essai ni abonnement : aucun mail lu, aucun appel à Claude", async () => {

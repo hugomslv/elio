@@ -2,6 +2,7 @@
 
 import { NextResponse } from "next/server";
 import { consentUrl } from "./gcal";
+import { gmailEnabled } from "./gmailSwitch";
 import { issueToken } from "./googleLink";
 
 export const STATE_COOKIE = "elio_oauth_state";
@@ -18,8 +19,9 @@ export async function redirectToGoogle(
   req: Request,
   userId: string,
   origin: "web" | "app",
-  opts: { gmail?: boolean } = {},
+  asked: { gmail?: boolean } = {},
 ): Promise<NextResponse> {
+  const opts = { gmail: !!asked.gmail && gmailEnabled() };
   const { token } = await issueToken(userId, origin);
   // 303 : après le POST de la page de confirmation, le navigateur part chez Google en GET.
   const res = NextResponse.redirect(consentUrl(callbackUrl(req), token, opts), 303);

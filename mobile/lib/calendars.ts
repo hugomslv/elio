@@ -15,8 +15,8 @@ export const CALENDAR_LABELS: Record<CalendarProvider, string> = {
 /** Étapes pour créer un mot de passe pour app Apple (Apple refuse le vrai mot de passe en CalDAV). */
 export const APP_PASSWORD_STEPS = [
   "Ouvre account.apple.com et connecte-toi (la double authentification doit être active).",
-  "Connexion et sécurité > Mots de passe pour app > « + ».",
-  "Nomme-le « Elio », puis copie le code de la forme xxxx-xxxx-xxxx-xxxx.",
+  "Connexion et sécurité > Mots de passe pour app > «\u00a0+\u00a0».",
+  "Nomme-le «\u00a0Elio\u00a0», puis copie le code de la forme xxxx-xxxx-xxxx-xxxx.",
 ];
 
 /** Mot de passe pour app collé : sans espaces, en minuscules. */
@@ -90,4 +90,10 @@ export function isOutlookStartLink(url: string, apiUrl: string): boolean {
 export function googleAvailable(status: CalendarsStatus | null | undefined): boolean | null {
   if (!status) return null;
   return status.available.google ?? true;
+}
+
+/** Gmail est-il en service (GMAIL_ENABLED sur le serveur) ? Au moindre doute, non : l'app n'en parle alors nulle part. */
+export function gmailAvailable(status: CalendarsStatus | null | undefined): boolean | null {
+  if (!status) return null;
+  return status.available.gmail ?? false;
 }

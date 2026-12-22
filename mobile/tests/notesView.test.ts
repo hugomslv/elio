@@ -22,20 +22,20 @@ import {
 } from "../lib/notesView";
 
 const people = [
-  { id: "p1", name: "Maya Rossi" },
-  { id: "p2", name: "Neil" },
+  { id: "p1", name: "Zoé Rossi" },
+  { id: "p2", name: "Théo" },
 ];
 const notes = [{ id: "n1", title: "Exam maths", text: "" }];
 
 describe("noteLinks", () => {
   it("liste les liens dans l'ordre, sans doublon, résolus quand la cible existe", () => {
-    const links = noteLinks("Chez [[Neil]] avec [[Maya]], puis [[neil]] et [[Exam maths|l'exam]] et [[Inconnu]].", people, notes);
-    expect(links.map((l) => l.label)).toEqual(["Neil", "Maya", "l'exam", "Inconnu"]);
+    const links = noteLinks("Chez [[Théo]] avec [[Zoé]], puis [[théo]] et [[Exam maths|l'exam]] et [[Inconnu]].", people, notes);
+    expect(links.map((l) => l.label)).toEqual(["Théo", "Zoé", "l'exam", "Inconnu"]);
     expect(links.map((l) => l.item?.type ?? null)).toEqual(["person", "person", "note", null]);
-    expect(links[1].item).toEqual({ type: "person", id: "p1", label: "Maya Rossi" });
+    expect(links[1].item).toEqual({ type: "person", id: "p1", label: "Zoé Rossi" });
   });
   it("repère une note qui cite quelqu'un", () => {
-    expect(mentionsPerson("Vu [[Maya]]", people)).toBe(true);
+    expect(mentionsPerson("Vu [[Zoé]]", people)).toBe(true);
     expect(mentionsPerson("Vu [[Exam maths]]", people)).toBe(false);
   });
 });
@@ -47,7 +47,7 @@ describe("filtres de la liste", () => {
     expect(tagLabel("")).toBe("");
   });
   it("filtre par personne citée ou par tag", () => {
-    const n = { text: "Avec [[Neil]]", tags: ["soirée"] };
+    const n = { text: "Avec [[Théo]]", tags: ["soirée"] };
     expect(matchesNoteFilter(n, NOTES_ALL, people)).toBe(true);
     expect(matchesNoteFilter(n, NOTES_PEOPLE, people)).toBe(true);
     expect(matchesNoteFilter({ text: "Rien", tags: [] }, NOTES_PEOPLE, people)).toBe(false);
@@ -59,15 +59,15 @@ describe("filtres de la liste", () => {
 describe("Rangé tout seul", () => {
   it("écrit une liste en français", () => {
     expect(frenchList([])).toBe("");
-    expect(frenchList(["Maya"])).toBe("Maya");
-    expect(frenchList(["Maya", "Neil"])).toBe("Maya et Neil");
-    expect(frenchList(["Maya", "Neil", "Leyla"])).toBe("Maya, Neil et Leyla");
+    expect(frenchList(["Zoé"])).toBe("Zoé");
+    expect(frenchList(["Zoé", "Théo"])).toBe("Zoé et Théo");
+    expect(frenchList(["Zoé", "Théo", "Lina"])).toBe("Zoé, Théo et Lina");
   });
   it("regroupe les personnes, puis chaque note, puis les tags", () => {
     const out = [
       { type: "note" as const, id: "n1", label: "Exam" },
-      { type: "person" as const, id: "p1", label: "Maya" },
-      { type: "person" as const, id: "p2", label: "Neil" },
+      { type: "person" as const, id: "p1", label: "Zoé" },
+      { type: "person" as const, id: "p2", label: "Théo" },
     ];
     expect(filedLines(out, ["idée"]).map((l) => l.kind)).toEqual(["people", "note", "tags"]);
     expect(filedLines([], [])).toEqual([]);
@@ -80,12 +80,12 @@ describe("groupes du graphe", () => {
     expect(noteGroup({ title: "Soirée", tags: ["Cours"] })).toBe("school");
     expect(noteGroup({ title: "Idée d'app : Elio", tags: [] })).toBe("projects");
     expect(noteGroup({ title: "Truc", tags: ["idée"] })).toBe("projects");
-    expect(noteGroup({ title: "Soirée chez Neil", tags: ["soirée"] })).toBe("other");
+    expect(noteGroup({ title: "Soirée chez Théo", tags: ["soirée"] })).toBe("other");
   });
 
   const graph = {
     nodes: [
-      { id: "p1", type: "person" as const, label: "Maya" },
+      { id: "p1", type: "person" as const, label: "Zoé" },
       { id: "n1", type: "note" as const, label: "Exam maths" },
       { id: "n2", type: "note" as const, label: "Révisions" },
       { id: "n3", type: "note" as const, label: "Concert" },
@@ -143,10 +143,10 @@ describe("dictée gardée telle quelle", () => {
 
 describe("noteLinks sur un texte bizarre", () => {
   it("ne plante pas et ignore les liens vides ou mal fermés", () => {
-    const weird = "[[]] [[ ]] [[|alias]] [[#Section]] [[a|b|c]] [[[[Neil]]]] ]] [[Maya\n]] [[<script>]] 🙂[[🙂]]";
+    const weird = "[[]] [[ ]] [[|alias]] [[#Section]] [[a|b|c]] [[[[Théo]]]] ]] [[Zoé\n]] [[<script>]] 🙂[[🙂]]";
     const links = noteLinks(weird, people, notes);
-    expect(links.map((l) => l.target)).toEqual(["a", "Neil", "<script>", "🙂"]);
-    expect(links.find((l) => l.target === "Neil")?.item).toEqual({ type: "person", id: "p2", label: "Neil" });
+    expect(links.map((l) => l.target)).toEqual(["a", "Théo", "<script>", "🙂"]);
+    expect(links.find((l) => l.target === "Théo")?.item).toEqual({ type: "person", id: "p2", label: "Théo" });
     expect(links.find((l) => l.target === "<script>")?.item).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ import { closeStripeCustomer } from "./billing";
 import { db, unwrap, type Profile } from "./db";
 import { revokeToken } from "./gcal";
 import { readGoogleToken } from "./googleToken";
-import { PEOPLE_BUCKET } from "./peopleMedia-core";
+import { listTree, PEOPLE_BUCKET, REMOVE_BATCH } from "./peopleMedia-core";
 
 export type DeletionDeps = {
   profile: (userId: string) => Promise<Profile | null>;
@@ -35,9 +35,6 @@ export type DeletionReport = {
   googleRevoked: boolean | null;
   photosRemoved: number;
 };
-
-/** Le Storage refuse les listes trop longues d'un coup. */
-export const REMOVE_BATCH = 100;
 
 export async function deleteAccount(userId: string, deps: DeletionDeps): Promise<DeletionReport> {
   const profile = await deps.profile(userId);
@@ -67,29 +64,6 @@ export async function deleteAccount(userId: string, deps: DeletionDeps): Promise
 }
 
 // ---------- Implémentation réelle ----------
-
-type StorageEntry = { name: string; id: string | null };
-
-/**
- * Tous les fichiers sous `prefix`, sous-dossiers compris (le Storage ne liste qu'un niveau à la fois ;
- * un dossier a un id null). Pur : `list` est passé en paramètre.
- */
-export async function listTree(
-  prefix: string,
-  list: (path: string, offset: number) => Promise<StorageEntry[]>,
-  pageSize = 1000,
-): Promise<string[]> {
-  const out: string[] = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const page = await list(prefix, offset);
-    for (const entry of page) {
-      const path = `${prefix}/${entry.name}`;
-      if (entry.id) out.push(path);
-      else out.push(...(await listTree(path, list, pageSize)));
-    }
-    if (page.length < pageSize) return out;
-  }
-}
 
 const bucket = () => db().storage.from(PEOPLE_BUCKET);
 

@@ -94,11 +94,14 @@ export type Profile = {
   hyperplanningConnected: boolean;
   /** Introduction terminée ou passée sur un appareil du compte (absent d'un ancien serveur). */
   onboarded?: boolean;
+  /** Adresse d'aide, pour « Signaler cette réponse » (null tant qu'elle n'est pas remplie ; absente d'un ancien serveur). */
+  supportEmail?: string | null;
   settings: Settings;
 };
 
 /** Chat Telegram relié au compte (GET /api/telegram, ELIO-19b). */
-export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean };
+/** `available` : le serveur a un bot (absent d'un ancien serveur). */
+export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean; available?: boolean };
 
 /** Agendas qu'Elio sait lire et remplir (ELIO-26). */
 export type CalendarProvider = "google" | "icloud" | "outlook" | "iphone";
@@ -110,7 +113,7 @@ export type CalendarsStatus = {
   accounts: { provider: Exclude<CalendarProvider, "google">; account: string | null; primary: boolean }[];
   hyperplanningConnected: boolean;
   /** Ce que le serveur sait relier (clés présentes). */
-  available: { google?: boolean; icloud: boolean; outlook: boolean; iphone?: boolean };
+  available: { google?: boolean; gmail?: boolean; icloud: boolean; outlook: boolean; iphone?: boolean };
 };
 
 /** Corps de PATCH /api/profile : tout est facultatif, on n'envoie que ce qui change. */

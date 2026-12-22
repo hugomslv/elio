@@ -26,7 +26,7 @@ import { font, glass, type, useTheme } from "../theme";
 
 const EXAMPLES = [
   "Exam de maths lundi à 8 h, je dois réviser 3 h avant",
-  "Rappelle-moi l'anniv de Maya le 23 janvier",
+  "Rappelle-moi l'anniv de Zoé le 23 janvier",
   "Sport mardi et jeudi à 18 h",
 ];
 
@@ -146,7 +146,7 @@ export default function TalkScreen() {
                   accessibilityRole="button"
                   accessibilityHint="Préremplit le message pour Elio"
                 >
-                  <Text style={[type.callout, { color: p.ink }]}>« {e} »</Text>
+                  <Text style={[type.callout, { color: p.ink }]}>{`«\u00a0${e}\u00a0»`}</Text>
                 </Pressable>
               ))}
             </View>
@@ -163,7 +163,7 @@ export default function TalkScreen() {
             accessibilityLiveRegion="polite"
             numberOfLines={6}
           >
-            {dictation.transcript ? `« ${dictation.transcript} »` : "Je t'écoute…"}
+            {dictation.transcript ? `«\u00a0${dictation.transcript}\u00a0»` : "Je t'écoute…"}
           </Text>
           <View style={styles.bottom}>
             <IconButton icon="kbd" label="Passer au clavier" onPress={toKeyboard} />

@@ -40,8 +40,8 @@ function useDemo(): DemoState {
 }
 
 const DEMO_A11Y =
-  "Exemple : tu écris « dentiste jeudi 14h, appeler mamie, anniv de Léa le 3 mars ». " +
-  "Elio en fait un rendez-vous chez le dentiste jeudi à 14 h, une tâche « Appeler mamie » et l'anniversaire de Léa le 3 mars.";
+  "Exemple : tu écris «\u00a0dentiste jeudi 14h, appeler mamie, anniv de Léa le 3 mars\u00a0». " +
+  "Elio en fait un rendez-vous chez le dentiste jeudi à 14 h, une tâche «\u00a0Appeler mamie\u00a0» et l'anniversaire de Léa le 3 mars.";
 
 export default function WelcomeStep() {
   const p = useTheme();

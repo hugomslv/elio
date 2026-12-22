@@ -9,13 +9,15 @@ export type SendCodeFailure = "network" | "rate_limit" | "refused" | "invalid_em
 
 export function sendCodeFailure(err: AuthErrorLike): SendCodeFailure {
   const code = err.code ?? "";
-  if (err.name === "AuthRetryableFetchError" || err.status === 0) return "network";
+  // auth-js nomme aussi AuthRetryableFetchError des réponses 5xx du serveur : seul un statut absent ou nul dit « hors ligne ».
+  if (err.status === 0 || (err.name === "AuthRetryableFetchError" && !err.status)) return "network";
   if (err.status === 429 || code.startsWith("over_")) return "rate_limit";
   if (code === "signup_disabled" || code === "email_provider_disabled") return "closed";
   if (code === "email_address_invalid" || code === "email_address_not_authorized" || code === "validation_failed") {
     return "invalid_email";
   }
-  if ((err.status ?? 0) >= 500 || code === "unexpected_failure") return "refused";
+  if (err.status === 500 || code === "unexpected_failure") return "refused";
+  // 502, 503, 504… : serveur débordé ou trop lent, réessayer a un sens.
   return "unknown";
 }
 

@@ -5,6 +5,7 @@
 import { canUseElio } from "./billing-core";
 import { db, unwrap, type Profile, type TaskRow } from "./db";
 import { GmailError, getMessage, gmailProfile, historySince, searchIds, sendRaw } from "./gmail";
+import { gmailEnabled, gmailOn } from "./gmailSwitch";
 import { buildMime, cleanMailText, initialQuery, mailHeaders, receivedAt, skipReason, toBase64Url, uniqueIds } from "./mail-core";
 import { analyzeMail } from "./mailInterpret";
 import { mailActions, mailDraft, mailParcels } from "./mail-plan";
@@ -306,6 +307,7 @@ export async function mailTick(
   const started = Date.now();
   const budget = Math.min(budgetMs, MAIL_LIMITS.budgetMs);
   const report: MailTickReport = { users: 0, processed: 0, skipped: 0, failed: 0, notified: 0 };
+  if (!gmailEnabled()) return report;
   for (const p of await gmailProfiles()) {
     if (Date.now() > started + budget) break;
     // Essai fini et pas d'abonnement : Elio ne lit plus les mails (pas d'appel à Claude à nos frais).
@@ -388,7 +390,7 @@ export async function notifyParcels(ctx: Ctx, now: number): Promise<number> {
  * réponses à valider. Les colis cités ici ne déclenchent plus de rappel séparé le jour même.
  */
 export async function morningMail(ctx: Ctx, today: string): Promise<string[]> {
-  if (!ctx.profile.gmail_enabled) return [];
+  if (!gmailOn(ctx.profile)) return [];
   const tz = userTimeZone(ctx.profile.timezone);
   const parcels = (await waitingParcels(ctx.userId, today, today)).filter((p) => !p.notified_day_at);
   const since = iso(localToMs(addDays(today, -1), "00:00", tz));
@@ -437,7 +439,7 @@ export async function sendDraft(ctx: Ctx, id: string): Promise<DraftRow | null> 
   if (!claimed) return null;
   let gmailId: string;
   try {
-    if (!ctx.google || !ctx.profile.gmail_enabled) throw new Error("Gmail n'est pas connecté");
+    if (!ctx.google || !gmailOn(ctx.profile)) throw new Error("Gmail n'est pas connecté");
     const from = unwrap<{ email: string | null }[]>(await db().from("mail_sync").select("email").eq("owner", ctx.userId))[0]?.email ?? null;
     const raw = toBase64Url(
       buildMime({ from, to: claimed.to_addr, subject: claimed.subject, body: claimed.body, inReplyTo: claimed.in_reply_to, references: claimed.refs }),
@@ -479,6 +481,7 @@ export async function disableGmail(owner: string): Promise<void> {
 
 /** Colis à venir de l'utilisateur (GET /api/parcels). */
 export async function listParcels(ctx: Ctx, now = Date.now()) {
+  if (!gmailEnabled()) return [];
   const today = todayLocal(now, userTimeZone(ctx.profile.timezone));
   const rows = unwrap<ParcelDbRow[]>(
     await db()
@@ -494,7 +497,7 @@ export async function listParcels(ctx: Ctx, now = Date.now()) {
 
 /** Écran Courrier (GET /api/mail) : colis, mails importants des 14 derniers jours, réponses à valider. */
 export async function mailOverview(ctx: Ctx, now = Date.now()) {
-  const connected = !!ctx.google && !!ctx.profile.gmail_enabled;
+  const connected = !!ctx.google && gmailOn(ctx.profile);
   if (!connected) return { connected, email: null, lastSyncAt: null, summary: null, parcels: [], important: [], drafts: [] };
   const today = todayLocal(now, userTimeZone(ctx.profile.timezone));
   const [sync, important, drafts, parcels] = await Promise.all([

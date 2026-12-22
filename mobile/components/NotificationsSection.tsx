@@ -17,9 +17,9 @@ import { RowAction, RowValue, SettingRow, SettingRows, StatusChip } from "./Sett
 import { Card, SectionLabel } from "./ui";
 
 const KINDS: { key: "before" | "after" | "day"; icon: IconName; label: string; sub: string }[] = [
-  { key: "before", icon: "clock", label: "10 min avant", sub: "« Hey boss, dans 10 min : … »" },
+  { key: "before", icon: "clock", label: "10 min avant", sub: "«\u00a0Hey boss, dans 10 min : …\u00a0»" },
   { key: "after", icon: "check", label: "C'est fait ?", sub: "À la fin d'une tâche, avec un bouton Fait" },
-  { key: "day", icon: "spark", label: "Points dans la journée", sub: "La suite à midi, le reste en fin d'après-midi" },
+  { key: "day", icon: "spark", label: "Points dans la journée", sub: "La suite à midi, le reste vers le soir" },
 ];
 
 /** Les notifs « Hey boss » : l'interrupteur général déplie les autres réglages. */
@@ -35,7 +35,7 @@ function NudgeRows() {
   );
   return (
     <SettingRows>
-      <SettingRow icon="bell" label="Les notifs « Hey boss »" sub="Pendant la journée, sur ce téléphone" right={toggle("on", "Les notifs Hey boss")} />
+      <SettingRow icon="bell" label={"Les notifs «\u00a0Hey boss\u00a0»"} sub="Pendant la journée, sur ce téléphone" right={toggle("on", "Les notifs Hey boss")} />
       {prefs.on
         ? KINDS.map((k) => <SettingRow key={k.key} icon={k.icon} label={k.label} sub={k.sub} right={toggle(k.key, k.label)} />)
         : null}
@@ -97,7 +97,7 @@ export function NotificationsSection({ morningTime }: { morningTime: string | nu
           <SettingRow
             icon="bell"
             label="Sur ce téléphone"
-            sub={available ? null : "Indisponible sur cet appareil"}
+            sub={available ? null : "Les notifications ne sont pas disponibles sur cet appareil."}
             right={perm ? on ? <StatusChip label="Activées" /> : <RowAction label={perm.canAskAgain ? "Activer" : "Autoriser"} /> : null}
             onPress={perm && !on ? enable : undefined}
             busy={busy}
@@ -112,7 +112,7 @@ export function NotificationsSection({ morningTime }: { morningTime: string | nu
           <NudgeRows />
         </Card>
       ) : null}
-      <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>L'heure du brief se règle dans « Ta journée ».</Text>
+      <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>{"L'heure du brief se règle dans «\u00a0Ta journée\u00a0»."}</Text>
     </>
   );
 }

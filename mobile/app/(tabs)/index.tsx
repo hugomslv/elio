@@ -20,6 +20,7 @@ import { NowMarker, TimelineRow } from "../../components/TimelineRow";
 import { Card, ErrorBanner, Eyebrow, SectionLabel, Title } from "../../components/ui";
 import { useChat } from "../../lib/chat";
 import { frenchShortDate, greeting, localIsoDate, localTime } from "../../lib/format";
+import { useGmailAvailable } from "../../lib/google";
 import { useProfile } from "../../lib/profile";
 import { buildTimeline, isPast, nowIndex } from "../../lib/timeline";
 import { buildTodo, mailSummary, todoCount } from "../../lib/todo";
@@ -46,6 +47,7 @@ export default function TodayScreen() {
   const { messages, thinking } = useChat();
   const { profile } = useProfile();
   const { gmail, mail, reload } = useMail();
+  const gmailOk = useGmailAvailable();
 
   const today = localIsoDate(now);
   // Le compteur de la carte suit la to-do complète : tâches, colis et réponses à valider.
@@ -157,13 +159,16 @@ export default function TodayScreen() {
         </View>
       ) : null}
 
-      <Card onPress={() => router.push("/mail")} style={styles.mail} accessibilityLabel={`Courrier : ${mailLine}`}>
-        <Icon name="mail" size={20} color={p.ink2} />
-        <Text style={[type.subhead, styles.mailText, { color: p.ink }]} numberOfLines={1}>
-          {mailLine}
-        </Text>
-        <Icon name="chev" size={18} color={p.ink3} />
-      </Card>
+      {/* Courrier : seulement si Gmail est en service. */}
+      {gmail || gmailOk ? (
+        <Card onPress={() => router.push("/mail")} style={styles.mail} accessibilityLabel={`Courrier : ${mailLine}`}>
+          <Icon name="mail" size={20} color={p.ink2} />
+          <Text style={[type.subhead, styles.mailText, { color: p.ink }]} numberOfLines={1}>
+            {mailLine}
+          </Text>
+          <Icon name="chev" size={18} color={p.ink3} />
+        </Card>
+      ) : null}
     </ScrollView>
   );
 }

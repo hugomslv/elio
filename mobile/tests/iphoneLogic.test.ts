@@ -95,15 +95,15 @@ describe("rappels et anniversaires", () => {
     expect(
       birthdaysOf([
         { fullName: " Léa Martin ", birthday: { year: 2005, month: 3, day: 2 } },
-        { fullName: "Neil", birthday: { month: 12, day: 31 } },
-        { fullName: "Maya", birthday: { year: 1604, month: 1, day: 9 } },
+        { fullName: "Théo", birthday: { month: 12, day: 31 } },
+        { fullName: "Zoé", birthday: { year: 1604, month: 1, day: 9 } },
         { fullName: "", birthday: { month: 1, day: 1 } },
         { fullName: "Sans date", birthday: null },
       ]),
     ).toEqual([
       { name: "Léa Martin", birthday: "2005-03-02" },
-      { name: "Neil", birthday: "12-31" },
-      { name: "Maya", birthday: "01-09" },
+      { name: "Théo", birthday: "12-31" },
+      { name: "Zoé", birthday: "01-09" },
     ]);
     expect(importedLabel({ added: 0, completed: 0 })).toBe("Tout était déjà à jour.");
     expect(importedLabel({ added: 2, completed: 1 })).toContain("2 fiches créées, 1 fiche complétée");

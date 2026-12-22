@@ -94,10 +94,10 @@ describe("buildShareBody", () => {
   });
 
   it("met le texte, le lien, le mot et les images", () => {
-    expect(buildShareBody(content, "  c'est Neil ", ["AAA", "BBB"])).toEqual({
+    expect(buildShareBody(content, "  c'est Théo ", ["AAA", "BBB"])).toEqual({
       text: "Salut",
       url: "https://ex.ch/",
-      note: "c'est Neil",
+      note: "c'est Théo",
       images: [{ data: "AAA" }, { data: "BBB" }],
     });
   });

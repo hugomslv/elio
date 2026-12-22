@@ -7,7 +7,9 @@ import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated"
 import { ElioMascot } from "../../components/ElioMascot";
 import { Icon, type IconName } from "../../components/Icon";
 import { OnboardingFrame } from "../../components/Onboarding";
+import { ReportReply } from "../../components/ReportReply";
 import { useChat } from "../../lib/chat";
+import { savedText } from "../../lib/heard";
 import { FIRST_MESSAGE_MAX, firstMessageIssue, firstMessageMood, recapSubtitle, recapTitle } from "../../lib/onboarding";
 import { useProfile } from "../../lib/profile";
 import type { SavedItem } from "../../lib/shareLogic";
@@ -70,12 +72,12 @@ export default function FirstMessageStep() {
                 entering={reduceMotion ? undefined : FadeInDown.delay(i * 120).duration(320)}
                 style={[styles.item, glass(p)]}
                 accessible
-                accessibilityLabel={`${look.label} : ${item.label}`}
+                accessibilityLabel={`${look.label} : ${savedText(item)}`}
               >
                 <Icon name={look.icon} size={18} color={look.tint(p)} />
                 <View style={{ flex: 1 }}>
                   <Text style={[type.eyebrow, { color: p.ink3, fontSize: 10.5 }]}>{look.label}</Text>
-                  <Text style={[type.subhead, { color: p.ink, marginTop: 2 }]}>{item.label}</Text>
+                  <Text style={[type.subhead, { color: p.ink, marginTop: 2 }]}>{savedText(item)}</Text>
                 </View>
               </Animated.View>
             );
@@ -83,6 +85,7 @@ export default function FirstMessageStep() {
           <Text style={[type.callout, styles.reply, { color: p.ink2 }]} accessibilityLabel={`Elio répond : ${result.reply}`}>
             {result.reply}
           </Text>
+          <ReportReply reply={result.reply} />
         </View>
       </OnboardingFrame>
     );
@@ -132,7 +135,7 @@ export default function FirstMessageStep() {
             accessibilityRole="button"
             accessibilityHint="Préremplit le message pour Elio"
           >
-            <Text style={[type.footnote, { color: p.ink2 }]}>« {example} »</Text>
+            <Text style={[type.footnote, { color: p.ink2 }]}>{`«\u00a0${example}\u00a0»`}</Text>
           </Pressable>
         ))}
       </View>

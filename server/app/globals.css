@@ -367,6 +367,11 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .legal h2 { font-size: 20px; letter-spacing: -0.01em; margin: 34px 0 8px; }
 .legal p { color: var(--ink-2); line-height: 1.65; margin: 0; }
 .legal p + p { margin-top: 12px; }
+.legal h3 { font-size: 16px; margin: 20px 0 6px; }
+.legal ul { color: var(--ink-2); line-height: 1.6; margin: 0; padding-left: 20px; }
+.legal li + li { margin-top: 6px; }
+.legal p + ul, .legal ul + p { margin-top: 10px; }
+.legal a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .todo { background: rgba(255, 196, 0, 0.32); color: var(--ink); padding: 1px 6px; border-radius: 6px; font-weight: 600; }
 
 /* Responsive */

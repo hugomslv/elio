@@ -207,7 +207,7 @@ function BirthdaysRow() {
           "Aucun anniversaire trouvé",
           limited
             ? "Elio ne voit que les contacts que tu as choisis, et aucun n'a d'anniversaire. Tu peux élargir l'accès dans les Réglages de l'iPhone."
-            : "Tes contacts n'ont pas encore d'anniversaire. Dis-les simplement à Elio : « Léa est née le 12 mars ».",
+            : "Tes contacts n'ont pas encore d'anniversaire. Dis-les simplement à Elio : «\u00a0Léa est née le 12 mars\u00a0».",
         );
       }
       const many = people.length > 1;

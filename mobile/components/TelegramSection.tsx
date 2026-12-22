@@ -5,11 +5,11 @@ import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { api, ApiError } from "../lib/api";
-import { isTelegramLink, telegramLabel } from "../lib/telegram";
+import { isTelegramLink, telegramLabel, telegramVisible } from "../lib/telegram";
 import type { TelegramStatus } from "../lib/types";
 import { font, type, useTheme } from "../theme";
 import { RowValue, SettingRow, StatusChip } from "./SettingRow";
-import { Button, Card } from "./ui";
+import { Button, Card, SectionLabel } from "./ui";
 
 export function TelegramSection() {
   const p = useTheme();
@@ -20,7 +20,7 @@ export function TelegramSection() {
     api
       .telegram()
       .then(setStatus)
-      .catch(() => undefined); // serveur sans Telegram : la section reste neutre
+      .catch(() => undefined); // état inconnu : la section reste cachée
   }, []);
 
   useFocusEffect(load);
@@ -77,45 +77,49 @@ export function TelegramSection() {
       },
     ]);
 
-  const linked = status?.linked;
+  if (!telegramVisible(status)) return null;
+  const linked = status.linked;
 
   return (
-    <Card style={styles.card}>
-      <SettingRow icon="send" label="Telegram" right={linked ? <StatusChip label={telegramLabel(status)} /> : <RowValue value={telegramLabel(status)} />} />
+    <>
+      <SectionLabel>Messages</SectionLabel>
+      <Card style={styles.card}>
+        <SettingRow icon="send" label="Telegram" right={linked ? <StatusChip label={telegramLabel(status)} /> : <RowValue value={telegramLabel(status)} />} />
 
-      {linked ? (
-        <>
-          <View style={[styles.separator, { backgroundColor: p.line }]} />
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.label, { color: p.ink }]}>Rappels sur Telegram</Text>
-              <Text style={[type.footnote, { color: p.ink2 }]}>To-do du matin, anniversaires, colis</Text>
+        {linked ? (
+          <>
+            <View style={[styles.separator, { backgroundColor: p.line }]} />
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.label, { color: p.ink }]}>Rappels sur Telegram</Text>
+                <Text style={[type.footnote, { color: p.ink2 }]}>To-do du matin, anniversaires, colis</Text>
+              </View>
+              <Switch
+                value={status.notify}
+                onValueChange={toggleNotify}
+                disabled={busy === "notify"}
+                trackColor={{ true: p.accent, false: p.surface2 }}
+                thumbColor={status.notify ? p.onAccent : p.ink3}
+                ios_backgroundColor={p.surface2}
+                accessibilityLabel="Recevoir les rappels sur Telegram"
+              />
             </View>
-            <Switch
-              value={status.notify}
-              onValueChange={toggleNotify}
-              disabled={busy === "notify"}
-              trackColor={{ true: p.accent, false: p.surface2 }}
-              thumbColor={status.notify ? p.onAccent : p.ink3}
-              ios_backgroundColor={p.surface2}
-              accessibilityLabel="Recevoir les rappels sur Telegram"
-            />
-          </View>
-          <View style={[styles.separator, { backgroundColor: p.line }]} />
-          <Pressable onPress={unlink} disabled={busy === "unlink"} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]} accessibilityRole="button">
-            <Text style={[styles.label, { color: p.danger, flex: 1 }]}>Délier Telegram</Text>
-            {busy === "unlink" ? <ActivityIndicator size="small" color={p.ink3} /> : null}
-          </Pressable>
-        </>
-      ) : (
-        <>
-          <Text style={[type.footnote, styles.hint, { color: p.ink2 }]}>
-            Écris à Elio depuis Telegram, ou transfère-lui un message à ranger. Il te répond là-bas.
-          </Text>
-          <Button label="Relier Telegram" onPress={link} kind="glass" small busy={busy === "link"} disabled={!status} style={styles.button} />
-        </>
-      )}
-    </Card>
+            <View style={[styles.separator, { backgroundColor: p.line }]} />
+            <Pressable onPress={unlink} disabled={busy === "unlink"} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+              <Text style={[styles.label, { color: p.danger, flex: 1 }]}>Délier Telegram</Text>
+              {busy === "unlink" ? <ActivityIndicator size="small" color={p.ink3} /> : null}
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text style={[type.footnote, styles.hint, { color: p.ink2 }]}>
+              Écris à Elio depuis Telegram, ou transfère-lui un message à ranger. Il te répond là-bas.
+            </Text>
+            <Button label="Relier Telegram" onPress={link} kind="glass" small busy={busy === "link"} style={styles.button} />
+          </>
+        )}
+      </Card>
+    </>
   );
 }
 

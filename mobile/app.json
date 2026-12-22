@@ -3,7 +3,7 @@
     "name": "Elio",
     "slug": "elio",
     "scheme": "elio",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -15,7 +15,118 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "CFBundleDevelopmentRegion": "fr"
+        "CFBundleDevelopmentRegion": "fr",
+        "CFBundleLocalizations": [
+          "fr"
+        ],
+        "NSPhotoLibraryAddUsageDescription": "Elio enregistre dans ta photothèque l'image de ta série quand tu choisis « Enregistrer l'image »."
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1",
+              "1C8F.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1",
+              "0A2A.1",
+              "3B52.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1",
+              "85F4.1"
+            ]
+          }
+        ],
+        "NSPrivacyCollectedDataTypes": [
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeName",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailAddress",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeUserID",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeDeviceID",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeContacts",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePhotosorVideos",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailsOrTextMessages",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeOtherUsageData",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeOtherUserContent",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -26,12 +137,16 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withExtensionPrivacy",
       "expo-router",
       "expo-status-bar",
       "expo-web-browser",
@@ -39,21 +154,21 @@
         "expo-image-picker",
         {
           "photosPermission": "Elio ouvre ta photothèque pour ajouter des photos et des souvenirs à tes fiches.",
-          "cameraPermission": false,
-          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. L'audio n'est pas gardé."
+          "cameraPermission": "Elio n'ouvre pas l'appareil photo dans cette version. L'accès servirait seulement à ajouter à une fiche une photo que tu prends.",
+          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. Elio n'enregistre pas l'audio."
         }
       ],
       [
         "expo-calendar",
         {
-          "calendarPermission": "Elio lit tes rendez-vous pour placer tes tâches dans les vrais trous, et ajoute dans ton calendrier ce que tu lui demandes.",
-          "remindersPermission": "Elio ajoute tes rappels à ta to-do et les coche quand tu les as faits."
+          "calendarPermission": "Elio lit tes rendez-vous et les envoie sur ton compte Elio pour placer tes tâches dans les vrais trous. Il ajoute dans ton calendrier ce que tu lui demandes.",
+          "remindersPermission": "Elio copie tes rappels sur ton compte Elio pour les mettre dans ta to-do, et les coche quand tu les as faits."
         }
       ],
       [
         "expo-contacts",
         {
-          "contactsPermission": "Elio lit le nom et l'anniversaire de tes contacts pour te prévenir à temps."
+          "contactsPermission": "Elio copie sur ton compte Elio le nom et la date des contacts qui ont un anniversaire, pour te prévenir à temps."
         }
       ],
       [
@@ -116,8 +231,8 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. L'audio n'est pas gardé.",
-          "speechRecognitionPermission": "Elio utilise la reconnaissance vocale d'Apple pour transformer ta voix en texte et ranger ce que tu lui dis.",
+          "microphonePermission": "Elio utilise le micro quand tu lui parles, pour comprendre ce que tu dis. Elio n'enregistre pas l'audio.",
+          "speechRecognitionPermission": "Ta voix est transformée en texte par Apple, parfois sur ses serveurs. Elio reçoit seulement le texte, pour ranger ce que tu dis.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox"
           ]

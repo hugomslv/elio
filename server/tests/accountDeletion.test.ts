@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteAccount, listTree, REMOVE_BATCH, type DeletionDeps } from "@/lib/accountDeletion";
+import { deleteAccount, type DeletionDeps } from "@/lib/accountDeletion";
+import { listTree, REMOVE_BATCH } from "@/lib/peopleMedia-core";
 import type { Profile } from "@/lib/db";
 import { sealGoogleToken } from "@/lib/googleToken";
 

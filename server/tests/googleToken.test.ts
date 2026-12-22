@@ -68,7 +68,10 @@ describe("GET /api/profile : jeton illisible", () => {
     const view = profileView(profile(sealed), null);
     expect(view).toMatchObject({ googleStatus: "reconnect", googleConnected: false, gmailConnected: false });
     process.env.CALENDAR_SECRET_KEY = key.toString("hex");
-    expect(profileView(profile(sealed), null)).toMatchObject({ googleStatus: "connected", googleConnected: true, gmailConnected: true });
+    expect(profileView(profile(sealed), null)).toMatchObject({ googleStatus: "connected", googleConnected: true, gmailConnected: false });
+    process.env.GMAIL_ENABLED = "1";
+    expect(profileView(profile(sealed), null).gmailConnected).toBe(true);
+    delete process.env.GMAIL_ENABLED;
     expect(JSON.stringify(profileView(profile(sealed), null))).not.toContain(sealed);
   });
 });

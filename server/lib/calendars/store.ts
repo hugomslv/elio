@@ -2,6 +2,7 @@
 
 import { db, unwrap } from "../db";
 import { choosePrimary, type CalendarAccountRow } from ".";
+import { gmailEnabled } from "../gmailSwitch";
 import { parseKey, seal } from "./secret";
 import { PROVIDER_LABELS, type LinkedProviderId, type ProviderId } from "./types";
 
@@ -50,7 +51,7 @@ export type CalendarsView = {
   accounts: { provider: LinkedProviderId; account: string | null; primary: boolean }[];
   hyperplanningConnected: boolean;
   /** Ce que le serveur sait relier (clés présentes) : l'app n'affiche que ce qui peut marcher. */
-  available: { google: boolean; icloud: boolean; outlook: boolean; iphone: boolean };
+  available: { google: boolean; gmail: boolean; icloud: boolean; outlook: boolean; iphone: boolean };
 };
 
 /** Ce que l'app voit : jamais un secret, seulement les identifiants et l'agenda principal. */
@@ -62,14 +63,16 @@ export function calendarsView(
 ): CalendarsView {
   const primary = choosePrimary(googleConnected, rows);
   const keyOk = !!parseKey(env.CALENDAR_SECRET_KEY);
+  // Google demande ses deux clés et la clé de chiffrement des jetons (gtok:v1).
+  const google = keyOk && !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET;
   return {
     primary,
     google: { connected: googleConnected },
     accounts: rows.map((r) => ({ provider: r.provider, account: r.account_label, primary: r.provider === primary })),
     hyperplanningConnected,
     available: {
-      // Google demande ses deux clés et la clé de chiffrement des jetons (gtok:v1).
-      google: keyOk && !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET,
+      google,
+      gmail: google && gmailEnabled(env),
       icloud: keyOk, outlook: keyOk && !!env.MICROSOFT_CLIENT_ID && !!env.MICROSOFT_CLIENT_SECRET, iphone: true },
   };
 }

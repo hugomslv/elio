@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { canUseElio, PRICING, TRIAL_DAYS } from "./billing-core";
 import type { Profile } from "./db";
+import { gmailOn } from "./gmailSwitch";
 import { googleStatus } from "./googleToken";
 import { DEFAULT_SETTINGS, type Settings } from "./planner";
 
@@ -83,7 +84,7 @@ export function profileView(p: Profile, email: string | null, now = Date.now()) 
     googleConnected: google === "connected",
     /** « reconnect » : jeton illisible (clé absente ou changée), l'app affiche « Reconnecte Google ». */
     googleStatus: google,
-    gmailConnected: google === "connected" && !!p.gmail_enabled,
+    gmailConnected: google === "connected" && gmailOn(p),
     hyperplanningConnected: !!p.hyperplanning_url,
     onboarded: !!p.onboarded_at,
     settings: mergeSettings(p.settings),

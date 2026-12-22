@@ -91,3 +91,9 @@ export function googleAvailable(status: CalendarsStatus | null | undefined): boo
   if (!status) return null;
   return status.available.google ?? true;
 }
+
+/** Gmail est-il en service (GMAIL_ENABLED sur le serveur) ? Au moindre doute, non : l'app n'en parle alors nulle part. */
+export function gmailAvailable(status: CalendarsStatus | null | undefined): boolean | null {
+  if (!status) return null;
+  return status.available.gmail ?? false;
+}

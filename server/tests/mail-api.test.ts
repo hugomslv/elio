@@ -35,6 +35,7 @@ const req = (path: string, method = "GET", body?: unknown) =>
   new Request(`http://localhost${path}`, { method, ...(body !== undefined ? { body: JSON.stringify(body), headers: { "content-type": "application/json" } } : {}) });
 
 beforeEach(() => {
+  vi.stubEnv("GMAIL_ENABLED", "1");
   state.gmailEnabled = true;
   state.db = fakeDb({
     mail_sync: [{ owner: "u1", email: "joe@gmail.com", last_sync_at: "2026-12-21T07:00:00Z" }],
@@ -167,5 +168,21 @@ describe("couper Gmail", () => {
     expect(state.db.tables.parcels).toEqual([]);
     expect(state.db.tables.mail_sync).toEqual([]);
     expect(state.db.tables.mail_drafts.map((d) => d.owner)).toEqual(["u2"]);
+  });
+});
+
+describe("Gmail pas en service", () => {
+  beforeEach(() => vi.stubEnv("GMAIL_ENABLED", ""));
+
+  it("ni courrier, ni colis, ni envoi, même pour un compte déjà relié", async () => {
+    expect(await (await mailRoute.GET(req("/api/mail"))).json()).toMatchObject({ connected: false, parcels: [], important: [], drafts: [] });
+    expect(await (await parcelsRoute.GET(req("/api/parcels"))).json()).toEqual([]);
+    expect((await sendRoute.POST(req(`/api/mail/drafts/${D1}/send`, "POST", { confirm: true }))).status).toBe(409);
+    expect(gmail.sendRaw).not.toHaveBeenCalled();
+  });
+
+  it("couper Gmail marche encore", async () => {
+    expect((await gmailRoute.DELETE(req("/api/google/gmail", "DELETE"))).status).toBe(200);
+    expect(state.db.tables.profiles[0].gmail_enabled).toBe(false);
   });
 });

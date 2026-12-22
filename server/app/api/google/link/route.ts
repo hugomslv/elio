@@ -1,4 +1,5 @@
-import { route } from "@/lib/api";
+import { HttpError, route } from "@/lib/api";
+import { gmailEnabled } from "@/lib/gmailSwitch";
 import { issueToken } from "@/lib/googleLink";
 
 /**
@@ -8,6 +9,7 @@ import { issueToken } from "@/lib/googleLink";
  */
 export const POST = route(async (ctx, req) => {
   const body = (await req.json().catch(() => null)) as { gmail?: unknown } | null;
+  if (body?.gmail === true && !gmailEnabled()) throw new HttpError(409, "Cette connexion n'est pas ouverte pour l'instant.");
   const { token, expiresAt } = await issueToken(ctx.userId, "link");
   const url = new URL("/api/google/start", req.url);
   url.searchParams.set("t", token);

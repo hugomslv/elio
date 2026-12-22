@@ -46,6 +46,8 @@ export type MemorySource = {
   links: LinkRow[];
   parcels: ParcelDbRow[];
   mails: MemoryMail[];
+  /** false : Gmail n'est pas en service, ni Colis.md ni Courrier.md. */
+  mail?: boolean;
 };
 
 export type MemoryFile = { path: string; content: string };
@@ -323,7 +325,7 @@ function todayFile(ctx: DayContext): MemoryFile {
   const important = src.mails.filter((m) => m.important && m.received_at && localDate(m.received_at, tz) >= since);
   add("Courrier", important.map((m) => mailLine(m, tz)));
 
-  parts.push(`Voir aussi : ${[wikiLink(dayPath(today), "agenda du jour"), wikiLink("Rappels"), wikiLink("Colis"), wikiLink("Courrier")].join(" · ")}`);
+  parts.push(`Voir aussi : ${[wikiLink(dayPath(today), "agenda du jour"), wikiLink("Rappels"), ...(src.mail === false ? [] : [wikiLink("Colis"), wikiLink("Courrier")])].join(" · ")}`);
   return {
     path: "Aujourd'hui.md",
     content: `${frontMatter({ type: "aujourdhui", date: today, genere_le: new Date(src.now).toISOString() })}\n# Aujourd'hui, ${title.toLowerCase()}\n\n${parts.join("\n\n")}\n`,
@@ -379,7 +381,7 @@ function remindersFile(ctx: DayContext): MemoryFile {
     `## Les 60 prochains jours\n\n${upcoming.join("\n") || "Aucun rappel."}`,
     `## Tous les anniversaires\n\n${birthdays.join("\n") || "Aucun anniversaire connu."}`,
     "Elio rappelle chaque anniversaire 14 jours avant (goûts et idées cadeaux) et le jour même, dans la to-do du matin. " +
-      `Les colis ont leur propre fichier : ${wikiLink("Colis")}.`,
+      (ctx.src.mail === false ? "" : `Les colis ont leur propre fichier : ${wikiLink("Colis")}.`),
   ];
   return { path: "Rappels.md", content: `${frontMatter({ type: "rappels", date: today })}\n# Rappels\n\n${body.join("\n\n")}\n` };
 }
@@ -492,10 +494,9 @@ function indexFile(ctx: DayContext, files: MemoryFile[]): MemoryFile {
     "Lecture seule : pour changer quelque chose, parle à Elio dans l'app.",
     "## Fichiers",
     [
-      `- ${wikiLink("Aujourd'hui")} : la to-do du jour, les rendez-vous, les rappels et les colis du jour`,
+      `- ${wikiLink("Aujourd'hui")} : la to-do du jour, les rendez-vous${src.mail === false ? " et les rappels" : ", les rappels et les colis du jour"}`,
       `- ${wikiLink("Rappels")} : anniversaires, rappels de tâches et échéances`,
-      `- ${wikiLink("Colis")} : colis à venir`,
-      `- ${wikiLink("Courrier")} : résumés des mails récents`,
+      ...(src.mail === false ? [] : [`- ${wikiLink("Colis")} : colis à venir`, `- ${wikiLink("Courrier")} : résumés des mails récents`]),
       `- Agenda/ : un fichier par jour (${count("Agenda")}), du ${shortDate(addDays(today, -AGENDA_PAST_DAYS))} au ${shortDate(addDays(today, AGENDA_NEXT_DAYS))}`,
       `- Personnes/ : une fiche par personne (${count("Personnes")})`,
       `- Notes/ : les notes (${count("Notes")})`,
@@ -518,8 +519,7 @@ export function buildMemory(src: MemorySource): MemoryFile[] {
   const files: MemoryFile[] = [
     todayFile(ctx),
     remindersFile(ctx),
-    parcelsFile(ctx),
-    mailFile(ctx),
+    ...(src.mail === false ? [] : [parcelsFile(ctx), mailFile(ctx)]),
     ...agendaFiles(src, addDays(today, -AGENDA_PAST_DAYS), addDays(today, AGENDA_NEXT_DAYS), paths),
     ...src.people.map((p) => {
       const noteIds = src.links.filter((l) => l.from_type === "note" && l.to_type === "person" && l.to_id === p.id).map((l) => l.from_id);

@@ -10,7 +10,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("fr-CH", { day: "n
  * Brancher une IA sur la mémoire d'Elio (ELIO-29) : télécharger les fichiers markdown, ou créer un jeton
  * pour le serveur MCP en lecture seule. Le jeton n'est montré qu'une fois, juste après sa création.
  */
-export function AiAccess() {
+export function AiAccess({ mail }: { mail: boolean }) {
   const [tokens, setTokens] = useState<Token[] | null>(null);
   const [name, setName] = useState("Claude");
   const [created, setCreated] = useState<string | null>(null);
@@ -51,7 +51,7 @@ export function AiAccess() {
     <div className="ai-access">
       <h2>Connecter une IA</h2>
       <p>
-        Ta mémoire (to-do, agenda, rappels, personnes, notes, colis, résumés de mails) en fichiers markdown, lisibles par
+        Ta mémoire (to-do, agenda, rappels, personnes, notes{mail ? ", colis, résumés de mails" : ""}) en fichiers markdown, lisibles par
         n&apos;importe quelle IA ou par Obsidian. En lecture seule : l&apos;IA ne peut rien changer.
       </p>
       <a className="btn btn-soft btn-block" href="/api/memory?format=zip">

@@ -107,14 +107,40 @@ export function freeSlots(windows: Interval[], busy: Busy[], s: Settings): Inter
   return free.filter((f) => f.end > f.start);
 }
 
+/** Au-delà de ce nombre de jours après aujourd'hui, Elio ne planifie pas (ni ne lit les agendas). */
+export const MAX_HORIZON_DAYS = 90;
+
 /**
- * Premier créneau libre assez long pour la tâche, entre `now` et sa date limite.
+ * Jours où chercher un créneau, bornes incluses : à partir de « pas avant » (ou d'aujourd'hui),
+ * jusqu'à la date limite, ou `horizonDays` jours plus loin sans date limite ; jamais au-delà de MAX_HORIZON_DAYS.
+ * Null si la fenêtre est vide.
+ */
+export function searchWindow(task: FlexTask, s: Settings, today: string): { from: string; lastDay: string } | null {
+  const from = task.earliest && task.earliest > today ? task.earliest : today;
+  const wanted = task.deadline ?? addDays(from, s.horizonDays - 1);
+  const cap = addDays(today, MAX_HORIZON_DAYS - 1);
+  const lastDay = wanted < cap ? wanted : cap;
+  return lastDay < from ? null : { from, lastDay };
+}
+
+/** Dernier jour où l'une de ces tâches peut être placée : l'agenda doit être lu jusque-là. Null sans fenêtre. */
+export function planningLastDay(tasks: FlexTask[], s: Settings, today: string): string | null {
+  let last: string | null = null;
+  for (const t of tasks) {
+    const w = searchWindow(t, s, today);
+    if (w && (!last || w.lastDay > last)) last = w.lastDay;
+  }
+  return last;
+}
+
+/**
+ * Premier créneau libre assez long pour la tâche, dans sa fenêtre de recherche (voir `searchWindow`).
  * Renvoie null si rien ne rentre : c'est alors à l'utilisateur de décider.
  */
 export function findSlot(task: FlexTask, busy: Busy[], s: Settings, now: number, today: string): Interval | null {
-  const from = task.earliest && task.earliest > today ? task.earliest : today;
-  const lastDay = task.deadline ?? addDays(today, s.horizonDays - 1);
-  if (lastDay < from) return null;
+  const window = searchWindow(task, s, today);
+  if (!window) return null;
+  const { from, lastDay } = window;
   const days = daysBetween(from, lastDay) + 1;
   // Une petite tâche autorisée pendant les cours ignore les cours (et leur marge), pas le reste.
   const blocking = fitsDuringSchool(task, s) ? busy.filter((b) => b.kind !== "school") : busy;

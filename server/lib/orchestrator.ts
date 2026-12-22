@@ -10,14 +10,22 @@ import { answerPendingMoves, proposeMoves } from "./pendingMoves";
 import { createNote, escapeLike, notesLinkedTo, relinkPerson } from "./notes";
 import { addLink, addMemory } from "./peopleMedia";
 import { urlMentioned } from "./peopleMedia-core";
-import { DEFAULT_SETTINGS, findSlot, overlaps, resolveConflicts, type Busy, type FlexTask, type Move, type Settings } from "./planner";
+import { DEFAULT_SETTINGS, findSlot, overlaps, planningLastDay, resolveConflicts, type Busy, type FlexTask, type Move, type Settings } from "./planner";
 import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
 
 /**
  * Tout ce qu'il faut savoir sur l'utilisateur pour agir en son nom.
  * `calendars` : comptes iCloud / Outlook reliés (ELIO-26), lus une seule fois par requête, à la première utilisation.
  */
-export type Ctx = { userId: string; profile: Profile; google: GoogleAccount | null; settings: Settings; calendars?: CalendarAccountRow[] };
+export type Ctx = {
+  userId: string;
+  profile: Profile;
+  google: GoogleAccount | null;
+  settings: Settings;
+  calendars?: CalendarAccountRow[];
+  /** Vrai si le flux HyperPlanning n'a pas pu être lu pendant cette requête : Elio planifie sans les cours et le dit (ELIO-38). */
+  schoolUnavailable?: boolean;
+};
 
 export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
   const p = profile ?? (await getProfile(userId));
@@ -67,15 +75,53 @@ export async function openTasks(ctx: Ctx): Promise<TaskRow[]> {
   return unwrap(await db().from("tasks").select("*").eq("owner", ctx.userId).eq("status", "todo").order("scheduled_start"));
 }
 
-/** Tout ce qui est occupé sur l'horizon de planification : tous les agendas reliés + cours. */
-export async function loadBusy(ctx: Ctx, now: number): Promise<Busy[]> {
-  const from = now - 86_400_000;
-  const to = now + (ctx.settings.horizonDays + 7) * 86_400_000;
+const DAY = 86_400_000;
+
+/** Ce qu'Elio dit quand les cours n'ont pas pu être lus (ELIO-38). */
+export const SCHOOL_UNAVAILABLE = "Je n'ai pas pu lire tes cours HyperPlanning, je planifie sans pour l'instant.";
+
+/** Fin de la lecture par défaut : l'horizon de planification plus une semaine. */
+const defaultBusyEnd = (ctx: Ctx, now: number) => now + (ctx.settings.horizonDays + 7) * DAY;
+
+/**
+ * Agendas reliés + cours entre `from` et `to`. Si HyperPlanning ne répond pas (réseau, délai, contenu illisible),
+ * on continue sans les cours et on le note dans `ctx.schoolUnavailable`. L'agenda principal, lui, reste obligatoire.
+ */
+async function readBusy(ctx: Ctx, from: number, to: number): Promise<Busy[]> {
   const [cal, school] = await Promise.all([
     calendarsOf(ctx).then((cals) => listAllBusy(cals, from, to)),
-    listSchool(ctx.profile.hyperplanning_url, from, to),
+    // Déjà en panne pendant cette requête : inutile d'attendre à nouveau le délai de 10 s.
+    (ctx.schoolUnavailable ? Promise.resolve([]) : listSchool(ctx.profile.hyperplanning_url, from, to)).catch((err) => {
+      console.error("HyperPlanning indisponible", ctx.userId, (err as Error).message);
+      ctx.schoolUnavailable = true;
+      return [];
+    }),
   ]);
   return [...cal, ...school];
+}
+
+/**
+ * Tout ce qui est occupé sur l'horizon de planification (et au moins jusqu'à `until`, pour vérifier un créneau
+ * plus lointain) : tous les agendas reliés + cours.
+ */
+export async function loadBusy(ctx: Ctx, now: number, until = 0): Promise<Busy[]> {
+  return readBusy(ctx, now - DAY, Math.max(defaultBusyEnd(ctx, now), until));
+}
+
+/**
+ * Complète `state.busy` jusqu'au dernier jour où ces tâches peuvent être placées (date limite ou « pas avant »
+ * lointains, 90 jours au plus) : sans ça, Elio placerait une tâche sur un cours qu'il n'a pas lu.
+ */
+export async function coverTasks(ctx: Ctx, state: State, tasks: FlexTask[], now: number, today = todayLocal(now)): Promise<void> {
+  const lastDay = planningLastDay(tasks, ctx.settings, today);
+  if (!lastDay) return;
+  // Un jour de plus : la marge autour d'un rendez-vous du lendemain matin compte aussi.
+  const to = localToMs(addDays(lastDay, 2), "00:00");
+  const covered = state.busyUntil ?? defaultBusyEnd(ctx, now);
+  if (to <= covered) return;
+  const known = new Set(state.busy.map((b) => b.id));
+  state.busy.push(...(await readBusy(ctx, covered, to)).filter((b) => !known.has(b.id)));
+  state.busyUntil = to;
 }
 
 export async function handleMessage(ctx: Ctx, text: string, now = Date.now()): Promise<string> {
@@ -108,6 +154,7 @@ export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.n
   const result = await interpret(ctx.userId, text, buildContext(ctx, now, tasks, people, busy));
   const done: Action[] = [];
   const lines: string[] = [result.reply, ...(await runActions(ctx, result.actions, { busy, tasks, source: linkSource }, now, done))];
+  if (ctx.schoolUnavailable) lines.push(SCHOOL_UNAVAILABLE);
 
   const reply = [...new Set(lines.filter(Boolean))].join("\n");
   await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: reply });
@@ -119,6 +166,8 @@ export type State = {
   tasks: TaskRow[];
   /** Texte écrit par l'utilisateur : un lien n'est rangé que s'il y figure vraiment (ELIO-27). Absent (mails) : aucun lien. */
   source?: string;
+  /** Jusqu'où `busy` a été lu (ms) ; absent : l'horizon par défaut de `loadBusy`. */
+  busyUntil?: number;
 };
 
 /**
@@ -159,6 +208,8 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       if (clash.length) out.push(`Attention, ça tombe en même temps que : ${clash.map((c) => c.title).join(", ")}.`);
       const { id } = await createEvent(ctx, { title: a.title, start, end });
       const taskMap = new Map(state.tasks.map((t) => [t.id, toFlex(t)]));
+      const bumped = state.busy.filter((b) => b.kind === "flexible" && overlaps(b, { start, end })).map((b) => taskMap.get(b.id));
+      await coverTasks(ctx, state, bumped.filter((t): t is FlexTask => !!t), now, today);
       const moves = resolveConflicts({ start, end }, state.busy, taskMap, ctx.settings, now, today);
       state.busy.push({ id, title: a.title, kind: "fixed", start, end });
       const move = ctx.settings.moveMode === "ask" ? proposeMoves : applyMoves;
@@ -186,6 +237,7 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       );
       state.tasks.push(row);
       await primary(ctx);
+      await coverTasks(ctx, state, [toFlex(row)], now, today);
       const slot = findSlot(toFlex(row), state.busy, ctx.settings, now, today);
       if (!slot) return `Je n'ai pas trouvé de créneau pour « ${a.title} »${a.deadline ? " avant la date limite" : ""}. Tu veux libérer du temps ou repousser ?`;
       await schedule(ctx, row, slot, state);

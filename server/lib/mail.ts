@@ -250,7 +250,15 @@ export async function saveParcel(owner: string, p: ParcelInput, mailId: string |
 }
 
 /** Synchro d'un compte : nouveaux mails inscrits, puis quelques-uns lus. */
-async function syncUser(ctx: Ctx, sync: SyncRow, now: number, report: MailTickReport, pause: (ms: number) => Promise<void>): Promise<void> {
+async function syncUser(
+  ctx: Ctx,
+  sync: SyncRow,
+  now: number,
+  report: MailTickReport,
+  pause: (ms: number) => Promise<void>,
+  /** Instant (Date.now) au-delà duquel on ne commence plus de mail : le reste attend le tick suivant. */
+  deadline: number,
+): Promise<void> {
   const found = await discover(ctx, sync);
   await saveCursor(ctx.userId, found);
 
@@ -262,6 +270,8 @@ async function syncUser(ctx: Ctx, sync: SyncRow, now: number, report: MailTickRe
   const state = async () => (cached ??= { busy: await loadBusy(ctx, now), tasks: (await openTasks(ctx)) as TaskRow[] });
   const rows = await queue(ctx.userId);
   for (const [i, row] of rows.entries()) {
+    // Un mail réservé puis coupé par la limite de 300 s resterait « en cours » : on n'en commence pas un de trop.
+    if (Date.now() > deadline) break;
     if (i > 0) await pause(MAIL_LIMITS.delayMs);
     if (!(await claimMail(ctx.userId, row))) continue;
     try {
@@ -297,7 +307,7 @@ export async function mailTick(
   const budget = Math.min(budgetMs, MAIL_LIMITS.budgetMs);
   const report: MailTickReport = { users: 0, processed: 0, skipped: 0, failed: 0, notified: 0 };
   for (const p of await gmailProfiles()) {
-    if (Date.now() - started > budget) break;
+    if (Date.now() > started + budget) break;
     // Essai fini et pas d'abonnement : Elio ne lit plus les mails (pas d'appel à Claude à nos frais).
     if (!hasAccess(p, now)) continue;
     report.users++;
@@ -306,7 +316,7 @@ export async function mailTick(
       const sync = await lockSync(p.user_id, now);
       if (sync) {
         try {
-          await syncUser(ctx, sync, now, report, pause);
+          await syncUser(ctx, sync, now, report, pause, started + budget);
           await unlockSync(p.user_id, { last_sync_at: iso(now) });
         } catch (err) {
           console.error("mail sync failed", p.user_id, (err as Error).message);

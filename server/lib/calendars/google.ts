@@ -27,6 +27,9 @@ type GEvent = {
   extendedProperties?: { private?: Record<string, string> };
 };
 
+/** Pages lues au plus (2 500 événements chacune) : l'horizon va jusqu'à 90 jours (ELIO-38). */
+const MAX_PAGES = 4;
+
 /** Tout ce qui occupe l'agenda entre deux instants. Les journées entières ne bloquent pas. */
 export async function listBusy(acc: GoogleAccount, from: number, to: number): Promise<Busy[]> {
   const params = new URLSearchParams({
@@ -36,8 +39,14 @@ export async function listBusy(acc: GoogleAccount, from: number, to: number): Pr
     orderBy: "startTime",
     maxResults: "2500",
   });
-  const data = await call<{ items: GEvent[] }>(acc, `${cal(acc)}/events?${params}`);
-  return data.items
+  const items: GEvent[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const data = await call<{ items: GEvent[]; nextPageToken?: string }>(acc, `${cal(acc)}/events?${params}`);
+    items.push(...data.items);
+    if (!data.nextPageToken) break;
+    params.set("pageToken", data.nextPageToken);
+  }
+  return items
     .filter((e) => e.start.dateTime && e.end.dateTime && e.transparency !== "transparent")
     .map((e) => {
       const taskId = e.extendedProperties?.private?.[TASK_PROPERTY];

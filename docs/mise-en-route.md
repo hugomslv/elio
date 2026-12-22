@@ -31,7 +31,7 @@ c'est elle qui prend le plus de temps.
 | Resend | envoi des e-mails de code de connexion | gratuit (100 e-mails par jour) |
 | Vercel | le serveur d'Elio | gratuit sur Hobby, **réservé à un usage non commercial** : passer à Pro (20 USD par mois) avant de vendre |
 | Anthropic (Claude) | comprendre tes messages | crédits prépayés, environ 0,1 centime par message |
-| Google Cloud | Google Agenda (puis Gmail) | gratuit |
+| Google Cloud | Google Agenda (Gmail plus tard) | gratuit |
 | Stripe | abonnements | pas d'abonnement : 2,9 % + 0,30 CHF par paiement carte suisse, 1,9 % + 0,30 CHF par TWINT |
 | Expo | construire l'app iPhone | gratuit (15 builds iOS par mois, file d'attente lente) |
 | Apple Developer Program | voie B seulement | 99 USD par an (affiché en CHF à l'inscription) |
@@ -441,6 +441,45 @@ supprimes un, sa tâche retourne dans « À placer ». Les rappels copiés arriv
 
 Limite : ce que tu ajoutes dans Calendrier ou Rappels pendant qu'Elio est fermé n'est vu qu'à la prochaine ouverture.
 
+## 13. Compte pour l'examinateur d'Apple
+
+Apple essaie l'app avant de l'accepter (règle 2.1a) et ne peut pas lire le code envoyé par e-mail. On lui donne donc une adresse et un
+code fixes, qui n'ouvrent qu'un seul compte, rempli d'exemples. Sans les deux variables ci-dessous, cet accès n'existe pas.
+
+1. **Une adresse à toi que personne ne connaît**, jamais utilisée dans Elio (par exemple un alias `examen-` suivi de lettres au hasard
+   sur ton domaine). Qui la connaît peut bloquer l'accès pour la journée en ratant 20 codes. L'app lui envoie aussi de vrais codes : elle doit exister.
+2. **Un code de 8 chiffres au hasard** (l'écran de connexion a 8 cases). Dans le Terminal :
+
+   ```bash
+   node -e 'console.log(String(crypto.randomInt(1e8)).padStart(8, "0"))'
+   ```
+
+3. Dans `server/.env.local`, avec l'URL et la Secret key de Supabase du **vrai** projet, et sur **Vercel** (Production, coche **Sensitive**) :
+   `DEMO_ACCOUNT_EMAIL` et `DEMO_ACCOUNT_CODE`. Redéploie. La migration 017 doit être passée (elle compte les essais).
+4. Remplis le compte, depuis `server/` :
+
+   ```bash
+   npm run demo:seed            # vérifie et dit ce qui serait fait, sans rien changer
+   npm run demo:seed -- --oui   # crée le compte, ou efface son contenu et le remplit à neuf
+   ```
+
+   La commande ne touche que ce compte et s'arrête si l'adresse appartient déjà à quelqu'un.
+5. **Essaie-le toi-même** : dans l'app, tape l'adresse, puis le code. Si l'e-mail ne part pas, touche **J'ai déjà un code**.
+6. Dans App Store Connect > **App Review Information** : coche **Sign-in required**, mets l'adresse dans *User name*, le code dans
+   *Password*, et explique dans les notes (en anglais) :
+
+   > Enter the user name as the email address, tap "Recevoir un code", then type the 8-digit password as the code. No email access is needed.
+   > If the app says the email could not be sent, tap "J'ai déjà un code" and type the same code.
+
+À savoir :
+
+- **Relance la commande juste avant chaque envoi à Apple** : les dates sont calculées par rapport au jour où tu la lances.
+- L'examinateur testera sûrement **Supprimer mon compte** : le compte disparaît pour de bon. S'il doit revenir, relance la commande.
+- Aujourd'hui affiche « Reconnecte le Calendrier de l'iPhone » : c'est normal, son téléphone n'a pas encore donné l'accès.
+- 20 essais par jour en tout, réussis ou non. Au-delà, même le bon code est refusé jusqu'à minuit ; les journaux de Vercel disent
+  `demo-access plafond d'essais du jour atteint`.
+- L'app acceptée, **vide les deux variables** sur Vercel et redéploie. Pour la mise à jour suivante, remets-les avec un nouveau code.
+
 ## Checklist
 
 - [ ] Node.js LTS installé, repo cloné
@@ -463,4 +502,6 @@ Limite : ce que tu ajoutes dans Calendrier ou Rappels pendant qu'Elio est fermé
 - [ ] Stripe (mode test) : produit 8 CHF/mois et 80 CHF/an, clé, webhook (5 événements), portail client, variables sur Vercel
 - [ ] Stripe : demande TWINT envoyée
 - [ ] Autres agendas (facultatif) : `CALENDAR_SECRET_KEY`, migration 013, app Microsoft (client ID, Value du secret, URI `/api/microsoft/callback`)
+- [ ] Avant d'envoyer à Apple : `DEMO_ACCOUNT_EMAIL` et `DEMO_ACCOUNT_CODE` sur Vercel, `npm run demo:seed -- --oui`, connexion essayée (étape 13)
+- [ ] Première version : `GMAIL_ENABLED` absent ou vide sur Vercel
 - [ ] Avant de vendre : Vercel Pro, Stripe en mode réel, domaine vérifié dans Resend, app Google publiée

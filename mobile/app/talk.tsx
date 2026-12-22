@@ -45,6 +45,12 @@ export default function TalkScreen() {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 
+  const thinkingRef = useRef(thinking);
+  thinkingRef.current = thinking;
+  /** Ajoute ce qui a été entendu à la saisie (sans écraser un brouillon). */
+  const keep = (heard: string) => {
+    if (heard) setDraft((current) => [current.trim(), heard].filter(Boolean).join(" "));
+  };
   const open = (next: "voice" | "text") => {
     setMode(next);
     requestAnimationFrame(() => input.current?.focus());
@@ -52,10 +58,17 @@ export default function TalkScreen() {
   const dictation = useDictation({
     // Même chemin que l'envoi au clavier : en cas d'échec, la phrase reste dans la saisie pour réessayer.
     onPhrase: async (text) => {
+      // Elio répond encore au message précédent : pas de double envoi, la phrase attend dans la saisie.
+      if (thinkingRef.current) {
+        keep(text);
+        open("text");
+        return;
+      }
       setMode(null);
       if (!(await send(text)).ok) setDraft((current) => current || text);
     },
-    onFail: (error) => {
+    onFail: (error, heard) => {
+      keep(heard);
       setNotice(dictationMessage(error));
       open("text");
     },
@@ -67,8 +80,7 @@ export default function TalkScreen() {
   };
   /** « Clavier » pendant l'écoute : on coupe et on garde ce qui a été entendu dans la saisie. */
   const toKeyboard = () => {
-    const heard = dictation.cancel();
-    if (heard) setDraft((current) => [current.trim(), heard].filter(Boolean).join(" "));
+    keep(dictation.cancel());
     open("text");
   };
   const talk = () => (dictation.available ? startListening() : open("voice"));

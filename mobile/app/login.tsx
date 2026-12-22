@@ -15,6 +15,7 @@ import { ElioMark } from "../components/ElioMark";
 import { ElioMascot } from "../components/ElioMascot";
 import { Rise } from "../components/Rise";
 import { Button, Title } from "../components/ui";
+import { sendCodeMessage } from "../lib/authErrors";
 import { supabase } from "../lib/supabase";
 import { font, glass, type, useTheme } from "../theme";
 
@@ -49,7 +50,7 @@ export default function LoginScreen() {
     setError(null);
     const { error: err } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true } });
     setBusy(false);
-    if (err) return setError("Impossible d'envoyer le code. Réessaie dans un instant.");
+    if (err) return setError(sendCodeMessage(err));
     setEmail(clean);
     setCode("");
     setStep("code");

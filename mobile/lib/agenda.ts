@@ -132,3 +132,10 @@ export function assignLanes<T extends { start: number; end: number }>(items: T[]
   close();
   return out;
 }
+
+/** « Synchronisé avec Google, Apple et HyperPlanning » ; null si rien n'est relié. */
+export function syncLabel(sources: string[]): string | null {
+  if (!sources.length) return null;
+  const list = sources.length === 1 ? sources[0] : `${sources.slice(0, -1).join(", ")} et ${sources[sources.length - 1]}`;
+  return `Synchronisé avec ${list}`;
+}

@@ -12,6 +12,8 @@ export type TodayPlan = {
   googleConnected: boolean;
   /** Au moins un agenda relié : Google, iCloud ou Outlook (ELIO-26 ; absent d'un ancien serveur). */
   calendarConnected?: boolean;
+  /** HyperPlanning n'a pas répondu : les cours manquent à la journée (ELIO-38 ; absent d'un ancien serveur). */
+  schoolUnavailable?: boolean;
   tasks: PlanTask[];
   events: PlanEvent[];
   /** Tâches à faire sans créneau (ELIO-41 ; absent d'un ancien serveur). */

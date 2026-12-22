@@ -16,6 +16,9 @@ import { ElioMascot } from "./ElioMascot";
 /** Icône de chaque onglet, par nom de route. */
 const ICONS: Record<string, IconName> = { index: "sun", agenda: "cal", people: "people", notes: "note" };
 
+/** Écrans sans onglet (href: null) : l'onglet qui reste allumé quand on y est. */
+const PARENT: Record<string, string> = { todo: "index" };
+
 const BAR = 66;
 
 /** Place à laisser sous le contenu d'un onglet pour qu'il ne passe pas sous la barre. */
@@ -43,10 +46,13 @@ export function Dock({ state, descriptors, emitter, navigateToTab, insets }: Bot
   const keyboard = useKeyboardHeight();
   if (keyboard > 0) return null;
 
-  const tabs = state.routes.map((route, index) => {
-    const focused = index === state.index;
+  const current = state.routes[state.index];
+  const tabs = state.routes.filter((route) => !PARENT[route.name]).map((route) => {
+    const focused = route.key === current.key;
+    // La to-do s'ouvre depuis Aujourd'hui : l'onglet Aujourd'hui reste allumé, et le toucher y ramène.
+    const active = focused || PARENT[current.name] === route.name;
     const label = descriptors[route.key].options.title ?? route.name;
-    const color = focused ? p.accent : p.ink3;
+    const color = active ? p.accent : p.ink3;
     const onPress = () => {
       const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
       if (!focused && !event.defaultPrevented) navigateToTab(route.key);
@@ -57,14 +63,14 @@ export function Dock({ state, descriptors, emitter, navigateToTab, insets }: Bot
         onPress={onPress}
         style={styles.tab}
         accessibilityRole="tab"
-        accessibilityState={{ selected: focused }}
+        accessibilityState={{ selected: active }}
         accessibilityLabel={label}
       >
         <Icon name={ICONS[route.name] ?? "note"} size={22} color={color} />
         <Text style={[styles.label, { color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
           {label}
         </Text>
-        <View style={[styles.dot, focused && { backgroundColor: p.accent }]} />
+        <View style={[styles.dot, active && { backgroundColor: p.accent }]} />
       </Pressable>
     );
   });

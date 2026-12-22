@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDaysIso, assignLanes, blockFrame, dayHeader, endHours, hourWindow, isoWeek, mondayOf, shortDay, weekLabel } from "../lib/agenda";
+import { addDaysIso, assignLanes, blockFrame, dayHeader, endHours, hourWindow, isoWeek, mondayOf, shortDay, syncLabel, weekLabel } from "../lib/agenda";
 
 describe("semaines", () => {
   it("trouve le lundi de la semaine", () => {
@@ -76,5 +76,13 @@ describe("assignLanes", () => {
       ["dossier", 1, 2],
       ["gym", 0, 1],
     ]);
+  });
+});
+
+describe("syncLabel", () => {
+  it("liste les sources reliées", () => {
+    expect(syncLabel([])).toBeNull();
+    expect(syncLabel(["Google"])).toBe("Synchronisé avec Google");
+    expect(syncLabel(["Google", "Apple", "HyperPlanning"])).toBe("Synchronisé avec Google, Apple et HyperPlanning");
   });
 });

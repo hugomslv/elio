@@ -132,9 +132,13 @@ async function applyPatch(target: Target, patch: BillingPatch): Promise<void> {
     byCustomer ??
     (target.userId ? unwrap<CurrentProfile | null>(await db().from("profiles").select(cols).eq("user_id", target.userId).maybeSingle()) : null);
   if (!current) {
-    // Compte supprimé (ELIO-40) : Stripe envoie encore la fin de l'abonnement ; rien à réessayer.
-    console.warn("stripe webhook sans profil", { customer: target.customerId ?? null });
-    return;
+    // Compte supprimé (ELIO-40) : son client Stripe l'a été avant lui ; rien à réessayer.
+    if (await customerGone(target.customerId)) {
+      console.warn("stripe webhook pour un compte supprimé, ignoré", { customer: target.customerId });
+      return;
+    }
+    // Sinon c'est une vraie anomalie : Stripe réessaiera, et l'erreur reste visible.
+    throw new Error(`aucun profil pour le client Stripe ${target.customerId ?? "?"}`);
   }
 
   const verdict = canApply(current, patch);
@@ -165,6 +169,23 @@ export function handleEvent(event: Stripe.Event) {
 
 /** Le client ou l'abonnement n'existe plus chez Stripe : déjà fait lors d'un essai précédent. */
 const alreadyGone = (err: unknown) => err instanceof Stripe.errors.StripeError && err.code === "resource_missing";
+
+/**
+ * Le client Stripe a-t-il été supprimé ? C'est le cas d'un compte Elio supprimé (closeStripeCustomer passe avant
+ * l'effacement du profil). Sans client connu, ou client encore actif : false, l'événement reste une erreur.
+ */
+export async function customerGone(
+  customerId: string | null,
+  retrieve: (id: string) => Promise<{ deleted?: unknown }> = (id) => stripe().customers.retrieve(id),
+): Promise<boolean> {
+  if (!customerId) return false;
+  try {
+    return (await retrieve(customerId)).deleted === true;
+  } catch (err) {
+    if (alreadyGone(err)) return true;
+    throw err;
+  }
+}
 
 /**
  * Suppression de compte (ELIO-40) : annule l'abonnement en cours puis supprime le client Stripe (ce qui annule

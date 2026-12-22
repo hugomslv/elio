@@ -166,6 +166,8 @@ erDiagram
 | `messages` | Historique des échanges avec Elio (sert aussi au plafond de messages par jour) | `lib/orchestrator.ts` | `lib/usage.ts` |
 
 Les **rendez-vous** ne sont pas en base : ils vivent dans Google Agenda (et les cours dans HyperPlanning, lu en iCal).
+Exception, l'agenda de l'iPhone (ELIO-51), que le serveur ne peut pas ouvrir : `device_calendars` garde la dernière photo envoyée
+par l'app (titres et horaires), `elio_events` ce qu'Elio y a créé. `tasks.reminder_id` relie une tâche au rappel dont elle est la copie.
 Le serveur les lit à la demande (`lib/gcal.ts`, `lib/hyperplanning.ts`).
 
 ### Courrier (Gmail, ELIO-18)

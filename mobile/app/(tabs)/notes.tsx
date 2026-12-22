@@ -1,9 +1,9 @@
-// Notes (maquette v2) : dicter une note d'un tap, filtrer par tag, chercher, et ouvrir le graphe.
+// Notes (maquette v2) : dicter une note qu'Elio range (titre, liens, tags), filtrer, chercher, et ouvrir le graphe.
 
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { Keyboard, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDockSpace } from "../../components/Dock";
 import { Icon } from "../../components/Icon";
@@ -15,10 +15,13 @@ import { EmptyState, ErrorBanner, FilterChips, Header, IconButton } from "../../
 import { ApiError, api } from "../../lib/api";
 import { matchesNote, tagsOf } from "../../lib/noteText";
 import { useNotes } from "../../lib/notes";
+import { matchesNoteFilter, mentionsPerson, noteFilterOptions, NOTES_ALL } from "../../lib/notesView";
+import { usePeople } from "../../lib/people";
 import { useNow } from "../../lib/useNow";
 import { font, glass, type, useTheme } from "../../theme";
 
-const ALL = "__all";
+/** Une dictée plus longue est refusée par le serveur (POST /api/notes/voice). */
+const DICTATION_MAX = 10_000;
 
 export default function NotesScreen() {
   const p = useTheme();
@@ -26,35 +29,83 @@ export default function NotesScreen() {
   const dockSpace = useDockSpace();
   const now = useNow();
   const { notes, error, refreshing, refresh, upsert } = useNotes();
+  const { people, refresh: refreshPeople } = usePeople();
   const [query, setQuery] = useState("");
-  const [tag, setTag] = useState(ALL);
+  const [filter, setFilter] = useState(NOTES_ALL);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  /** null : la barre « Dicte une note » ; sinon le texte en cours de dictée. */
+  const [draft, setDraft] = useState<string | null>(null);
+  const draftRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     refresh();
+    // Les personnes servent aux liens des cartes et au filtre « Personnes ».
+    if (!people) refreshPeople();
   }, [refresh]);
 
   const list = notes ?? [];
-  const tags = useMemo(() => tagsOf(list), [list]);
+  const tags = useMemo(() => tagsOf(list, 6), [list]);
+  const hasPeople = useMemo(() => list.some((n) => mentionsPerson(n.text, people ?? [])), [list, people]);
   const filtered = useMemo(
-    () => list.filter((n) => matchesNote(n, query) && (tag === ALL || n.tags.includes(tag))),
-    [list, query, tag],
+    () => list.filter((n) => matchesNote(n, query) && matchesNoteFilter(n, filter, people ?? [])),
+    [list, query, filter, people],
   );
   const count = list.length;
 
-  /** Nouvelle note ; `dictate` ouvre l'éditeur prêt à dicter avec le micro du clavier. */
-  const create = async (dictate: boolean) => {
+  const startDictation = () => {
+    setCreateError(null);
+    setDraft("");
+    requestAnimationFrame(() => draftRef.current?.focus());
+  };
+
+  /** Note écrite à la main : une note vide s'ouvre dans l'éditeur. */
+  const createBlank = async () => {
     if (creating) return;
     setCreating(true);
     setCreateError(null);
     try {
       const note = await api.createNote({ text: "" });
       upsert(note);
+      setDraft(null);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      router.push(dictate ? `/note/${note.id}?dictate=1` : `/note/${note.id}`);
+      router.push(`/note/${note.id}`);
     } catch (err) {
       setCreateError(err instanceof ApiError ? err.message : "Impossible de créer la note.");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  /**
+   * Note dictée : Elio la remet au propre, trouve le titre, les liens et les tags (POST /api/notes/voice).
+   * Si Elio ne peut pas (abonnement, limite du jour), la dictée est gardée telle quelle : rien n'est perdu.
+   */
+  const saveDictation = async () => {
+    const text = draft?.trim();
+    if (!text || creating) return;
+    setCreating(true);
+    setCreateError(null);
+    Keyboard.dismiss();
+    try {
+      let id: string;
+      let tidied = true;
+      try {
+        const note = await api.voiceNote(text);
+        upsert(note);
+        id = note.id;
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.status === 0) throw err;
+        const note = await api.createNote({ text });
+        upsert(note);
+        id = note.id;
+        tidied = false;
+      }
+      setDraft(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.push(tidied ? `/note/${id}?voice=1` : `/note/${id}`);
+    } catch (err) {
+      setCreateError(err instanceof ApiError ? err.message : "Impossible d'enregistrer la note. Ta dictée est gardée, réessaie.");
     } finally {
       setCreating(false);
     }
@@ -71,26 +122,66 @@ export default function NotesScreen() {
       <Header
         title="Notes"
         right={
-          <View style={styles.actions}>
-            <IconButton icon="graph" label="Ouvrir le graphe" color={p.accent} onPress={() => router.push("/graph")} />
-            <IconButton icon="plus" label="Nouvelle note" onPress={() => create(false)} busy={creating} />
-          </View>
+          <IconButton icon="graph" label="Ouvrir le graphe" color={p.accent} onPress={() => router.push("/graph")} />
         }
       />
       {error ? <ErrorBanner message={error} onRetry={() => refresh(true)} /> : null}
-      {createError ? <ErrorBanner message={createError} onRetry={() => create(false)} /> : null}
+      {createError ? <ErrorBanner message={createError} onRetry={draft?.trim() ? saveDictation : createBlank} /> : null}
 
-      <Pressable
-        onPress={() => create(true)}
-        disabled={creating}
-        style={({ pressed }) => [styles.dictate, glass(p), pressed && { opacity: 0.85 }]}
-        accessibilityRole="button"
-        accessibilityLabel="Dicter une note"
-        accessibilityHint="Crée une note et ouvre le clavier : touche son micro pour dicter"
-      >
-        <Text style={[type.callout, { color: p.ink2, flex: 1 }]}>Dicte une note, Elio la range…</Text>
-        <ElioMascot size={42} mood="ecoute" ring={false} />
-      </Pressable>
+      {draft === null ? (
+        <Pressable
+          onPress={startDictation}
+          style={({ pressed }) => [styles.dictate, glass(p), pressed && { opacity: 0.85 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Dicter une note"
+          accessibilityHint="Ouvre le clavier : touche son micro pour dicter, Elio range la note"
+        >
+          <Text style={[type.callout, { color: p.ink2, flex: 1 }]}>Dicte une note, Elio la range…</Text>
+          <ElioMascot size={42} mood="ecoute" ring={false} />
+        </Pressable>
+      ) : (
+        <View style={styles.dictation}>
+          <View style={[styles.dictateBox, glass(p)]}>
+            <TextInput
+              ref={draftRef}
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Touche le micro du clavier et parle…"
+              placeholderTextColor={p.ink3}
+              style={[styles.dictateInput, { color: p.ink }]}
+              multiline
+              maxLength={DICTATION_MAX}
+              editable={!creating}
+              selectionColor={p.accent}
+              keyboardAppearance="dark"
+              accessibilityLabel="Note à dicter"
+            />
+            <Pressable
+              onPress={saveDictation}
+              disabled={!draft.trim() || creating}
+              style={({ pressed }) => [{ opacity: draft.trim() ? 1 : 0.45 }, pressed && { transform: [{ scale: 0.94 }] }]}
+              accessibilityRole="button"
+              accessibilityLabel="Ranger la note"
+              accessibilityState={{ disabled: !draft.trim() || creating, busy: creating }}
+            >
+              <ElioMascot size={42} mood={creating ? "reflechit" : "ecoute"} ring={false} />
+            </Pressable>
+          </View>
+          <View style={styles.dictateActions}>
+            <Pressable onPress={createBlank} disabled={creating} hitSlop={8} accessibilityRole="button">
+              <Text style={[type.footnote, { color: p.ink2 }]}>Écrire moi-même</Text>
+            </Pressable>
+            <Pressable onPress={() => setDraft(null)} disabled={creating} hitSlop={8} accessibilityRole="button">
+              <Text style={[type.footnote, { color: p.ink3 }]}>Annuler</Text>
+            </Pressable>
+          </View>
+          {creating ? (
+            <Text style={[type.footnote, { color: p.ink3, marginTop: 6 }]} accessibilityLiveRegion="polite">
+              Elio range ta note…
+            </Text>
+          ) : null}
+        </View>
+      )}
 
       {count > 3 ? (
         <View style={[styles.search, glass(p)]}>
@@ -111,9 +202,9 @@ export default function NotesScreen() {
         </View>
       ) : null}
 
-      {tags.length ? (
+      {tags.length || hasPeople ? (
         <View style={styles.filters}>
-          <FilterChips options={[{ value: ALL, label: "Toutes" }, ...tags.map((t) => ({ value: t, label: t }))]} value={tag} onChange={setTag} />
+          <FilterChips options={noteFilterOptions(hasPeople, tags)} value={filter} onChange={setFilter} />
         </View>
       ) : null}
 
@@ -123,7 +214,7 @@ export default function NotesScreen() {
         <EmptyState
           icon="note"
           title="Aucune note pour l'instant"
-          body="Dicte une note ou dis à Elio « note que… ». Relie tes idées avec [[crochets]]."
+          body="Dicte une note : Elio trouve le titre et la relie à tes proches. Tu peux aussi dire à Elio « note que… »."
         />
       ) : filtered.length ? (
         filtered.map((item, index) => (
@@ -132,7 +223,7 @@ export default function NotesScreen() {
           </Rise>
         ))
       ) : notes ? (
-        <EmptyState icon="search" title="Aucun résultat" body={query.trim() ? `Aucune note ne contient « ${query.trim()} ».` : "Aucune note avec ce tag."} />
+        <EmptyState icon="search" title="Aucun résultat" body={query.trim() ? `Aucune note ne contient « ${query.trim()} ».` : "Aucune note dans ce filtre."} />
       ) : null}
     </ScrollView>
   );
@@ -140,8 +231,11 @@ export default function NotesScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20 },
-  actions: { flexDirection: "row", gap: 10 },
   dictate: { flexDirection: "row", alignItems: "center", gap: 12, height: 56, borderRadius: 28, paddingLeft: 18, paddingRight: 7, marginBottom: 14 },
+  dictation: { marginBottom: 14 },
+  dictateBox: { flexDirection: "row", alignItems: "flex-end", gap: 12, minHeight: 56, borderRadius: 28, paddingLeft: 18, paddingRight: 7, paddingVertical: 7 },
+  dictateInput: { flex: 1, fontFamily: font.regular, fontSize: 15, lineHeight: 21, maxHeight: 220, paddingTop: 10, paddingBottom: 10 },
+  dictateActions: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 18, marginTop: 10 },
   search: { flexDirection: "row", alignItems: "center", gap: 10, height: 46, borderRadius: 23, paddingHorizontal: 16, marginBottom: 14 },
   searchInput: { flex: 1, fontFamily: font.regular, fontSize: 15, paddingVertical: 10 },
   filters: { marginBottom: 16 },

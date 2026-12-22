@@ -42,6 +42,7 @@ export function streakHint(s: Streak, openTasks: number): string {
   if (s.perfectToday) return "Journée parfaite. Tout est coché.";
   if (s.heldToday) return "Jour tenu. Le reste, c'est du bonus.";
   if (openTasks) return "Coche une tâche et ton jour est tenu.";
+  if (s.leftoverToday && s.current) return "Encore une tâche avant de dormir et ta série continue.";
   return s.current ? "Rien à cocher : ta série ne bouge pas." : "Ta série commence à ta première tâche cochée.";
 }
 
@@ -56,12 +57,17 @@ export type Celebration = { kind: "held" | "perfect"; streak: Streak };
 
 /** Ce qu'il faut fêter après avoir coché une tâche : une journée parfaite passe avant un jour tenu. */
 export function celebrationFor(before: Streak | null, after: Streak): Celebration["kind"] | null {
-  // Sans état connu pour ce jour (premier chargement raté, minuit passé), on ne sait pas ce qui vient de changer.
-  if (!before || before.today !== after.today) return null;
-  if (after.perfectToday && !before.perfectToday) return "perfect";
-  if (after.heldToday && !before.heldToday) return "held";
+  // Sans état connu (premier chargement raté), on ne sait pas ce qui vient de changer.
+  if (!before) return null;
+  // Un état de la veille : la journée commençait à zéro.
+  const sameDay = before.today === after.today;
+  if (after.perfectToday && !(sameDay && before.perfectToday)) return "perfect";
+  if (after.heldToday && !(sameDay && before.heldToday)) return "held";
   return null;
 }
+
+/** Clé AsyncStorage : fêtes déjà montrées, « jour:sorte ». */
+export const CELEBRATED_KEY = "elio.streak.celebrated";
 
 /** Titre et phrase de la fête. */
 export function celebrationText({ kind, streak }: Celebration): { eyebrow: string; title: string; body: string } {

@@ -7,7 +7,7 @@ vi.mock("@/lib/db", async (original) => ({
   db: () => ({ ...(h.db.client as object), rpc: h.rpc }),
 }));
 
-const { loadStreak, recordLeftovers } = await import("@/lib/streak");
+const { loadStreak, recordLateDone, recordLeftovers } = await import("@/lib/streak");
 type Ctx = Parameters<typeof loadStreak>[0];
 
 const ctx = (over: Record<string, unknown> = {}) =>
@@ -43,6 +43,26 @@ describe("série en base", () => {
     h.done = ["2027-01-09"];
     h.db.tables.tasks = [task("2027-01-10T10:00:00Z"), task("2027-01-11T10:00:00Z")];
     expect(await loadStreak(ctx(), NOW)).toMatchObject({ current: 1, jokers: 1, days: { "2027-01-09": "perfect", "2027-01-11": "joker" } });
+  });
+
+  it("un jour fini est noté : cocher la vieille tâche ensuite ne réécrit pas le passé", async () => {
+    h.done = ["2027-01-09"];
+    h.db.tables.tasks = [task("2027-01-11T10:00:00Z")];
+    await loadStreak(ctx(), NOW);
+    h.db.tables.tasks = [];
+    h.done.push("2027-01-12");
+    expect(await loadStreak(ctx(), NOW)).toMatchObject({ current: 2, jokers: 1, days: { "2027-01-11": "joker" } });
+  });
+
+  it("à minuit et demi, la veille peut encore être sauvée et n'est pas notée", async () => {
+    h.done = ["2027-01-11"];
+    h.db.tables.tasks = [task("2027-01-12T10:00:00Z")];
+    const night = Date.parse("2027-01-12T23:30:00Z");
+    expect(await loadStreak(ctx(), night)).toMatchObject({ today: "2027-01-13", current: 1, jokers: 2 });
+    await recordLateDone(ctx(), "2027-01-12T10:00:00Z", night);
+    expect(h.db.tables.streak_days).toEqual([]);
+    await recordLateDone(ctx(), "2027-01-12T10:00:00Z", night + 4 * 3600_000);
+    expect(h.db.tables.streak_days).toMatchObject([{ day: "2027-01-12", rest: false }]);
   });
 
   it("le repos enregistré le jour même l'emporte sur le réglage actuel", async () => {

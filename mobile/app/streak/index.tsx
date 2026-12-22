@@ -2,7 +2,7 @@
 
 import * as Haptics from "expo-haptics";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ElioMascot } from "../../components/ElioMascot";
@@ -66,16 +66,21 @@ function RestDays({ saved, onSaved }: { saved: number[]; onSaved: () => void }) 
   const p = useTheme();
   const { save } = useProfile();
   const [rest, setRest] = useState(saved);
+  /** Dernier réglage enregistré, et numéro du dernier appui : un échec ne défait que ce qui a échoué. */
+  const confirmed = useRef(saved);
+  const presses = useRef(0);
   const press = async (day: number) => {
     const next = toggleRestDay(rest, day);
     if (!next) return Alert.alert("Jours de repos", "Garde au moins un jour actif par semaine.");
     Haptics.selectionAsync();
     setRest(next);
+    const n = ++presses.current;
     try {
       await save({ restDays: next });
+      confirmed.current = next;
       onSaved();
     } catch (err) {
-      setRest(rest);
+      if (n === presses.current) setRest(confirmed.current);
       Alert.alert("Jours de repos", err instanceof ApiError ? err.message : "Le réglage n'a pas pu être enregistré.");
     }
   };

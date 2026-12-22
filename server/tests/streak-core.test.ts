@@ -21,6 +21,19 @@ describe("computeStreak", () => {
     expect(run({ today: "2027-01-12", done: range("2027-01-10", 2), openToday: true })).toMatchObject({ current: 2, jokers: 2, heldToday: false });
   });
 
+  it("avant 4 h du matin, la veille n'est pas encore jugée", () => {
+    const base = { today: "2027-01-12", done: ["2027-01-10"], leftover: missed("2027-01-11") };
+    expect(run({ ...base, graceDay: "2027-01-11" })).toMatchObject({ current: 1, jokers: 2, broken: null });
+    expect(run(base)).toMatchObject({ current: 1, jokers: 1 });
+  });
+
+  it("après le bilan du soir, dit que la série est en jeu, sauf jour tenu ou de repos", () => {
+    const base = { today: "2027-01-12", done: ["2027-01-11"], leftover: missed("2027-01-12") };
+    expect(run(base).leftoverToday).toBe(true);
+    expect(run({ ...base, done: ["2027-01-12"] }).leftoverToday).toBe(false);
+    expect(run({ ...base, leftover: new Map([["2027-01-12", true]]) }).leftoverToday).toBe(false);
+  });
+
   it("jour de repos ou sans tâche : neutre", () => {
     const s = run({ today: "2027-01-12", done: ["2027-01-08", "2027-01-11"], leftover: new Map([["2027-01-10", true]]) });
     expect(s).toMatchObject({ current: 2, jokers: 2 });

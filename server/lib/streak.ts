@@ -7,6 +7,10 @@ import { addDays, localToMs, msToLocal, todayLocal, userTimeZone } from "./time"
 
 const isRest = (ctx: Ctx, day: string) => (ctx.settings.restDays ?? []).includes(isoWeekday(day));
 
+/** La soirée n'est pas finie avant 4 h du matin (même règle que la fonction SQL streak_done_days). */
+const GRACE_MS = 4 * 3600_000;
+const graceDay = (now: number, tz: string) => todayLocal(now - GRACE_MS, tz);
+
 /** Lignes lues par requête (limite de l'API Supabase). */
 const PAGE = 1000;
 
@@ -25,6 +29,7 @@ async function leftoverDays(owner: string): Promise<Map<string, boolean>> {
 export async function loadStreak(ctx: Ctx, now = Date.now()): Promise<Streak> {
   const tz = userTimeZone(ctx.profile.timezone);
   const today = todayLocal(now, tz);
+  const grace = graceDay(now, tz);
   const tomorrow = localToMs(addDays(today, 1), "00:00", tz);
   const [done, leftover, open] = await Promise.all([
     db().rpc("streak_done_days", { p_owner: ctx.userId, p_tz: tz }).then((r) => unwrap<string[] | null>(r) ?? []),
@@ -40,12 +45,18 @@ export async function loadStreak(ctx: Ctx, now = Date.now()): Promise<Streak> {
 
   // Sans bilan du soir (compte sans Google, tick manqué), une tâche non faite garde sa date passée : même information.
   let openToday = false;
+  const past = new Set<string>();
   for (const { scheduled_start } of open) {
     const day = msToLocal(Date.parse(scheduled_start), tz).date;
     if (day === today) openToday = true;
-    else if (!leftover.has(day)) leftover.set(day, isRest(ctx, day));
+    else if (!leftover.has(day)) {
+      leftover.set(day, isRest(ctx, day));
+      if (day < grace) past.add(day);
+    }
   }
-  return computeStreak({ today, done, leftover, openToday });
+  // Ces jours sont finis : on les note, sinon cocher ou déplacer la vieille tâche plus tard réécrirait le passé.
+  await saveLeftovers(ctx, past);
+  return computeStreak({ today, done, leftover, openToday, graceDay: grace });
 }
 
 /**
@@ -54,7 +65,16 @@ export async function loadStreak(ctx: Ctx, now = Date.now()): Promise<Streak> {
  */
 export async function recordLeftovers(ctx: Ctx, starts: (string | null)[]): Promise<void> {
   const tz = userTimeZone(ctx.profile.timezone);
-  const days = new Set(starts.filter((s) => s !== null).map((s) => msToLocal(Date.parse(s), tz).date));
+  await saveLeftovers(ctx, new Set(starts.filter((s) => s !== null).map((s) => msToLocal(Date.parse(s), tz).date)));
+}
+
+/** Une vieille tâche cochée en retard : son jour prévu s'était bien fini sans elle. */
+export async function recordLateDone(ctx: Ctx, start: string | null, now = Date.now()): Promise<void> {
+  const tz = userTimeZone(ctx.profile.timezone);
+  if (start && msToLocal(Date.parse(start), tz).date < graceDay(now, tz)) await recordLeftovers(ctx, [start]);
+}
+
+async function saveLeftovers(ctx: Ctx, days: ReadonlySet<string>): Promise<void> {
   if (!days.size) return;
   try {
     const rows = [...days].map((day) => ({ owner: ctx.userId, day, rest: isRest(ctx, day) }));

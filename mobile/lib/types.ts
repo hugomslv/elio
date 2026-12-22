@@ -36,6 +36,8 @@ export type Streak = {
   maxJokers: number;
   heldToday: boolean;
   perfectToday: boolean;
+  /** Les tâches du jour sont déjà passées à demain et rien n'est coché : la série est en jeu. */
+  leftoverToday?: boolean;
   /** Dernière série terminée, tant qu'une nouvelle n'a pas commencé. */
   broken: { length: number; day: string } | null;
   /** Jours du mois en cours qui ne sont pas neutres. */

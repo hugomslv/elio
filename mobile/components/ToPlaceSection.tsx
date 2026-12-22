@@ -17,7 +17,7 @@ const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ?
 
 export function ToPlaceSection({ today }: { today: string }) {
   const p = useTheme();
-  const { plan, refresh } = useToday();
+  const { plan, refresh, saveDone } = useToday();
   const [open, setOpen] = useState(true);
   /** Tâches cochées ou supprimées à l'instant, retirées sans attendre le serveur. */
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -38,8 +38,7 @@ export function ToPlaceSection({ today }: { today: string }) {
   const done = (t: ToPlaceTask) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     hide(t.id, true);
-    api
-      .setTaskDone(t.id, true)
+    saveDone(t.id, true)
       .then(() => refresh())
       .catch((err) => {
         hide(t.id, false);

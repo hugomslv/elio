@@ -38,6 +38,7 @@ describe("série dans l'app", () => {
     expect(streakHint(streak(), 2)).toMatch(/bonus/);
     expect(streakHint(streak({ heldToday: false }), 2)).toMatch(/Coche une tâche/);
     expect(streakHint(streak({ heldToday: false }), 0)).toMatch(/ne bouge pas/);
+    expect(streakHint(streak({ heldToday: false, leftoverToday: true }), 0)).toMatch(/avant de dormir/);
     expect(streakHint(streak({ heldToday: false, current: 0 }), 0)).toMatch(/commence/);
     expect(jokerHint(streak())).toMatch(/dans 2 jours\.$/);
     expect(jokerHint(streak({ current: 13 }))).toMatch(/dans 1 jour\.$/);
@@ -51,7 +52,7 @@ describe("série dans l'app", () => {
     expect(celebrationFor(streak(), streak({ perfectToday: true }))).toBe("perfect");
     expect(celebrationFor(streak(), streak())).toBeNull();
     expect(celebrationFor(null, streak())).toBeNull();
-    expect(celebrationFor(streak({ today: "2027-01-11", heldToday: false }), streak())).toBeNull();
+    expect(celebrationFor(streak({ today: "2027-01-11", heldToday: true }), streak())).toBe("held"); // la veille ne compte pas
   });
 
   it("texte de la fête", () => {

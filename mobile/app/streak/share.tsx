@@ -5,7 +5,7 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { useRef, useState, type ComponentRef } from "react";
-import { Alert, PixelRatio, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
+import { Alert, PixelRatio, Platform, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { captureRef } from "react-native-view-shot";
 import { Icon } from "../../components/Icon";
@@ -17,6 +17,8 @@ import { type, useTheme } from "../../theme";
 
 /** Taille d'une story, en pixels. */
 const STORY = { width: 1080, height: 1920 };
+/** captureRef compte en points sur iPhone, en pixels sur Android. */
+const UNIT = Platform.OS === "ios" ? PixelRatio.get() : 1;
 /** Hauteur prise par le reste de l'écran : titre, réglage, note et bouton. */
 const CHROME = 300;
 
@@ -39,9 +41,8 @@ export default function ShareStreakScreen() {
         format: "png",
         result: "tmpfile",
         fileName: "ma-serie-elio",
-        // captureRef compte en points : on divise pour obtenir une vraie story de 1080 × 1920 pixels.
-        width: STORY.width / PixelRatio.get(),
-        height: STORY.height / PixelRatio.get(),
+        width: STORY.width / UNIT,
+        height: STORY.height / UNIT,
       });
       await Sharing.shareAsync(uri, { mimeType: "image/png", UTI: "public.png", dialogTitle: "Partager ma série" });
     } catch {

@@ -23,6 +23,8 @@ export type StreakInput = {
   leftover: ReadonlyMap<string, boolean>;
   /** Il reste des tâches à faire aujourd'hui. */
   openToday: boolean;
+  /** Premier jour pas encore jugé : la veille jusqu'à 4 h du matin, sinon aujourd'hui (par défaut). */
+  graceDay?: string;
 };
 
 export type Streak = {
@@ -35,13 +37,15 @@ export type Streak = {
   maxJokers: number;
   heldToday: boolean;
   perfectToday: boolean;
+  /** Le bilan du soir a déjà déplacé les tâches d'aujourd'hui et rien n'est coché : la série est en jeu. */
+  leftoverToday: boolean;
   /** Dernière série terminée, tant qu'une nouvelle n'a pas commencé. */
   broken: { length: number; day: string } | null;
   /** Jours du mois en cours qui ne sont pas neutres. */
   days: Record<string, DayStatus>;
 };
 
-export function computeStreak({ today, done, leftover, openToday }: StreakInput): Streak {
+export function computeStreak({ today, done, leftover, openToday, graceDay = today }: StreakInput): Streak {
   // Les dates « AAAA-MM-JJ » se comparent comme du texte. Un jour futur (changement de fuseau) est ignoré.
   const held = new Set([...done].filter((d) => d <= today));
   const month = today.slice(0, 7);
@@ -67,8 +71,8 @@ export function computeStreak({ today, done, leftover, openToday }: StreakInput)
       mark(day, perfect(day) ? "perfect" : "held");
       continue;
     }
-    // Aujourd'hui n'est pas fini ; un jour de repos ou sans tâche en plan est neutre.
-    if (day === today || leftover.get(day) !== false) continue;
+    // La journée n'est pas finie (la veille peut encore être tenue avant 4 h) ; un jour de repos ou sans tâche en plan est neutre.
+    if (day >= graceDay || leftover.get(day) !== false) continue;
     if (current > 0 && jokers > 0) {
       jokers--;
       mark(day, "joker");
@@ -92,6 +96,7 @@ export function computeStreak({ today, done, leftover, openToday }: StreakInput)
     maxJokers: MAX_JOKERS,
     heldToday,
     perfectToday: heldToday && perfect(today),
+    leftoverToday: !heldToday && leftover.get(today) === false,
     broken,
     days,
   };

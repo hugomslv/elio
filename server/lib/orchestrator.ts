@@ -13,6 +13,7 @@ import { answerPendingMoves, proposeMoves } from "./pendingMoves";
 import { createNote, escapeLike, notesLinkedTo, relinkPerson } from "./notes";
 import { addLink, addMemory } from "./peopleMedia";
 import { urlMentioned } from "./peopleMedia-core";
+import { cleanRelation, MISSING_COLUMN } from "./relation";
 import { DEFAULT_SETTINGS, findSlot, overlaps, planningLastDay, resolveConflicts, type FlexTask, type Interval, type Move, type Settings } from "./planner";
 import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
 
@@ -275,6 +276,7 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
         name: a.name,
         birthday: a.birthday,
         grp: a.group,
+        relation_to_me: a.relationToMe,
         facts: a.facts,
         interests: a.interests,
         gift_ideas: a.giftIdeas,
@@ -446,7 +448,13 @@ export async function upsertPerson(ctx: Ctx, p: PersonPatch, mirror = true): Pro
     relations,
     updated_at: new Date().toISOString(),
   };
-  const saved = unwrap<Person[]>(await db().from("people").upsert(row, { onConflict: "owner,name" }).select()).at(0);
+  // Relation pour l'utilisateur (migration 018) : écrite seulement quand Elio en apporte une nouvelle, jamais effacée
+  // par du vide. Hors de la ligne sinon, pour qu'une base sans la colonne continue de marcher.
+  const relation = cleanRelation(p.relation_to_me);
+  const upsert = (r: typeof row & { relation_to_me?: string }) => db().from("people").upsert(r, { onConflict: "owner,name" }).select();
+  let res = relation && relation !== existing?.relation_to_me ? await upsert({ ...row, relation_to_me: relation }) : await upsert(row);
+  if (res.error?.code === MISSING_COLUMN && relation) res = await upsert(row);
+  const saved = unwrap<Person[]>(res).at(0);
   // Nouvelle fiche : les notes écrites avant qui la citent sont reliées (pas à chaque enrichissement).
   if (!existing && saved) await relinkPerson(ctx, saved);
   if (mirror) {

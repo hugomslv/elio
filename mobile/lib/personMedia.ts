@@ -47,6 +47,9 @@ export const personMedia = {
     request<{ ok: true }>(`${base(personId)}/links/${encodeURIComponent(linkId)}`, { method: "DELETE" }),
   setIdeas: (personId: string, ideas: string[]) =>
     request<{ gift_ideas: string[] }>(base(personId), { method: "PATCH", body: { ideas } }),
+  /** Ce que la personne est pour l'utilisateur (ELIO-49) ; vide efface. Renvoie la forme enregistrée. */
+  setRelation: (personId: string, relationToMe: string | null) =>
+    request<{ relationToMe: string | null }>(base(personId), { method: "PATCH", body: { relationToMe } }),
 };
 
 /** Réduit une image (HEIC compris) en JPEG et renvoie ses octets. */

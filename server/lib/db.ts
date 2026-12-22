@@ -52,6 +52,8 @@ export type Person = {
   interests: string[];
   gift_ideas: string[];
   relations: { name: string; type: string }[];
+  /** Ce que la personne est pour l'utilisateur (« Sœur », « Ami »…), migration 018 ; absent sur une base plus ancienne. */
+  relation_to_me?: string | null;
 };
 
 export type TaskRow = {

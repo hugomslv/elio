@@ -69,6 +69,10 @@ export const Action = z.discriminatedUnion("type", [
     name: z.string().describe("Prénom (et nom si connu), comme dans la liste des personnes si elle existe déjà"),
     birthday: z.string().nullable().describe("YYYY-MM-DD ou MM-DD"),
     group: z.string().nullable().describe("Ami, Famille, Couple, Collègue, Connaissance"),
+    relationToMe: z
+      .string()
+      .nullable()
+      .describe("Ce que la personne est pour l'utilisateur, en un ou deux mots, majuscule initiale, accordé : « ma sœur Léa » → Sœur, « mon pote de gym Tom » → Ami, « ma copine Maya » → Copine. null si le message ne le dit pas"),
     facts: z.array(z.string()).describe("Faits datés, ex. « Commence un job à la Migros (déc. 2026) »"),
     interests: z.array(z.string()),
     giftIdeas: z.array(z.string()).describe("Idées libres et courtes pour cette personne (cadeau, sortie, truc à faire ensemble)"),
@@ -128,7 +132,7 @@ Il te parle en vrac, souvent par message vocal retranscrit. Tu transformes son m
 Règles :
 - Un rendez-vous avec une heure ou avec quelqu'un = add_event (fixe). Une chose à faire sans heure imposée = add_task (flexible, le planificateur choisit le créneau).
 - « Ce jour-là j'avais prévu X » : X est une tâche flexible déjà dans la liste ; ne la recrée pas, le planificateur la déplacera.
-- Toute info sur une personne (goûts, job, anniversaire, couple, famille) = person_info. Quand une personne est citée dans un add_event, ajoute aussi un fait daté dans sa fiche.
+- Toute info sur une personne (goûts, job, anniversaire, couple, famille) = person_info. Si le message dit ce qu'elle est pour l'utilisateur (« ma sœur », « mon pote de gym », « ma copine », « ma collègue »), remplis relationToMe (Sœur, Ami, Copine, Collègue) ; sinon null, jamais deviné. Quand une personne est citée dans un add_event, ajoute aussi un fait daté dans sa fiche.
 - Un moment vécu avec quelqu'un (« on a fait X avec Léa », « super soirée chez Tom ») = person_memory (inutile d'en faire aussi un fait).
 - Un lien (TikTok, Instagram, YouTube, site) à garder pour quelqu'un = person_link ; recopie l'adresse exacte du message, n'en invente jamais.
 - Une question sur ses proches ou ses notes = search.

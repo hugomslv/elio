@@ -58,6 +58,7 @@ const memory = await import("@/app/api/people/[id]/memories/[memoryId]/route");
 const links = await import("@/app/api/people/[id]/links/route");
 const link = await import("@/app/api/people/[id]/links/[linkId]/route");
 const person = await import("@/app/api/people/[id]/route");
+const list = await import("@/app/api/people/route");
 
 const req = (path: string, method = "GET", body?: unknown) =>
   new Request(`http://localhost/api/people/${path}`, {
@@ -233,5 +234,35 @@ describe("idées", () => {
     expect((await call(person.PATCH, TOM, "PATCH", { ideas: ["x"] })).status).toBe(404);
     expect(state.db.tables.people.find((p) => p.id === TOM)?.gift_ideas).toEqual([]);
     expect((await call(person.PATCH, LEA, "PATCH", { ideas: "x" })).status).toBe(400);
+  });
+});
+
+describe("relation pour moi (ELIO-49)", () => {
+  const relationOf = (id: string) => state.db.tables.people.find((p) => p.id === id)?.relation_to_me;
+
+  it("PATCH enregistre la forme courte, efface avec du vide, seulement sur ses fiches", async () => {
+    expect((await call(person.PATCH, LEA, "PATCH", { relationToMe: "  ma sœur " })).body).toEqual({ relationToMe: "Sœur" });
+    expect(relationOf(LEA)).toBe("Sœur");
+    expect((await call(person.PATCH, LEA, "PATCH", { relationToMe: "" })).body).toEqual({ relationToMe: null });
+    expect(relationOf(LEA)).toBeNull();
+    expect((await call(person.PATCH, TOM, "PATCH", { relationToMe: "Ami" })).status).toBe(404);
+    expect(relationOf(TOM)).toBeUndefined();
+  });
+
+  it("PATCH refuse une relation trop longue, un mauvais type ou un corps vide", async () => {
+    expect((await call(person.PATCH, LEA, "PATCH", { relationToMe: "x".repeat(41) })).status).toBe(400);
+    expect((await call(person.PATCH, LEA, "PATCH", { relationToMe: 3 })).status).toBe(400);
+    expect((await call(person.PATCH, LEA, "PATCH", {})).status).toBe(400);
+    expect(relationOf(LEA)).toBeUndefined();
+  });
+
+  it("GET renvoie relationToMe, null sur une base sans la colonne", async () => {
+    await call(person.PATCH, LEA, "PATCH", { relationToMe: "Amie" });
+    const all = await list.GET(new Request("http://localhost/api/people"));
+    const rows = (await all.json()) as Record<string, unknown>[];
+    expect(rows).toEqual([expect.objectContaining({ name: "Léa", relationToMe: "Amie" })]);
+    expect(rows[0]).not.toHaveProperty("relation_to_me");
+    delete state.db.tables.people[0].relation_to_me;
+    expect(((await (await list.GET(new Request("http://localhost/api/people"))).json()) as Record<string, unknown>[])[0].relationToMe).toBeNull();
   });
 });

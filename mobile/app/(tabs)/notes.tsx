@@ -88,20 +88,20 @@ export default function NotesScreen() {
     setCreateError(null);
     Keyboard.dismiss();
     try {
-      let path: string;
+      let target: { id: string; params: { voice: string } | { kept: string } };
       try {
         const note = await api.voiceNote(text);
         upsert(note);
-        path = `/note/${note.id}?voice=1`;
+        target = { id: note.id, params: { voice: "1" } };
       } catch (err) {
         if (!(err instanceof ApiError) || !keepDictationRaw(err.status)) throw err;
         const note = await api.createNote({ text });
         upsert(note);
-        path = `/note/${note.id}?kept=${err.status}`;
+        target = { id: note.id, params: { kept: String(err.status) } };
       }
       setDraft(null);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.push(path);
+      router.push({ pathname: "/note/[id]", params: { id: target.id, ...target.params } });
     } catch (err) {
       setCreateError(err instanceof ApiError ? err.message : "Impossible d'enregistrer la note. Ta dictée est gardée, réessaie.");
     } finally {

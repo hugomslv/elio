@@ -2,6 +2,7 @@
 // Aucun appel réseau ni base ici : tout est testé dans tests/peopleMedia-core.test.ts.
 
 import { z } from "zod";
+import { relationInput } from "./relation";
 
 export const PEOPLE_BUCKET = "people";
 /** Durée de vie des URL signées de lecture : courte, l'app les redemande à chaque ouverture de fiche. */
@@ -74,6 +75,11 @@ export type PhotoInput = z.infer<typeof photoInput>;
 export const ideasInput = z.object({
   ideas: z.array(z.string().trim().min(1).max(200)).max(MAX_IDEAS),
 });
+
+/** PATCH d'une fiche : les idées, la relation pour l'utilisateur (ELIO-49), ou les deux ; au moins un champ. */
+export const personPatchInput = z
+  .object({ ideas: ideasInput.shape.ideas.optional(), relationToMe: relationInput.optional() })
+  .refine((b) => b.ideas !== undefined || b.relationToMe !== undefined, "rien à modifier");
 
 /** Lit et valide un corps JSON ; null s'il est absent ou invalide. */
 export async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<T | null> {

@@ -72,15 +72,26 @@ export function relationPhrase(r: { name: string; type: string }): string {
   return VOWEL.test(r.name) ? `${head} d’${r.name}` : `${head} de ${r.name}`;
 }
 
-/** Sous-titre d'une ligne de la liste : la première relation et le groupe (« En couple avec Maya · Gym »). */
-export function personSubtitle(p: Pick<Person, "grp" | "relations">): string {
-  const rel = p.relations[0];
-  return [rel ? relationPhrase(rel) : null, p.grp?.trim() || null].filter(Boolean).join(" · ");
+/** Le groupe, sauf s'il redit la relation (« Ami » et « ami ») : on ne l'écrit qu'une fois. */
+function groupBeside(p: Pick<Person, "grp" | "relationToMe">): string | null {
+  const grp = p.grp?.trim() || null;
+  return grp && p.relationToMe?.trim() && norm(grp) === norm(p.relationToMe) ? null : grp;
 }
 
-/** Ligne sous le nom d'une fiche : « Gym · 23 janv., dans 12 jours ». */
-export function personHeroMeta(p: Pick<Person, "grp" | "birthday">, today: string): string {
+/**
+ * Sous-titre d'une ligne de la liste, deux éléments au plus : « En couple avec Maya · Gym » reste prioritaire ;
+ * sinon ce que la personne est pour l'utilisateur (« Amie · Gym »), à défaut la première relation.
+ */
+export function personSubtitle(p: Pick<Person, "grp" | "relations" | "relationToMe">): string {
+  const rel = p.relations[0];
+  const couple = rel && /couple/i.test(rel.type) ? relationPhrase(rel) : null;
+  const first = couple ?? (p.relationToMe?.trim() || (rel ? relationPhrase(rel) : null));
+  return [first, groupBeside(p)].filter(Boolean).join(" · ");
+}
+
+/** Ligne sous le nom d'une fiche : « Amie · Gym · 23 janv., dans 12 jours ». */
+export function personHeroMeta(p: Pick<Person, "grp" | "birthday" | "relationToMe">, today: string): string {
   const date = p.birthday && birthdayParts(p.birthday) ? frenchShortDayMonth(p.birthday) : null;
   const when = birthdayIn(p.birthday, today);
-  return [p.grp?.trim() || null, date ? (when ? `${date}, ${when}` : date) : null].filter(Boolean).join(" · ");
+  return [p.relationToMe?.trim() || null, groupBeside(p), date ? (when ? `${date}, ${when}` : date) : null].filter(Boolean).join(" · ");
 }

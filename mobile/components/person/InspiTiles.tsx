@@ -3,6 +3,7 @@
 
 import type { ReactNode } from "react";
 import { type AccessibilityActionEvent, ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { plainMentions } from "../../lib/personMediaLogic";
 import { font, glass, useTheme } from "../../theme";
 
 /**
@@ -55,7 +56,7 @@ export function Tile({
       {label ? (
         <View style={url ? styles.band : null}>
           <Text style={[styles.label, { color: url ? p.ink : p.ink3 }]} numberOfLines={2}>
-            {label}
+            {plainMentions(label)}
           </Text>
         </View>
       ) : null}

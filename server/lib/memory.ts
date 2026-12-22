@@ -444,6 +444,7 @@ function personFile(ctx: DayContext, p: Person, path: string, noteIds: string[])
   notes.sort((a, b) => b.n.updated_at.localeCompare(a.n.updated_at));
 
   const header = [
+    p.relation_to_me ? `Pour moi : ${oneLine(p.relation_to_me)}` : null,
     p.grp ? `Groupe : ${oneLine(p.grp)}` : null,
     next ? `Anniversaire : ${shortDate(next.date)}${next.age ? ` (${next.age} ans le ${shortDate(next.date)}.${next.date.slice(0, 4)})` : ""}` : null,
   ].filter(Boolean);
@@ -458,6 +459,7 @@ function personFile(ctx: DayContext, p: Person, path: string, noteIds: string[])
   const fm = frontMatter({
     type: "personne",
     nom: p.name,
+    pour_moi: p.relation_to_me || undefined,
     groupe: p.grp,
     anniversaire: p.birthday,
     prochain_anniversaire: next?.date ?? null,
@@ -566,7 +568,7 @@ export function searchMemory(
       type: "personne" as const,
       titre: p.name,
       chemin: paths.person.get(p.id) ?? null,
-      body: [p.grp, ...p.facts, ...p.interests, ...p.gift_ideas, ...p.relations.map((r) => `${r.type} ${r.name}`)].filter(Boolean).join("\n"),
+      body: [p.relation_to_me, p.grp, ...p.facts, ...p.interests, ...p.gift_ideas, ...p.relations.map((r) => `${r.type} ${r.name}`)].filter(Boolean).join("\n"),
       extrait: "",
       updated: "",
     })),

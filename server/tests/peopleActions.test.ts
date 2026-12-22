@@ -101,3 +101,47 @@ describe("validDate", () => {
     expect(validDate(null)).toBeNull();
   });
 });
+
+describe("person_info : relation pour l'utilisateur (ELIO-49)", () => {
+  const info = (relationToMe: string | null, name = "Léa"): Extract<Action, { type: "person_info" }> => ({
+    type: "person_info",
+    name,
+    birthday: null,
+    group: null,
+    relationToMe,
+    facts: [],
+    interests: [],
+    giftIdeas: [],
+    relations: [],
+  });
+  const lea = () => state.db.tables.people.find((p) => p.name === "Léa");
+
+  it("range la relation dite, sans l'écraser ensuite avec du vide", async () => {
+    await run([info("ma sœur")]);
+    expect(lea()?.relation_to_me).toBe("Sœur");
+    await run([info(null), info("  ")]);
+    expect(lea()?.relation_to_me).toBe("Sœur");
+    await run([info("Amie")]);
+    expect(lea()?.relation_to_me).toBe("Amie");
+  });
+
+  it("base sans la migration 018 : la fiche est quand même enregistrée, sans la relation", async () => {
+    const client = state.db.client as { from: (t: string) => Record<string, unknown> };
+    const from = client.from;
+    // La vraie base répond PGRST204 quand on écrit une colonne qu'elle ne connaît pas.
+    client.from = (t: string) => {
+      const q = from(t);
+      const upsert = q.upsert as (row: Record<string, unknown>, o: unknown) => unknown;
+      return {
+        ...q,
+        upsert: (row: Record<string, unknown>, o: unknown) =>
+          "relation_to_me" in row ? { select: async () => ({ data: null, error: { code: "PGRST204", message: "colonne inconnue" } }) } : upsert(row, o),
+      };
+    };
+    const lines = await run([{ ...info("Frère", "Noé"), facts: ["Fait du ski"] }]);
+    expect(lines).toEqual([]);
+    const noe = state.db.tables.people.find((p) => p.name === "Noé");
+    expect(noe).toMatchObject({ facts: ["Fait du ski"] });
+    expect(noe).not.toHaveProperty("relation_to_me");
+  });
+});

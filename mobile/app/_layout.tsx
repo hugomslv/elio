@@ -14,6 +14,7 @@ import { ChatProvider } from "../lib/chat";
 import { IphoneProvider } from "../lib/iphone";
 import { MascotLookRoot } from "../lib/mascotLook";
 import { NotesProvider } from "../lib/notes";
+import { NudgeProvider } from "../lib/nudges";
 import { PeopleProvider } from "../lib/people";
 import { ProfileProvider, useProfile } from "../lib/profile";
 import { SessionProvider, useSession } from "../lib/session";
@@ -82,13 +83,15 @@ function UserData({ userId, children }: { userId: string; children: ReactNode })
     <ProfileProvider key={userId}>
       <IphoneProvider userId={userId}>
         <TodayProvider>
-          <PeopleProvider>
-            <NotesProvider>
-              <ChatProvider>
-                <PendingShareProvider>{children}</PendingShareProvider>
-              </ChatProvider>
-            </NotesProvider>
-          </PeopleProvider>
+          <NudgeProvider userId={userId}>
+            <PeopleProvider>
+              <NotesProvider>
+                <ChatProvider>
+                  <PendingShareProvider>{children}</PendingShareProvider>
+                </ChatProvider>
+              </NotesProvider>
+            </PeopleProvider>
+          </NudgeProvider>
         </TodayProvider>
       </IphoneProvider>
     </ProfileProvider>

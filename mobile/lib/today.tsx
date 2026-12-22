@@ -10,6 +10,7 @@ import { withTaskDone } from "./timeline";
 import { CELEBRATED_KEY, celebrationFor, type Celebration } from "./streak";
 import type { Streak, TodayPlan } from "./types";
 import { useIphone } from "./iphone";
+import { dropTaskNudges } from "./nudgeDevice";
 import { useProfile } from "./profile";
 import { clearWidget, dropWidgetToggle, flushWidgetToggles, onWidgetPress, refreshWidgetParcels, writeWidget } from "./widget";
 
@@ -73,6 +74,8 @@ export function TodayProvider({ children }: { children: ReactNode }) {
 
   const { sync: syncIphone } = useIphone();
   const saveDone = useCallback(async (id: string, done: boolean) => {
+    // Cochée : plus de « C'est fait, boss ? » à son sujet (ELIO-56), même si l'app est fermée juste après.
+    if (done) void dropTaskNudges(id).catch(() => undefined);
     const known = streakRef.current;
     const tick = ++tickSeq.current;
     // Deux cochages en même temps : aucune des deux réponses n'est sûre de contenir l'autre.

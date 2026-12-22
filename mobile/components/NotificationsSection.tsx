@@ -1,15 +1,61 @@
 // Réglages > Notifications (planche Settings v2) : l'autorisation du téléphone, puis ce qu'Elio envoie.
-// Le serveur n'a pas (encore) d'interrupteur par type de notification : les deux lignes du bas disent
-// quand elles arrivent, et l'heure du brief se règle dans « Ta journée ».
+// Les notifs de la journée (ELIO-56) sont posées par le téléphone : un interrupteur général, un par type et des
+// heures calmes. Le brief et les anniversaires viennent du serveur, qui n'a pas (encore) d'interrupteur par type.
 
+import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, Linking, StyleSheet, Text } from "react-native";
-import { canReceivePush, readPermission, requestAndRegister } from "../lib/pushDevice";
+import { Alert, Linking, StyleSheet, Switch, Text } from "react-native";
+import { useNudges } from "../lib/nudges";
+import type { NudgePrefs } from "../lib/nudgeLogic";
+import { canNotify, readPermission, requestAndRegister } from "../lib/pushDevice";
 import type { PermissionState } from "../lib/pushLogic";
 import { type, useTheme } from "../theme";
+import { TimeStepper } from "./RhythmFields";
+import type { IconName } from "./Icon";
 import { RowAction, RowValue, SettingRow, SettingRows, StatusChip } from "./SettingRow";
 import { Card, SectionLabel } from "./ui";
+
+const KINDS: { key: "before" | "after" | "day"; icon: IconName; label: string; sub: string }[] = [
+  { key: "before", icon: "clock", label: "10 min avant", sub: "« Hey boss, dans 10 min : … »" },
+  { key: "after", icon: "check", label: "C'est fait ?", sub: "À la fin d'une tâche, avec un bouton Fait" },
+  { key: "day", icon: "spark", label: "Points dans la journée", sub: "La suite à midi, le reste en fin d'après-midi" },
+];
+
+/** Les notifs « Hey boss » : l'interrupteur général déplie les autres réglages. */
+function NudgeRows() {
+  const p = useTheme();
+  const { prefs, setPrefs } = useNudges();
+  const change = (patch: Partial<NudgePrefs>) => {
+    Haptics.selectionAsync();
+    setPrefs(patch);
+  };
+  const toggle = (key: "on" | "before" | "after" | "day", label: string) => (
+    <Switch value={prefs[key]} onValueChange={(v) => change({ [key]: v })} trackColor={{ true: p.accent }} accessibilityLabel={label} />
+  );
+  return (
+    <SettingRows>
+      <SettingRow icon="bell" label="Les notifs « Hey boss »" sub="Pendant la journée, sur ce téléphone" right={toggle("on", "Les notifs Hey boss")} />
+      {prefs.on
+        ? KINDS.map((k) => <SettingRow key={k.key} icon={k.icon} label={k.label} sub={k.sub} right={toggle(k.key, k.label)} />)
+        : null}
+      {prefs.on ? (
+        <SettingRow
+          icon="moon"
+          label="Silence dès"
+          right={<TimeStepper value={prefs.quietFrom} onChange={(quietFrom) => setPrefs({ quietFrom })} label="Début des heures calmes" />}
+        />
+      ) : null}
+      {prefs.on ? (
+        <SettingRow
+          icon="sun"
+          label="Jusqu'à"
+          right={<TimeStepper value={prefs.quietTo} onChange={(quietTo) => setPrefs({ quietTo })} label="Fin des heures calmes" />}
+        />
+      ) : null}
+    </SettingRows>
+  );
+}
 
 export function NotificationsSection({ morningTime }: { morningTime: string | null }) {
   const p = useTheme();
@@ -24,7 +70,7 @@ export function NotificationsSection({ morningTime }: { morningTime: string | nu
   useFocusEffect(load);
 
   const on = !!perm && (perm.granted || !!perm.provisional);
-  const available = canReceivePush();
+  const available = canNotify();
 
   const enable = async () => {
     if (perm && !perm.canAskAgain) return Linking.openSettings();
@@ -51,7 +97,7 @@ export function NotificationsSection({ morningTime }: { morningTime: string | nu
           <SettingRow
             icon="bell"
             label="Sur ce téléphone"
-            sub={available ? null : "Indisponible ici (simulateur ou Expo Go)"}
+            sub={available ? null : "Indisponible sur cet appareil"}
             right={perm ? on ? <StatusChip label="Activées" /> : <RowAction label={perm.canAskAgain ? "Activer" : "Autoriser"} /> : null}
             onPress={perm && !on ? enable : undefined}
             busy={busy}
@@ -61,6 +107,11 @@ export function NotificationsSection({ morningTime }: { morningTime: string | nu
           <SettingRow icon="gift" label="Avant un anniversaire" right={<RowValue value="J-14 · jour J" />} />
         </SettingRows>
       </Card>
+      {on ? (
+        <Card style={styles.card}>
+          <NudgeRows />
+        </Card>
+      ) : null}
       <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>L'heure du brief se règle dans « Ta journée ».</Text>
     </>
   );

@@ -56,6 +56,8 @@ export type Person = {
   interests: string[];
   gift_ideas: string[];
   relations: { name: string; type: string }[];
+  /** Ce que la personne est pour l'utilisateur (« Amie », « Frère »…), ELIO-49 ; null si inconnu. */
+  relationToMe?: string | null;
 };
 
 /** Réglages du planificateur (server/lib/planner.ts, type Settings). */

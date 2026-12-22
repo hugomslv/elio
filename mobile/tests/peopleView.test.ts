@@ -79,6 +79,14 @@ describe("personSubtitle", () => {
     expect(personSubtitle({ grp: "Gym", relations: [{ name: "Maya", type: "en couple" }] })).toBe("En couple avec Maya · Gym");
     expect(personSubtitle({ grp: null, relations: [] })).toBe("");
   });
+
+  it("ce que la personne est pour moi, sauf si elle est déjà « en couple avec… » (ELIO-49)", () => {
+    expect(personSubtitle({ grp: "Gym", relations: [], relationToMe: "Amie" })).toBe("Amie · Gym");
+    expect(personSubtitle({ grp: "Gym", relations: [{ name: "Neil", type: "en couple avec" }], relationToMe: "Amie" })).toBe("En couple avec Neil · Gym");
+    expect(personSubtitle({ grp: null, relations: [{ name: "Tom", type: "frère de" }], relationToMe: "Ami" })).toBe("Ami");
+    expect(personSubtitle({ grp: "ami", relations: [], relationToMe: "Ami" })).toBe("Ami");
+    expect(personSubtitle({ grp: "Gym", relations: [{ name: "Tom", type: "frère de" }], relationToMe: null })).toBe("Frère de Tom · Gym");
+  });
 });
 
 describe("personHeroMeta", () => {
@@ -86,6 +94,12 @@ describe("personHeroMeta", () => {
     expect(personHeroMeta({ grp: "Gym", birthday: "2005-01-23" }, "2027-01-11")).toBe("Gym · 23 janv., dans 12 jours");
     expect(personHeroMeta({ grp: null, birthday: "06-01" }, "2027-01-11")).toBe("1er juin");
     expect(personHeroMeta({ grp: "Famille", birthday: null }, "2027-01-11")).toBe("Famille");
+  });
+
+  it("commence par la relation pour l'utilisateur (ELIO-49)", () => {
+    expect(personHeroMeta({ grp: "Gym", birthday: "2005-01-23", relationToMe: "Amie" }, "2027-01-11")).toBe("Amie · Gym · 23 janv., dans 12 jours");
+    expect(personHeroMeta({ grp: "Famille", birthday: null, relationToMe: "famille" }, "2027-01-11")).toBe("famille");
+    expect(personHeroMeta({ grp: null, birthday: null, relationToMe: " " }, "2027-01-11")).toBe("");
   });
 });
 

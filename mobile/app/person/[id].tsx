@@ -1,14 +1,15 @@
 // Fiche d'une personne (maquette « Person v2 ») : retour et graphe en haut, avatar cerclé de cyan avec le nom
-// et « Gym · 23 janv., dans 12 jours », puis souvenirs et inspi (grille + cartes), à retenir, liens vers les
+// et « Amie · Gym · 23 janv., dans 12 jours » (un appui modifie « Amie », ELIO-49), puis souvenirs et inspi (grille + cartes), à retenir, liens vers les
 // autres proches (cliquables quand Elio les connaît). Sous la planche : centres d'intérêt et notes qui en parlent.
 
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Inspi } from "../../components/person/Inspi";
 import { MentionText } from "../../components/person/MentionText";
 import { PersonAvatar } from "../../components/person/PersonAvatar";
+import { RelationMeta } from "../../components/person/RelationMeta";
 import { Relations } from "../../components/person/Relations";
 import { usePersonPhotos } from "../../components/person/usePersonPhotos";
 import { NoteCard } from "../../components/NoteCard";
@@ -89,7 +90,7 @@ export default function PersonScreen() {
         <PersonAvatar name={person.name} size={64} state={photos} />
         <View style={styles.heroText}>
           <Title size={24}>{person.name}</Title>
-          {meta ? <Text style={[type.footnote, { color: p.ink2, fontSize: 13.5 }]}>{meta}</Text> : null}
+          <RelationMeta personId={person.id} meta={meta} relation={person.relationToMe ?? null} onSaved={() => refresh()} />
         </View>
       </View>
 

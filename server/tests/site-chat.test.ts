@@ -7,7 +7,10 @@ const create = vi.fn();
 vi.mock("@/lib/db", () => ({ db: () => ({ rpc }) }));
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
-    static APIError = class extends Error {};
+    static APIError = class extends Error {
+      status = 400;
+      type = "invalid_request_error";
+    };
     messages = { create };
   },
 }));
@@ -118,6 +121,20 @@ describe("POST /api/elio", () => {
     create.mockResolvedValueOnce(said("Je", "max_tokens")).mockResolvedValueOnce(said("", "refusal")).mockRejectedValueOnce(new Error("question secrète"));
     for (let i = 0; i < 3; i++) expect(await post({ question: "question secrète" })).toEqual({ status: 502, body: { error: "panne" } });
     expect(JSON.stringify(log.mock.calls)).not.toContain("secrète");
+  });
+
+  it("signale un compte Claude sans crédit, sans recopier le message", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    const refused = (message: string) => create.mockRejectedValueOnce(new (Anthropic.APIError as unknown as new (m: string) => Error)(message));
+    refused("Your credit balance is too low. question secrète");
+    refused("messages: question secrète");
+    for (let i = 0; i < 2; i++) expect((await post({ question: "Salut" })).status).toBe(502);
+    const [credit, other] = log.mock.calls.map((c) => c.join(" "));
+    expect(credit).toContain("crédit épuisé");
+    expect(other).toContain("400 invalid_request_error");
+    expect(other).not.toContain("crédit");
+    expect(credit + other).not.toContain("secrète");
   });
 
   it("freine un visiteur trop rapide", async () => {

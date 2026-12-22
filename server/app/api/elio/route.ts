@@ -52,6 +52,14 @@ async function answer({ question, history }: SiteChatBody): Promise<string | nul
   return response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim() || null;
 }
 
+/** Ce qu'on peut écrire dans les journaux : le message d'erreur, lui, pourrait contenir la question. */
+function cause(err: unknown): unknown[] {
+  if (!(err instanceof Anthropic.APIError)) return [(err as Error).name];
+  // Un compte sans crédit et une demande mal formée donnent tous deux un 400 : seul le message les distingue.
+  const noCredit = err.message.includes("credit balance");
+  return [err.name, err.status, err.type, ...(noCredit ? ["crédit épuisé : platform.claude.com > Billing"] : [])];
+}
+
 export async function POST(req: Request) {
   if (!siteChatOpen()) return fail(503, "plafond");
   if (!sameOrigin(req)) return fail(403, "invalide");
@@ -84,7 +92,7 @@ export async function POST(req: Request) {
     const text = await answer(asked);
     return text ? reply(200, { answer: text }) : fail(502, "panne");
   } catch (err) {
-    console.error("elio", (err as Error).name, err instanceof Anthropic.APIError ? err.status : ""); // le message pourrait contenir la question
+    console.error("elio", ...cause(err));
     return fail(502, "panne");
   }
 }

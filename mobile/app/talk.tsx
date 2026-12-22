@@ -146,7 +146,7 @@ export default function TalkScreen() {
                   accessibilityRole="button"
                   accessibilityHint="Préremplit le message pour Elio"
                 >
-                  <Text style={[type.callout, { color: p.ink }]}>« {e} »</Text>
+                  <Text style={[type.callout, { color: p.ink }]}>{`«\u00a0${e}\u00a0»`}</Text>
                 </Pressable>
               ))}
             </View>
@@ -163,7 +163,7 @@ export default function TalkScreen() {
             accessibilityLiveRegion="polite"
             numberOfLines={6}
           >
-            {dictation.transcript ? `« ${dictation.transcript} »` : "Je t'écoute…"}
+            {dictation.transcript ? `«\u00a0${dictation.transcript}\u00a0»` : "Je t'écoute…"}
           </Text>
           <View style={styles.bottom}>
             <IconButton icon="kbd" label="Passer au clavier" onPress={toKeyboard} />

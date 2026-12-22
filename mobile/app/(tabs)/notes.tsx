@@ -212,7 +212,7 @@ export default function NotesScreen() {
         <EmptyState
           icon="note"
           title="Aucune note pour l'instant"
-          body="Dicte une note : Elio trouve le titre et la relie à tes proches. Tu peux aussi dire à Elio « note que… »."
+          body={"Dicte une note : Elio trouve le titre et la relie à tes proches. Tu peux aussi dire à Elio «\u00a0note que…\u00a0»."}
         />
       ) : filtered.length ? (
         filtered.map((item, index) => (
@@ -221,7 +221,7 @@ export default function NotesScreen() {
           </Rise>
         ))
       ) : notes ? (
-        <EmptyState icon="search" title="Aucun résultat" body={query.trim() ? `Aucune note ne contient « ${query.trim()} ».` : "Aucune note dans ce filtre."} />
+        <EmptyState icon="search" title="Aucun résultat" body={query.trim() ? `Aucune note ne contient «\u00a0${query.trim()}\u00a0».` : "Aucune note dans ce filtre."} />
       ) : null}
     </ScrollView>
   );

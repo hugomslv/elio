@@ -126,7 +126,7 @@ function Suggestions({
           >
             <Icon name="plus" size={15} color={p.accent} />
             <Text style={[type.footnote, { color: p.accent, fontFamily: font.semibold }]} numberOfLines={1}>
-              {`Nouvelle note « ${create} »`}
+              {`Nouvelle note «\u00a0${create}\u00a0»`}
             </Text>
           </Pressable>
         ) : null}

@@ -132,7 +132,7 @@ export default function FirstMessageStep() {
             accessibilityRole="button"
             accessibilityHint="Préremplit le message pour Elio"
           >
-            <Text style={[type.footnote, { color: p.ink2 }]}>« {example} »</Text>
+            <Text style={[type.footnote, { color: p.ink2 }]}>{`«\u00a0${example}\u00a0»`}</Text>
           </Pressable>
         ))}
       </View>

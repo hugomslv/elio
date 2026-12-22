@@ -129,7 +129,7 @@ export default function ShareScreen() {
                 <TextInput
                   value={note}
                   onChangeText={setNote}
-                  placeholder="Ajoute un mot (facultatif) : « c'est Neil, mon coloc »"
+                  placeholder={"Ajoute un mot (facultatif) : «\u00a0c'est Neil, mon coloc\u00a0»"}
                   placeholderTextColor={p.ink3}
                   style={[type.body, styles.noteInput, { color: p.ink }]}
                   multiline
@@ -317,7 +317,7 @@ function ErrorNotice({ notice }: { notice: Notice }) {
 /** Écran ouvert sans rien à ranger : on explique comment partager. */
 function Nothing() {
   const p = useTheme();
-  const steps = ["Dans WhatsApp, Messages ou Photos, touche Partager", "Choisis « Ranger avec Elio »", "Ajoute un mot si tu veux, puis Ranger"];
+  const steps = ["Dans WhatsApp, Messages ou Photos, touche Partager", "Choisis «\u00a0Ranger avec Elio\u00a0»", "Ajoute un mot si tu veux, puis Ranger"];
   return (
     <Rise>
       <Text style={[type.largeTitle, { color: p.ink, fontSize: 26, lineHeight: 32 }]} accessibilityRole="header">

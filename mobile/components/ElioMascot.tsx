@@ -213,6 +213,7 @@ export function ElioMascot({
   level = 0,
   ring = size >= 40,
   follow = size >= 40,
+  halo = true,
   style,
 }: {
   mood?: Mood;
@@ -223,6 +224,8 @@ export function ElioMascot({
   ring?: boolean;
   /** Les yeux suivent le doigt et l'inclinaison (par défaut dès 40 points). */
   follow?: boolean;
+  /** La lueur douce sous la bille (retirée là où l'écran doit rester tout noir, ex. l'introduction). */
+  halo?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const reduceMotion = useReducedMotion();
@@ -393,9 +396,11 @@ export function ElioMascot({
         <GazeDriver target={ref} gx={gx} gy={gy} glanceX={glanceX} glanceY={glanceY} reach={Math.max(140, size * 2.2)} />
       ) : null}
       <Animated.View style={[StyleSheet.absoluteFill, bodyStyle]}>
-        <Animated.View style={[styles.abs, { left: -size / 2, top: -size / 2 + size * 0.12 }, haloStyle]}>
-          <Halo size={size} />
-        </Animated.View>
+        {halo ? (
+          <Animated.View style={[styles.abs, { left: -size / 2, top: -size / 2 + size * 0.12 }, haloStyle]}>
+            <Halo size={size} />
+          </Animated.View>
+        ) : null}
         {ring ? (
           <Animated.View style={[styles.abs, ringBox, ringStyle]}>
             <RingArt size={size} front={false} />

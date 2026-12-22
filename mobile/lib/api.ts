@@ -7,7 +7,7 @@ import { errorMessage } from "./errors";
 import { forgetDevice, once } from "./forgetDevice";
 import { supabase } from "./supabase";
 import type { Agenda } from "./agenda";
-import type { ShareBody, ShareResult } from "./shareLogic";
+import type { SavedItem, ShareBody, ShareResult } from "./shareLogic";
 import type {
   CalendarProvider,
   CalendarsStatus,
@@ -111,7 +111,8 @@ export const api = {
   placeTask: (id: string) => request<PlaceResult>(`/api/tasks/${encodeURIComponent(id)}/place`, { method: "POST" }),
   /** Supprime une tâche à placer (ELIO-41). */
   deleteTask: (id: string) => request<{ ok: true }>(`/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" }),
-  send: (text: string) => request<{ reply: string }>("/api/message", { method: "POST", body: { text } }),
+  /** `saved` : ce qu'Elio a rangé (absent sur un serveur d'avant ELIO-37). */
+  send: (text: string) => request<{ reply: string; saved?: SavedItem[] }>("/api/message", { method: "POST", body: { text } }),
   /** Message, capture ou lien partagé depuis iOS (ELIO-19). */
   share: (body: ShareBody) => request<ShareResult>("/api/share", { method: "POST", body }),
   people: () => request<Person[]>("/api/people"),

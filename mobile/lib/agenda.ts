@@ -139,3 +139,15 @@ export function syncLabel(sources: string[]): string | null {
   const list = sources.length === 1 ? sources[0] : `${sources.slice(0, -1).join(", ")} et ${sources[sources.length - 1]}`;
   return `Synchronisé avec ${list}`;
 }
+
+type ElioReply = { id: string; from: string; saved?: { kind: string }[] };
+
+/**
+ * Mot d'Elio à montrer sous la grille : sa dernière réponse, si elle a rangé un rendez-vous ou une tâche
+ * et n'a pas déjà été validée d'un « Parfait » (`seen`). Sinon null.
+ */
+export function agendaChange<M extends ElioReply>(messages: readonly M[], seen: string | null): M | null {
+  const last = [...messages].reverse().find((m) => m.from === "elio");
+  if (!last || last.id === seen) return null;
+  return last.saved?.some((x) => x.kind === "event" || x.kind === "task") ? last : null;
+}

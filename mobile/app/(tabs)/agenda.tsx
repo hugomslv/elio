@@ -14,6 +14,7 @@ import { ElioSays } from "../../components/ElioSays";
 import { Button, Card, EmptyState, ErrorBanner, Eyebrow, IconButton, Title } from "../../components/ui";
 import {
   addDaysIso,
+  agendaChange,
   assignLanes,
   blockFrame,
   dayHeader,
@@ -225,8 +226,7 @@ export default function AgendaScreen() {
     ].filter((x): x is string => !!x),
   );
   // Elio vient de changer l'agenda : sa phrase s'affiche sous la grille, à valider ou à annuler.
-  const lastElio = [...messages].reverse().find((m) => m.from === "elio");
-  const change = lastElio?.saved?.some((x) => x.kind === "event" || x.kind === "task") && lastElio.id !== seen ? lastElio : null;
+  const change = agendaChange(messages, seen);
 
   return (
     <ScrollView

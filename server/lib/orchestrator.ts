@@ -29,7 +29,7 @@ export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
   };
 }
 
-const NO_CALENDAR = "Connecte d'abord un agenda (Google, iCloud ou Outlook, onglet Réglages) pour que je puisse remplir ton agenda.";
+export const NO_CALENDAR = "Connecte d'abord un agenda (Google, iCloud ou Outlook, onglet Réglages) pour que je puisse remplir ton agenda.";
 
 /** Les agendas de l'utilisateur : Google + comptes reliés. */
 export async function calendarsOf(ctx: Ctx): Promise<Calendars> {
@@ -185,9 +185,10 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
           .single(),
       );
       state.tasks.push(row);
-      await primary(ctx);
+      // Sans agenda ou sans créneau, la tâche reste enregistrée sans créneau : l'app la montre dans « À placer » (ELIO-41).
+      if (!(await calendarsOf(ctx)).primary) return `« ${a.title} » : je l'ai mise dans À placer. ${NO_CALENDAR}`;
       const slot = findSlot(toFlex(row), state.busy, ctx.settings, now, today);
-      if (!slot) return `Je n'ai pas trouvé de créneau pour « ${a.title} »${a.deadline ? " avant la date limite" : ""}. Tu veux libérer du temps ou repousser ?`;
+      if (!slot) return `Je n'ai pas trouvé de créneau pour « ${a.title} »${a.deadline ? " avant la date limite" : ""} : je l'ai mise dans À placer. Tu veux libérer du temps ou repousser ?`;
       await schedule(ctx, row, slot, state);
       return `« ${a.title} » : ${humanSlot(slot.start)}.`;
     }
@@ -233,7 +234,7 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
   }
 }
 
-async function schedule(ctx: Ctx, row: TaskRow, slot: { start: number; end: number }, state: State) {
+export async function schedule(ctx: Ctx, row: TaskRow, slot: { start: number; end: number }, state: State) {
   const event = await createEvent(ctx, { title: row.title, start: slot.start, end: slot.end, taskId: row.id });
   await db()
     .from("tasks")

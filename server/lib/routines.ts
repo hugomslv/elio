@@ -6,6 +6,7 @@ import { checkReceipts, notify, type ReceiptsReport } from "./push";
 import { morningMail } from "./mail";
 import { applyMoves, loadBusy, loadCtx, openTasks, toFlex, type Ctx } from "./orchestrator";
 import { rollover } from "./planner";
+import { toPlaceLine, unplaced } from "./toPlace";
 import { dueRoutines, runKey, type RoutineName } from "./schedule";
 import { addDays, localToMs, msToLocal, todayLocal, userTimeZone } from "./time";
 
@@ -48,6 +49,8 @@ export async function todayPlan(ctx: Ctx, now = Date.now(), today = todayLocal(n
     events: events
       .sort((a, b) => a.start - b.start)
       .map((e) => ({ title: e.title, time: msToLocal(e.start, tz).time, end: msToLocal(e.end, tz).time, kind: e.kind })),
+    /** Tâches à faire sans créneau (ELIO-41) : pas de place trouvée ou aucun agenda relié. */
+    toPlace: unplaced(open),
   };
 }
 
@@ -77,7 +80,8 @@ export async function morningBrief(ctx: Ctx, now = Date.now(), today = todayLoca
     console.error("morning mail failed", ctx.userId, (err as Error).message);
     return [];
   });
-  const body = [items.length ? items.join("\n") : "Rien de prévu aujourd'hui.", ...mail].join("\n");
+  const toPlace = toPlaceLine(plan.toPlace.length);
+  const body = [items.length ? items.join("\n") : "Rien de prévu aujourd'hui.", ...(toPlace ? [toPlace] : []), ...mail].join("\n");
   await notify(ctx.userId, `${hello}, voici ta journée`, body, "/");
   return body;
 }

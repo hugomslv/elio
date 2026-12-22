@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as real from "@/lib/legal";
 import type { Legal } from "@/lib/legal";
 
 const FILLED: Legal = {
@@ -22,10 +23,13 @@ const PAGES = ["confidentialite", "mentions-legales", "cgv", "aide"] as const;
 /** Rend les vraies pages avec ces informations d'éditeur. */
 async function render(legal: Legal): Promise<Record<(typeof PAGES)[number], string>> {
   vi.resetModules();
-  vi.doMock("@/lib/legal", async (original) => {
-    const real = await original<typeof import("@/lib/legal")>();
-    return { ...real, LEGAL: legal, legalReady: (l: Legal = legal) => real.legalReady(l), missingLegal: (l: Legal = legal) => real.missingLegal(l) };
-  });
+  // Vrai module importé en haut du fichier : le charger ici, pendant quatre imports en parallèle, le rendait parfois incomplet.
+  vi.doMock("@/lib/legal", () => ({
+    ...real,
+    LEGAL: legal,
+    legalReady: (l: Legal = legal) => real.legalReady(l),
+    missingLegal: (l: Legal = legal) => real.missingLegal(l),
+  }));
   const pages = await Promise.all([
     import("@/app/(site)/confidentialite/page"),
     import("@/app/(site)/mentions-legales/page"),

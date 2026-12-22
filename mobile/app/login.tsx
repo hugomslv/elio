@@ -15,7 +15,7 @@ import { ElioMark } from "../components/ElioMark";
 import { ElioMascot } from "../components/ElioMascot";
 import { Rise } from "../components/Rise";
 import { Button, Title } from "../components/ui";
-import { sendCodeFailure, sendCodeMessage } from "../lib/authErrors";
+import { sendCodeMessage } from "../lib/authErrors";
 import { API_URL } from "../lib/env";
 import { codeRefused, fixedCodeToken } from "../lib/fixedCode";
 import { openPrivacy, openTerms } from "../lib/sitePages";
@@ -56,7 +56,7 @@ export default function LoginScreen() {
     const { error: err } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true } });
     setBusy(false);
     if (err) {
-      setNotSent(sendCodeFailure(err) !== "network");
+      setNotSent(true);
       return setError(sendCodeMessage(err));
     }
     setNotSent(false);

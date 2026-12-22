@@ -54,6 +54,16 @@ describe("applyNudges", () => {
     expect(ids()).toEqual([]);
   });
 
+  it("un calcul périmé n'annule pas le nettoyage de la déconnexion en attente", async () => {
+    const started = device.nudgeGeneration();
+    const first = device.applyNudges([nudge("a"), nudge("b")], started);
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    const clear = device.clearNudges();
+    const stale = device.applyNudges([nudge("c")], started);
+    await Promise.all([first, clear, stale]);
+    expect(ids()).toEqual([]);
+  });
+
   it("coche une tâche avant tout calcul (app rouverte) : ses notifs posées hier partent", async () => {
     pending.set("elio.nudge.after.t", {});
     await device.dropTaskNudges("t");

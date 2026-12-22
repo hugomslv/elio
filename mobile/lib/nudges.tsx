@@ -81,7 +81,10 @@ export function NudgeProvider({ userId, children }: { userId: string; children: 
         console.warn("notifs", (err as Error).message);
       }
     }, REPLAN_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      seq.current += 1; // un calcul en vol s'arrête, y compris au démontage
+    };
   }, [prefs, plan, streak, tz, morningTime, eveningTime, userId]);
 
   const response = Notifications.useLastNotificationResponse();

@@ -66,6 +66,8 @@ const apply = serialize(async () => {
 
 /** Remplace toutes les notifs en attente par celles-ci. */
 export async function applyNudges(nudges: Nudge[], started: number): Promise<void> {
+  // Calcul d'un compte déconnecté : il ne doit pas remplacer le nettoyage qui attend son tour.
+  if (started !== generation) return;
   wanted = { nudges, generation: started };
   await apply();
 }

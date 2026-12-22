@@ -162,6 +162,21 @@ describe("tick des mails", () => {
     expect(state.db.tables.mail_messages.filter((m) => m.status === "pending")).toHaveLength(20 - MAIL_LIMITS.perUser);
   });
 
+  it("budget du tick écoulé : ne commence plus de mail, le reste attend le tick suivant (ELIO-38)", async () => {
+    gmail.searchIds.mockResolvedValue(Array.from({ length: 6 }, (_, i) => `m${i}`));
+    let clock = 1_000_000;
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    // Chaque lecture par Claude « dure » 20 s ; budget de 30 s : deux mails commencés, pas un de plus.
+    ai.analyzeMail.mockImplementation(async () => {
+      clock += 20_000;
+      return analysis();
+    });
+    expect(await mailTick(now, noPause, 30_000)).toMatchObject({ processed: 2 });
+    spy.mockRestore();
+    expect(state.db.tables.mail_messages.filter((m) => m.status === "pending")).toHaveLength(4);
+    expect(state.db.tables.mail_messages.some((m) => m.status === "processing")).toBe(false);
+  });
+
   it("une erreur passagère : réessayé au tick suivant, abandonné après 3 essais", async () => {
     gmail.searchIds.mockResolvedValue(["m1"]);
     ai.analyzeMail.mockRejectedValue(new Error("surchargé"));

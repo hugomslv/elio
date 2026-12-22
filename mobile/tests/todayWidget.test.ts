@@ -90,6 +90,23 @@ describe("widget moyen et grand : la to-do", () => {
     expect(texts(layout(old, env("systemMedium")))).toContain("Rien à cocher aujourd'hui");
     expect(texts(layout(old, env("systemSmall")))).toContain("Journée libre");
   });
+
+  it("montre encore les cases et le prochain élément stockés par une ancienne version", () => {
+    const old = {
+      date: "2026-12-21",
+      items: [
+        { id: "ev", title: "Maths", time: "08:15", kind: "school", done: false },
+        { id: "a", title: "Réviser", time: "10:30", kind: "task", done: false },
+      ],
+      more: 0,
+      parcels: [],
+      pending: [],
+    } as unknown as WidgetProps;
+    const medium = texts(layout(old, env("systemMedium")));
+    expect(medium).toEqual(expect.arrayContaining(["Ta to-do", "0 / 1", "Réviser"]));
+    expect(medium).not.toContain("Maths");
+    expect(texts(layout(old, env("systemSmall")))).toEqual(expect.arrayContaining(["Maths", "08:15", "10:30 Réviser"]));
+  });
 });
 
 describe("petit widget : le prochain rendez-vous", () => {

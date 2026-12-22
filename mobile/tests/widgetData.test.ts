@@ -138,6 +138,12 @@ describe("buildWidgetProps", () => {
     expect(props.pending).toEqual([{ id: "a", done: true }]);
   });
 
+  it("une tâche cochée dans le widget, pas encore envoyée, n'est plus « prochaine »", () => {
+    const at = (pending: { id: string; done: boolean }[]) => buildWidgetProps(plan, [], "10:05", pending).next.map((n) => n.title);
+    expect(at([])).toEqual(["Courses", "Réviser"]);
+    expect(at([{ id: "c", done: true }])).toEqual(["Réviser", "Dentiste"]);
+  });
+
   it("survit à un aller-retour JSON (même forme que dans UserDefaults)", () => {
     const props = buildWidgetProps(plan, [], "09:00");
     expect(JSON.parse(JSON.stringify(props))).toEqual(props);

@@ -38,9 +38,12 @@ const TodayWidget = (props: WidgetProps, env: WidgetEnvironment) => {
   const VIOLET = "#A68BFF";
   const GREY = "#8A93A6";
 
-  // Données écrites par une ancienne version de l'app : champs absents tant qu'elle ne les a pas réécrites.
-  const tasks = props.tasks ?? [];
-  const next = props.next ?? [];
+  // Données écrites par une ancienne version de l'app (avant ELIO-47 : une seule liste « items »), gardées
+  // jusqu'à ce que l'app les réécrive : on en tire les cases et le prochain élément plutôt qu'un widget vide.
+  type LegacyItem = { id: string; title: string; time: string; kind: string; done: boolean };
+  const legacy = (props as { items?: LegacyItem[] }).items ?? [];
+  const tasks = props.tasks ?? legacy.filter((i) => i.kind === "task").map((i) => ({ id: i.id, title: i.title, time: i.time, done: i.done }));
+  const next = props.next ?? legacy.filter((i) => !i.done).map((i) => ({ title: i.title, time: i.time, end: "", kind: i.kind }));
   const moreTasks = props.moreTasks ?? 0;
   const moreDone = props.moreDone ?? 0;
   const parcels = props.parcels ?? [];
@@ -80,7 +83,7 @@ const TodayWidget = (props: WidgetProps, env: WidgetEnvironment) => {
         ) : first ? (
           <VStack alignment="leading" spacing={6}>
             <Text modifiers={[font({ size: 20, weight: "semibold" }), foregroundStyle(INK), lineLimit(2)]}>{first.title}</Text>
-            <Text modifiers={[font({ size: 12.5, weight: "medium" }), foregroundStyle(INK2)]}>{`${first.time} – ${first.end}`}</Text>
+            <Text modifiers={[font({ size: 12.5, weight: "medium" }), foregroundStyle(INK2)]}>{first.end ? `${first.time} – ${first.end}` : first.time}</Text>
           </VStack>
         ) : (
           <VStack alignment="leading" spacing={6}>

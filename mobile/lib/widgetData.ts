@@ -95,7 +95,7 @@ export function parcelsForDay(parcels: Parcel[], date: string, max = MAX_WIDGET_
 }
 
 /** Applique au widget les cases touchées pas encore confirmées par le serveur. */
-export function applyPending(tasks: WidgetTask[], pending: WidgetToggle[]): WidgetTask[] {
+export function applyPending<T extends { id: string; done: boolean }>(tasks: T[], pending: WidgetToggle[]): T[] {
   if (!pending.length) return tasks;
   const state = new Map(pending.map((t) => [t.id, t.done]));
   return tasks.map((t) => (state.has(t.id) ? { ...t, done: state.get(t.id)! } : t));
@@ -109,7 +109,8 @@ export function buildWidgetProps(plan: TodayPlan, parcels: Parcel[], now: string
     tasks: applyPending(tasks, pending),
     moreTasks,
     moreDone,
-    next: selectWidgetNext(plan, now),
+    // Une tâche cochée dans le widget, pas encore envoyée, n'est plus « prochaine » dans le petit.
+    next: selectWidgetNext({ events: plan.events, tasks: applyPending(plan.tasks, pending) }, now),
     parcels: parcelsForDay(parcels, plan.date),
     pending,
   };

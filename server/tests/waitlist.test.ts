@@ -25,16 +25,16 @@ afterEach(() => {
 
 describe("parseSignup", () => {
   it("normalise l'adresse et enregistre le texte de consentement du serveur", () => {
-    const parsed = parseSignup({ ...good, consent_text: "texte inventé" });
+    const parsed = parseSignup({ ...good, consent_text: "texte inventé" }, [], 0);
     expect(parsed).toMatchObject({ kind: "ok", row: { email: "lea@exemple.ch", variant: "b", source: "tiktok", utm_medium: null, consent_text: CONSENT_TEXT } });
   });
   it("refuse une adresse ou une version de consentement inconnue", () => {
     for (const bad of [null, [], "x", {}, { ...good, email: "lea" }, { ...good, email: `${"a".repeat(250)}@b.ch` }, { ...good, consent: "1999" }, { ...good, consent: undefined }]) {
-      expect(parseSignup(bad)).toEqual({ kind: "invalide" });
+      expect(parseSignup(bad, [], 0)).toEqual({ kind: "invalide" });
     }
   });
   it("une provenance illisible ne fait pas perdre l'inscription", () => {
-    expect(parseSignup({ ...good, variant: "z", source: 12, utm_source: "x".repeat(500) })).toMatchObject({
+    expect(parseSignup({ ...good, variant: "z", source: 12, utm_source: "x".repeat(500) }, [], 0)).toMatchObject({
       kind: "ok",
       row: { variant: null, source: null, utm_source: "x".repeat(100) },
     });

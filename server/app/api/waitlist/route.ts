@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { clientIp } from "@/lib/clientIp";
 import { db } from "@/lib/db";
+import { testedPrices } from "@/lib/price-test";
 import { createRateLimit } from "@/lib/rateLimit";
 import { parseSignup } from "@/lib/waitlist-core";
 import { waitlistOpen } from "@/lib/waitlist-form";
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
   } catch {
     // illisible : traité comme invalide
   }
-  const signup = parseSignup(body);
+  const signup = parseSignup(body, testedPrices(), Date.now());
   if (signup.kind === "invalide") return answer(400, { error: "adresse e-mail invalide" });
   if (signup.kind === "robot") return answer(200, { ok: true });
 
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
     const { row } = signup;
     let { error } = await db().from("waitlist").insert(row);
     if (error?.code === ALREADY_THERE) {
-      // Déjà sur la liste, et dit maintenant oui à un prix : on garde ce prix et le nouveau texte accepté.
+      // Déjà sur la liste, et dit maintenant oui à un prix : on note ce second accord à part, le premier reste intact.
       error =
         row.price_chf === undefined
           ? null
@@ -44,9 +45,8 @@ export async function POST(req: Request) {
                 .from("waitlist")
                 .update({
                   price_chf: row.price_chf,
-                  consent_version: row.consent_version,
-                  consent_text: row.consent_text,
-                  consented_at: new Date().toISOString(),
+                  price_consent_version: row.price_consent_version,
+                  price_consented_at: row.price_consented_at,
                 })
                 .eq("email", row.email)
             ).error;

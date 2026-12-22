@@ -916,3 +916,6 @@ revoke all on table price_test_answers from anon, authenticated;
 
 -- Prix auquel la personne a dit oui avant de laisser son adresse. Vide pour une inscription normale.
 alter table waitlist add column if not exists price_chf numeric(5, 2);
+-- Accord donné sur /offre (version du texte et date), à part du premier accord d'une adresse déjà inscrite.
+alter table waitlist add column if not exists price_consent_version text;
+alter table waitlist add column if not exists price_consented_at timestamptz;

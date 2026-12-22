@@ -35,16 +35,20 @@ Moins de 300 affichages après quatre semaines : le problème est de trouver des
 
 ## Lire le résultat
 
+La requête s'arrête au 300e affichage de chaque prix (hors proches). `affichages` sous 300 : le test n'est pas fini.
+
 ```sql
 with vues as (
-  select price_chf, count(*) as n from price_test_answers
-  where answer = 'vue' and coalesce(source, '') <> 'proches' group by 1
-), oui as (
-  select price_chf, count(*) as n from waitlist
-  where price_chf is not null and coalesce(source, '') <> 'proches' group by 1
+  select price_chf, created_at, row_number() over (partition by price_chf order by created_at) as rang
+  from price_test_answers where answer = 'vue' and coalesce(source, '') <> 'proches'
+), bornes as (
+  select price_chf, count(*) as n, case when count(*) = 300 then max(created_at) else 'infinity' end as fin
+  from vues where rang <= 300 group by 1
 )
-select v.price_chf, v.n as affichages, coalesce(o.n, 0) as adresses, round(100.0 * coalesce(o.n, 0) / v.n, 1) as pourcent
-from vues v left join oui o using (price_chf) order by 1;
+select b.price_chf, b.n as affichages, count(w.id) as adresses, round(100.0 * count(w.id) / b.n, 1) as pourcent
+from bornes b left join waitlist w
+  on w.price_chf = b.price_chf and w.price_consented_at <= b.fin and coalesce(w.source, '') <> 'proches'
+group by 1, 2, b.fin order by 1;
 
 select reason, count(*) from price_test_answers
 where answer = 'raison' and coalesce(source, '') <> 'proches' group by 1 order by 2 desc;
@@ -55,5 +59,6 @@ where answer = 'raison' and coalesce(source, '') <> 'proches' group by 1 order b
 - Un « oui » avec une adresse montre un intérêt à ce prix. Seul un vrai paiement prouve qu'on paie.
 - Un affichage n'est pas une personne : recharger la page compte deux fois, et fait baisser le taux.
 - Qui a refusé la mesure (ou dont le navigateur la refuse) n'est pas compté dans les affichages, mais ses réponses le sont : le taux monte un peu.
+- Au 300e affichage, une personne encore en train de répondre n'est pas comptée.
 - Une adresse déjà inscrite sur la liste garde sa première provenance.
 - Avec deux prix, le tirage change chaque jour : quelqu'un qui revient le lendemain peut voir l'autre.

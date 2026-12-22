@@ -76,17 +76,28 @@ describe("inscription depuis /offre", () => {
   const signup = { email: "lea@exemple.ch", consent: PRICE_CONSENT_VERSION, price: 5 };
 
   it("garde le prix accepté et le texte propre au test", () => {
-    expect(parseSignup(signup)).toMatchObject({ kind: "ok", row: { price_chf: 5, consent_text: CONSENT_TEXTS[PRICE_CONSENT_VERSION] } });
+    expect(parseSignup(signup, [5], 0)).toMatchObject({
+      kind: "ok",
+      row: { price_chf: 5, price_consent_version: PRICE_CONSENT_VERSION, price_consented_at: "1970-01-01T00:00:00.000Z", consent_text: CONSENT_TEXTS[PRICE_CONSENT_VERSION] },
+    });
   });
-  it("sans prix, la ligne n'a pas de colonne price_chf (base sans la migration 020)", () => {
-    const parsed = parseSignup({ email: "lea@exemple.ch", consent: "2026-12", price: 999 });
-    expect(parsed.kind === "ok" && "price_chf" in parsed.row).toBe(false);
+  it("ignore un prix hors test ou sans le texte du test : aucune colonne de la migration 020", () => {
+    for (const [body, prices] of [[signup, []], [{ ...signup, price: 10 }, [5]], [{ ...signup, consent: "2026-12" }, [5]]] as const) {
+      const parsed = parseSignup(body, prices, 0);
+      expect(parsed.kind === "ok" && Object.keys(parsed.row).filter((k) => k.startsWith("price"))).toEqual([]);
+    }
   });
-  it("ajoute le prix à une adresse déjà inscrite, sans le dire", async () => {
+  it("ajoute le prix à une adresse déjà inscrite, sans le dire ni toucher au premier accord", async () => {
     insert.mockResolvedValue({ error: { code: "23505" } });
     const res = await post("waitlist", signup);
     expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ price_chf: 5, consent_version: PRICE_CONSENT_VERSION }));
+    expect(update).toHaveBeenCalledExactlyOnceWith({ price_chf: 5, price_consent_version: PRICE_CONSENT_VERSION, price_consented_at: expect.any(String) });
     expect(eq).toHaveBeenCalledWith("email", "lea@exemple.ch");
+  });
+  it("test éteint : une adresse déjà inscrite n'est pas modifiée", async () => {
+    vi.stubEnv("PRICE_TEST", "");
+    insert.mockResolvedValue({ error: { code: "23505" } });
+    expect((await post("waitlist", signup)).status).toBe(200);
+    expect(update).not.toHaveBeenCalled();
   });
 });

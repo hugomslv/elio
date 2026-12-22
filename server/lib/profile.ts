@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import type { Profile } from "./db";
+import { googleStatus } from "./googleToken";
 import { DEFAULT_SETTINGS, type Settings } from "./planner";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -69,12 +70,15 @@ export function firstIssue(err: z.ZodError): string {
 
 /** Ce que les apps voient du profil. Jamais le refresh token Google. */
 export function profileView(p: Profile, email: string | null) {
+  const google = googleStatus(p.google_refresh_token);
   return {
     firstName: p.first_name,
     timezone: p.timezone,
     email,
-    googleConnected: !!p.google_refresh_token,
-    gmailConnected: !!p.google_refresh_token && !!p.gmail_enabled,
+    googleConnected: google === "connected",
+    /** « reconnect » : jeton illisible (clé absente ou changée), l'app affiche « Reconnecte Google ». */
+    googleStatus: google,
+    gmailConnected: google === "connected" && !!p.gmail_enabled,
     hyperplanningConnected: !!p.hyperplanning_url,
     onboarded: !!p.onboarded_at,
     settings: mergeSettings(p.settings),

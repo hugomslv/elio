@@ -300,8 +300,10 @@ export async function mailTick(
     if (Date.now() - started > budget) break;
     // Essai fini et pas d'abonnement : Elio ne lit plus les mails (pas d'appel à Claude à nos frais).
     if (!hasAccess(p, now)) continue;
-    report.users++;
     const ctx = await loadCtx(p.user_id, p);
+    // Jeton Google illisible (clé absente ou changée) : rien à lire tant que l'utilisateur n'a pas reconnecté.
+    if (!ctx.google) continue;
+    report.users++;
     try {
       const sync = await lockSync(p.user_id, now);
       if (sync) {

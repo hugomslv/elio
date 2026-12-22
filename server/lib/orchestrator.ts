@@ -5,6 +5,7 @@ import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from 
 import { buildCalendars, linkedAccounts, listAllBusy, type CalendarAccountRow, type Calendars } from "./calendars";
 import type { EventInput, ProviderId } from "./calendars/types";
 import type { GoogleAccount } from "./gcal";
+import { googleAccountOf } from "./googleToken";
 import { listSchool } from "./hyperplanning";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
 import { createNote, escapeLike, notesLinkedTo, relinkPerson } from "./notes";
@@ -24,7 +25,8 @@ export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
   return {
     userId,
     profile: p,
-    google: p.google_refresh_token ? { refreshToken: p.google_refresh_token, calendarId: p.google_calendar_id } : null,
+    // Jeton chiffré en base (ELIO-40) : null aussi quand il faut reconnecter Google.
+    google: await googleAccountOf(p),
     settings: { ...DEFAULT_SETTINGS, ...(p.settings as Partial<Settings>) },
   };
 }

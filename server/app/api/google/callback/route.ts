@@ -3,12 +3,14 @@ import { NextResponse } from "next/server";
 import { db, unwrap } from "@/lib/db";
 import { exchangeCode, gmailUpdate, hasGmailScopes } from "@/lib/gcal";
 import { consumeToken, type TokenPurpose } from "@/lib/googleLink";
+import { googleTokenKey, sealGoogleToken } from "@/lib/googleToken";
 import { callbackUrl, SCOPE_COOKIE, STATE_COOKIE } from "@/lib/googleOAuth";
 import { googleResultPage } from "@/lib/googlePage";
 
 /**
  * Retour de Google : le state désigne l'utilisateur (pas besoin du cookie de session, absent du navigateur
- * ouvert par l'app). On garde le refresh token dans son profil.
+ * ouvert par l'app). On garde le refresh token dans son profil, chiffré (ELIO-40) : sans CALENDAR_SECRET_KEY,
+ * on refuse avant même d'échanger le code.
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -22,6 +24,12 @@ export async function GET(req: Request) {
   const code = url.searchParams.get("code");
   if (!code) return done(req, flow.purpose, url.searchParams.get("error") === "access_denied" ? "cancelled" : "error");
 
+  const key = googleTokenKey();
+  if (!key) {
+    console.error("CALENDAR_SECRET_KEY manque : connexion Google refusée (le jeton doit être chiffré)");
+    return done(req, flow.purpose, "error");
+  }
+
   let account: Awaited<ReturnType<typeof exchangeCode>> | undefined;
   try {
     account = await exchangeCode(code, callbackUrl(req));
@@ -32,7 +40,7 @@ export async function GET(req: Request) {
   unwrap(
     await db()
       .from("profiles")
-      .update({ google_refresh_token: account.refreshToken, ...gmailUpdate(gmailRequested, hasGmailScopes(account.scopes)) })
+      .update({ google_refresh_token: sealGoogleToken(account.refreshToken, key), ...gmailUpdate(gmailRequested, hasGmailScopes(account.scopes)) })
       .eq("user_id", flow.userId)
       .select("user_id"),
   );

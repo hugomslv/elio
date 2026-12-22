@@ -90,8 +90,15 @@ export type Handled = { reply: string; done: Action[] };
 /**
  * `linkSource` : le texte écrit par l'utilisateur lui-même, seul endroit d'où un lien peut être rangé (person_link).
  * Par défaut le message entier ; un partage ne donne que le mot de l'utilisateur et le lien qu'il a partagé.
+ * `allowChanges` : false pour un contenu écrit par d'autres (partage) : déplacer, modifier ou annuler y est refusé.
  */
-export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.now(), linkSource = text): Promise<Handled> {
+export async function handleMessageDetailed(
+  ctx: Ctx,
+  text: string,
+  now = Date.now(),
+  linkSource = text,
+  allowChanges = true,
+): Promise<Handled> {
   // Lu avant d'enregistrer le message actuel, qui n'en fait donc pas partie.
   const history = await loadHistory(ctx, now);
   await db().from("messages").insert({ owner: ctx.userId, role: "user", text });
@@ -112,7 +119,7 @@ export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.n
   const targets = buildTargets(tasks, busy, now, contextEnd(now));
   const result = await interpret(ctx.userId, text, buildContext(ctx, now, people, busy, targets, history));
   const done: Action[] = [];
-  const lines = await runActions(ctx, result.actions, { busy, tasks, source: linkSource, targets }, now, done);
+  const lines = await runActions(ctx, result.actions, { busy, tasks, source: linkSource, ...(allowChanges ? { targets } : {}) }, now, done);
   const reply = composeReply(result.reply, result.actions, done, lines);
   await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: reply });
   return { reply, done };
@@ -121,7 +128,10 @@ export async function handleMessageDetailed(ctx: Ctx, text: string, now = Date.n
 export type State = {
   busy: CalendarBusy[];
   tasks: TaskRow[];
-  /** Éléments que Claude peut viser par leur réf. (move, edit, cancel). Absent (mails) : ces actions sont refusées. */
+  /**
+   * Éléments que Claude peut viser par leur réf. (move, edit, cancel). Absent (mails, partages : contenu écrit par
+   * d'autres) : ces actions sont refusées, un tiers ne peut jamais déplacer ni annuler un rendez-vous.
+   */
   targets?: Targets;
   /** Texte écrit par l'utilisateur : un lien n'est rangé que s'il y figure vraiment (ELIO-27). Absent (mails) : aucun lien. */
   source?: string;
@@ -157,6 +167,9 @@ export async function runActions(
   }
   return lines;
 }
+
+/** Réponse quand un mail ou un contenu partagé (écrit par d'autres) demande de déplacer, modifier ou annuler. */
+export const NO_CHANGES = "Je ne déplace, ne modifie et n'annule rien à partir d'un mail ou d'un contenu partagé : dis-le-moi directement si tu veux le faire.";
 
 async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<string | null> {
   const today = todayLocal(now);
@@ -238,10 +251,11 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       return await search(ctx, a.query, a.names);
     }
     case "move":
-      return await moveItem(ctx, a, state, now);
     case "edit":
-      return await editItem(ctx, a, state, now);
     case "cancel":
+      if (!state.targets) throw new Refusal(NO_CHANGES);
+      if (a.type === "move") return await moveItem(ctx, a, state, now);
+      if (a.type === "edit") return await editItem(ctx, a, state, now);
       return await cancelItem(ctx, a, state);
   }
 }

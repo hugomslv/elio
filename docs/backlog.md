@@ -45,6 +45,16 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 | ELIO-25 | Widget to-do sur l'écran d'accueil | #16 | Fait |
 | ELIO-27 | Photos, souvenirs et liens sur les fiches personnes | #17 | Fait |
 
+## Sprint 6 (22.12, fait) : onboarding et corrections de la revue
+
+| Ticket | Sujet | PR | État |
+| --- | --- | --- | --- |
+| ELIO-37 | Nouvel onboarding de l'app (DA v2, mascotte, premier message réel) | #25 | Fait |
+| ELIO-38 | Mails du tick attendus, panne HyperPlanning tolérée, agenda lu jusqu'à 90 jours (C1, I1, I4) | #24 | Fait |
+| ELIO-39 | Déplacer, annuler, modifier, supprimer + historique de conversation (C2) | #27 | Fait |
+| ELIO-40 | Jeton Google chiffré + suppression de compte (C3, C4) | #26 | Fait |
+| ELIO-41 | Liste « À placer » pour les tâches sans créneau (I3) | #23 | Fait |
+
 ## Sprint 5 (proposé)
 
 | Ticket | Sujet |

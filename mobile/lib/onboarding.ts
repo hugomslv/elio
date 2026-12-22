@@ -1,6 +1,9 @@
-// Logique pure de l'introduction et des réglages : créneaux horaires, validation, décision
-// d'affichage et corps des requêtes PATCH /api/profile. Aucun module React Native ici.
+// Logique pure de l'introduction et des réglages : parcours, démo de bienvenue, créneaux horaires,
+// validation, décision d'affichage et corps des requêtes PATCH /api/profile. Aucun module React Native ici.
 
+import type { Mood } from "./mascot";
+import type { PermissionState } from "./pushLogic";
+import type { SavedItem } from "./shareLogic";
 import type { MoveMode, ProfilePatch, Rhythm } from "./types";
 
 /** Clé AsyncStorage : l'introduction a été terminée ou passée sur cet appareil. */
@@ -194,4 +197,138 @@ export function dayPreview(r: Rhythm): { start: number; end: number; morning: nu
     morning: toMinutes(r.morningTime) / day,
     summary: `Je place tes tâches dans ces ${formatDuration(end - start)}. Ta to-do arrive à ${spokenTime(r.morningTime)}.`,
   };
+}
+
+// ---------- Parcours (ELIO-37) ----------
+
+/** Les écrans de l'introduction, dans l'ordre : chaque écran porte une seule idée. */
+export const ONBOARDING_STEPS = ["bienvenue", "prenom", "rythme", "agendas", "notifications", "message"] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+/** Adresse de chaque écran dans app/onboarding/. */
+const STEP_ROUTES = {
+  bienvenue: "/onboarding",
+  prenom: "/onboarding/name",
+  rythme: "/onboarding/rhythm",
+  agendas: "/onboarding/calendar",
+  notifications: "/onboarding/notifications",
+  message: "/onboarding/message",
+} as const satisfies Record<OnboardingStep, string>;
+export type OnboardingRoute = (typeof STEP_ROUTES)[OnboardingStep];
+
+export function stepRoute(step: OnboardingStep): OnboardingRoute {
+  return STEP_ROUTES[step];
+}
+
+/** Numéro de l'écran, à partir de 1. */
+export function stepNumber(step: OnboardingStep): number {
+  return ONBOARDING_STEPS.indexOf(step) + 1;
+}
+
+/** Écran suivant, ou null après le dernier. */
+export function nextStep(step: OnboardingStep): OnboardingStep | null {
+  return ONBOARDING_STEPS[stepNumber(step)] ?? null;
+}
+
+/** Remplissage de la barre de progression (0 à 1) : le premier écran en montre déjà un peu. */
+export function stepProgress(step: OnboardingStep): number {
+  return stepNumber(step) / ONBOARDING_STEPS.length;
+}
+
+/** Libellé lu par VoiceOver sur la barre de progression. */
+export function stepLabel(step: OnboardingStep): string {
+  return `Étape ${stepNumber(step)} sur ${ONBOARDING_STEPS.length}`;
+}
+
+// ---------- Démo de bienvenue : « tu dis → Elio range » ----------
+
+/** La phrase en vrac, telle qu'on la dirait. */
+export const DEMO_PHRASE = "dentiste jeudi 14h, appeler mamie, anniv de Léa le 3 mars";
+
+export type DemoKind = "event" | "task" | "person";
+export type DemoCard = { kind: DemoKind; label: string; title: string; detail: string };
+
+/** Ce qu'Elio en tire : un rendez-vous, une tâche, une personne. */
+export const DEMO_CARDS: readonly DemoCard[] = [
+  { kind: "event", label: "Rendez-vous", title: "Dentiste", detail: "jeu. 14:00" },
+  { kind: "task", label: "Tâche", title: "Appeler mamie", detail: "To-do" },
+  { kind: "person", label: "Personne", title: "Léa", detail: "Anniv le 3 mars" },
+];
+
+/** Rythme de la démo, en millisecondes. */
+export const DEMO_TIMING = { start: 700, perChar: 34, think: 900, perCard: 420, rest: 1600 } as const;
+
+/** Durée totale de la démo : au-delà, plus rien ne bouge. */
+export const DEMO_DURATION =
+  DEMO_TIMING.start + DEMO_PHRASE.length * DEMO_TIMING.perChar + DEMO_TIMING.think + DEMO_CARDS.length * DEMO_TIMING.perCard + DEMO_TIMING.rest;
+
+export type DemoState = {
+  /** Nombre de caractères de la phrase déjà écrits. */
+  typed: number;
+  /** Nombre de cartes rangées. */
+  cards: number;
+  /** Humeur de la mascotte : elle écoute la phrase, réfléchit, puis est contente de son rangement. */
+  mood: Mood;
+};
+
+/** État de la démo `elapsed` ms après son début (fonction pure : l'écran n'a qu'à l'afficher). */
+export function demoState(elapsed: number): DemoState {
+  const t = Math.max(0, Number.isFinite(elapsed) ? elapsed : DEMO_DURATION);
+  const { start, perChar, think, perCard, rest } = DEMO_TIMING;
+  const typingEnd = start + DEMO_PHRASE.length * perChar;
+  const cardsStart = typingEnd + think;
+  const cardsEnd = cardsStart + DEMO_CARDS.length * perCard;
+  if (t < start) return { typed: 0, cards: 0, mood: "repos" };
+  if (t < typingEnd) return { typed: Math.floor((t - start) / perChar), cards: 0, mood: "ecoute" };
+  const typed = DEMO_PHRASE.length;
+  if (t < cardsStart) return { typed, cards: 0, mood: "reflechit" };
+  const cards = Math.min(DEMO_CARDS.length, Math.floor((t - cardsStart) / perCard) + 1);
+  return { typed, cards, mood: t < cardsEnd + rest ? "content" : "repos" };
+}
+
+/** État final de la démo (« Réduire les animations » : on montre directement le résultat). */
+export const DEMO_FINAL: DemoState = demoState(DEMO_DURATION);
+
+// ---------- Notifications ----------
+
+/**
+ * Ce que montre l'écran Notifications :
+ *  - ask : jamais demandé, on propose d'activer ;
+ *  - on : déjà autorisé ;
+ *  - off : refusé, seuls les Réglages du téléphone peuvent les rallumer ;
+ *  - unavailable : simulateur, Expo Go sur Android ou projet sans `eas init`.
+ */
+export type NotificationsView = "ask" | "on" | "off" | "unavailable";
+
+export function notificationsView(available: boolean, perm: PermissionState | null): NotificationsView {
+  if (!available) return "unavailable";
+  if (!perm) return "ask";
+  if (perm.granted || perm.provisional) return "on";
+  return perm.status === "undetermined" && perm.canAskAgain ? "ask" : "off";
+}
+
+// ---------- Premier message ----------
+
+/** Longueur maximale du premier message (alignée sur le champ de saisie). */
+export const FIRST_MESSAGE_MAX = 2000;
+
+/** Vérifie le premier message. Renvoie un message lisible, ou null s'il peut partir. */
+export function firstMessageIssue(text: string): string | null {
+  const clean = text.trim();
+  if (!clean) return "Écris-moi au moins une chose à faire.";
+  if (clean.length > FIRST_MESSAGE_MAX) return `C'est un peu long : ${FIRST_MESSAGE_MAX} caractères au maximum.`;
+  return null;
+}
+
+/** Humeur de la mascotte sur le premier message : elle écoute, réfléchit pendant l'envoi, puis est contente. */
+export function firstMessageMood(s: { sending: boolean; sent: boolean; failed: boolean }): Mood {
+  if (s.sending) return "reflechit";
+  if (s.sent) return "content";
+  return s.failed ? "repos" : "ecoute";
+}
+
+/** Titre du récapitulatif après le premier message. */
+export function recapTitle(saved: readonly SavedItem[]): string {
+  if (!saved.length) return "C'est noté";
+  return saved.length === 1 ? "J'ai rangé 1 chose" : `J'ai rangé ${saved.length} choses`;
 }

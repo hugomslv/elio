@@ -69,7 +69,7 @@ export const faq = (app: AppLink | null = appLink()): readonly FaqItem[] => [
   {
     id: "deplacer",
     q: "Elio peut déplacer mes rendez-vous ?",
-    a: "Non. Il déplace seulement les tâches flexibles, comme une révision ou des courses. Les cours et les rendez-vous ne bougent pas.",
+    a: "Pas de lui-même. Il décale seulement les tâches flexibles, comme une révision ou des courses. Un rendez-vous ne bouge que si tu le demandes, et tes cours restent où ils sont.",
   },
   {
     id: "prix",

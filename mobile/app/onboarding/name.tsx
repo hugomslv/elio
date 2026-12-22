@@ -1,9 +1,8 @@
-// Introduction, étape 2 : le prénom (PATCH /api/profile { first_name }).
+// Introduction, écran 2 : le prénom (PATCH /api/profile { first_name }).
 
-import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, TextInput } from "react-native";
-import { OnboardingFrame } from "../../components/Onboarding";
+import { goToNextStep, OnboardingFrame } from "../../components/Onboarding";
 import { ApiError } from "../../lib/api";
 import { cleanFirstName } from "../../lib/onboarding";
 import { useProfile } from "../../lib/profile";
@@ -23,7 +22,7 @@ export default function NameStep() {
     setError(null);
     try {
       if (clean.value !== profile?.firstName) await save({ firstName: clean.value });
-      router.push("/onboarding/rhythm");
+      goToNextStep("prenom");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Ton prénom n'a pas pu être enregistré. Réessaie.");
     } finally {
@@ -33,10 +32,11 @@ export default function NameStep() {
 
   return (
     <OnboardingFrame
-      step={2}
+      step="prenom"
       title="Comment tu t'appelles ?"
       subtitle="Juste ton prénom, pour que je sache à qui je parle."
       primary={{ label: "Continuer", onPress: submit, disabled: !name.trim(), busy }}
+      onSkip={() => goToNextStep("prenom")}
       error={error}
     >
       <TextInput

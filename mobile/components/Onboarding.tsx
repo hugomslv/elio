@@ -1,103 +1,79 @@
-// Cadre commun des écrans d'introduction : progression, retour, « Passer », titre et gros bouton.
+// Cadre commun des écrans d'introduction (ELIO-37) : barre de progression fine, retour, « Passer » discret,
+// mascotte facultative, titre, contenu et bouton principal en bas. Fond noir, aucun halo.
 
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useEffect, useRef, type ReactNode } from "react";
-import {
-  Animated,
-  Easing,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { useEffect, type ReactNode } from "react";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { nextStep, ONBOARDING_STEPS, stepLabel, stepNumber, stepProgress, stepRoute, type OnboardingStep } from "../lib/onboarding";
 import { glass, type, useTheme } from "../theme";
 import { CheckCircle } from "./CheckCircle";
 import { Icon } from "./Icon";
 import { Rise } from "./Rise";
 import { Button } from "./ui";
 
-export const ONBOARDING_STEPS = 5;
-
-/** Barre en segments : les étapes passées sont pleines, l'étape courante se remplit à l'arrivée. */
-function Progress({ step }: { step: number }) {
-  const p = useTheme();
-  const fill = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(fill, {
-      toValue: 1,
-      duration: 520,
-      delay: 120,
-      easing: Easing.bezier(0.2, 0.8, 0.2, 1),
-      useNativeDriver: false,
-    }).start();
-  }, [fill]);
-
-  const width = fill.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] });
-  return (
-    <View style={styles.progress} accessibilityLabel={`Étape ${step} sur ${ONBOARDING_STEPS}`} accessibilityRole="progressbar">
-      {Array.from({ length: ONBOARDING_STEPS }, (_, i) => (
-        <View key={i} style={[styles.segment, { backgroundColor: p.surface2 }]}>
-          {i + 1 < step ? <View style={[styles.segmentFill, { backgroundColor: p.accent, width: "100%" }]} /> : null}
-          {i + 1 === step ? <Animated.View style={[styles.segmentFill, { backgroundColor: p.accent, width }]} /> : null}
-        </View>
-      ))}
-    </View>
-  );
+/** Passe à l'écran suivant du parcours (le dernier écran termine l'introduction lui-même). */
+export function goToNextStep(step: OnboardingStep) {
+  const next = nextStep(step);
+  if (next) router.push(stepRoute(next));
 }
 
-/** Gros bouton plein cyan, pour l'action principale d'un écran. */
-export function BigButton({
-  label,
-  onPress,
-  disabled,
-  busy,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  busy?: boolean;
-}) {
+/** Barre fine et continue : elle part de l'écran précédent et glisse jusqu'à l'écran courant. */
+function Progress({ step }: { step: OnboardingStep }) {
+  const p = useTheme();
+  const reduceMotion = useReducedMotion();
+  const target = stepProgress(step);
+  const fill = useSharedValue(reduceMotion ? target : Math.max(0, target - 1 / ONBOARDING_STEPS.length));
+
+  useEffect(() => {
+    fill.value = reduceMotion ? target : withTiming(target, { duration: 520, easing: Easing.bezier(0.2, 0.8, 0.2, 1) });
+  }, [fill, target, reduceMotion]);
+
+  const fillStyle = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
   return (
-    <Button
-      label={label}
-      onPress={() => {
-        Haptics.selectionAsync();
-        onPress();
-      }}
-      disabled={disabled}
-      busy={busy}
-    />
+    <View
+      style={[styles.track, { backgroundColor: p.surface2 }]}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={stepLabel(step)}
+      accessibilityValue={{ min: 1, max: ONBOARDING_STEPS.length, now: stepNumber(step) }}
+    >
+      <Animated.View style={[styles.fill, { backgroundColor: p.accent }, fillStyle]} />
+    </View>
   );
 }
 
 export function OnboardingFrame({
   step,
+  hero,
   title,
   subtitle,
   children,
   primary,
+  secondary,
   onSkip,
   skipLabel = "Passer",
   error,
 }: {
-  step: number;
+  step: OnboardingStep;
+  /** Au-dessus du titre (la mascotte). */
+  hero?: ReactNode;
   title: string;
   subtitle?: string;
   children?: ReactNode;
   primary: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean };
-  /** Étape facultative : bouton « Passer » en haut à droite. */
+  /** Action discrète sous le bouton principal (« Plus tard »…). */
+  secondary?: { label: string; onPress: () => void; disabled?: boolean };
+  /** « Passer » en haut à droite. */
   onSkip?: () => void;
   skipLabel?: string;
   error?: string | null;
 }) {
   const p = useTheme();
   const insets = useSafeAreaInsets();
+  const canGoBack = stepNumber(step) > 1 && router.canGoBack();
 
   return (
     <KeyboardAvoidingView
@@ -105,17 +81,23 @@ export function OnboardingFrame({
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <View style={styles.top}>
-        {step > 1 && router.canGoBack() ? (
+        {canGoBack ? (
           <Pressable onPress={() => router.back()} hitSlop={12} style={styles.topButton} accessibilityRole="button" accessibilityLabel="Retour">
-            <Icon name="back" size={24} color={p.ink2} />
+            <Icon name="back" size={22} color={p.ink2} />
           </Pressable>
         ) : (
           <View style={styles.topButton} />
         )}
         <Progress step={step} />
         {onSkip ? (
-          <Pressable onPress={onSkip} hitSlop={12} style={[styles.topButton, styles.skip]} accessibilityRole="button">
-            <Text style={[type.subhead, { color: p.ink2 }]}>{skipLabel}</Text>
+          <Pressable
+            onPress={onSkip}
+            hitSlop={12}
+            style={[styles.topButton, styles.skip]}
+            accessibilityRole="button"
+            accessibilityLabel={skipLabel}
+          >
+            <Text style={[type.footnote, { color: p.ink3 }]}>{skipLabel}</Text>
           </Pressable>
         ) : (
           <View style={[styles.topButton, styles.skip]} />
@@ -123,8 +105,9 @@ export function OnboardingFrame({
       </View>
 
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {hero ? <View style={styles.hero}>{hero}</View> : null}
         <Rise>
-          <Text style={[styles.title, { color: p.ink }]} accessibilityRole="header">
+          <Text style={[type.largeTitle, { color: p.ink }]} accessibilityRole="header">
             {title}
           </Text>
         </Rise>
@@ -138,13 +121,24 @@ export function OnboardingFrame({
         </Rise>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
         {error ? (
-          <Text style={[type.footnote, styles.error, { color: p.danger }]} accessibilityLiveRegion="polite">
+          <Text style={[type.footnote, styles.error, { color: p.danger }]} accessibilityLiveRegion="polite" accessibilityRole="alert">
             {error}
           </Text>
         ) : null}
-        <BigButton {...primary} />
+        <Button
+          label={primary.label}
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => undefined);
+            primary.onPress();
+          }}
+          disabled={primary.disabled}
+          busy={primary.busy}
+        />
+        {secondary ? (
+          <Button label={secondary.label} kind="ghost" onPress={secondary.onPress} disabled={secondary.disabled} style={styles.secondary} />
+        ) : null}
       </View>
     </KeyboardAvoidingView>
   );
@@ -166,7 +160,7 @@ export function ChoiceCard({
   return (
     <Pressable
       onPress={() => {
-        Haptics.selectionAsync();
+        Haptics.selectionAsync().catch(() => undefined);
         onPress();
       }}
       style={({ pressed }) => [
@@ -189,17 +183,17 @@ export function ChoiceCard({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  top: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 12, height: 44 },
-  topButton: { minWidth: 56, height: 44, justifyContent: "center" },
+  top: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 8, height: 44 },
+  topButton: { minWidth: 56, height: 44, justifyContent: "center", paddingHorizontal: 4 },
   skip: { alignItems: "flex-end" },
-  progress: { flex: 1, flexDirection: "row", gap: 6 },
-  segment: { flex: 1, height: 4, borderRadius: 99, overflow: "hidden" },
-  segmentFill: { height: "100%", borderRadius: 99 },
-  body: { paddingHorizontal: 24, paddingTop: 28, paddingBottom: 24 },
-  title: { ...type.largeTitle, fontSize: 28, lineHeight: 34 },
+  track: { flex: 1, height: 3, borderRadius: 99, overflow: "hidden" },
+  fill: { height: "100%", borderRadius: 99 },
+  body: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24 },
+  hero: { alignItems: "center", marginTop: 8, marginBottom: 28 },
   subtitle: { marginTop: 10 },
   content: { marginTop: 28 },
   footer: { paddingHorizontal: 24, paddingTop: 8 },
   error: { textAlign: "center", marginBottom: 12 },
+  secondary: { marginTop: 2 },
   choice: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, padding: 16 },
 });

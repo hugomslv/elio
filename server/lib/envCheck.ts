@@ -45,6 +45,17 @@ const guid = (value: string) =>
 
 const positiveNumber = (value: string) => (Number(value) > 0 ? null : "doit être un nombre positif");
 
+/** Clé de chiffrement en base : jeton Google (ELIO-40), mots de passe iCloud, jetons Outlook. */
+const SECRET_KEY: EnvVar = {
+  name: "CALENDAR_SECRET_KEY",
+  where: "à générer : openssl rand -hex 32 (chiffre le jeton Google, les mots de passe iCloud et les jetons Outlook ; ne plus la changer ensuite)",
+  // Même règle que parseKey (calendars/secret.ts), recopiée : ce fichier se lance seul avec node (npm run check-env).
+  check: (v) =>
+    /^[0-9a-f]{64}$/i.test(v) || Buffer.from(v, "base64").length === 32
+      ? null
+      : "doit faire 32 octets : 64 caractères hexadécimaux (openssl rand -hex 32)",
+};
+
 export const ENV_GROUPS: EnvGroup[] = [
   {
     id: "supabase",
@@ -111,6 +122,8 @@ export const ENV_GROUPS: EnvGroup[] = [
         check: (v) => (v.endsWith(".apps.googleusercontent.com") ? null : "doit finir par .apps.googleusercontent.com"),
       },
       { name: "GOOGLE_CLIENT_SECRET", where: "Google Cloud > Google Auth Platform > Clients > ton client", check: prefix("GOCSPX-") },
+      // Le jeton Google est chiffré en base (exigence de Google) : sans clé, on refuse de relier Google.
+      SECRET_KEY,
     ],
   },
   {
@@ -152,15 +165,7 @@ export const ENV_GROUPS: EnvGroup[] = [
     level: "facultatif",
     impact: "seul Google Agenda peut être relié",
     vars: [
-      {
-        name: "CALENDAR_SECRET_KEY",
-        where: "à générer : openssl rand -hex 32 (chiffre les mots de passe iCloud et les jetons Outlook ; ne plus la changer ensuite)",
-        // Même règle que parseKey (calendars/secret.ts), recopiée : ce fichier se lance seul avec node (npm run check-env).
-        check: (v) =>
-          /^[0-9a-f]{64}$/i.test(v) || Buffer.from(v, "base64").length === 32
-            ? null
-            : "doit faire 32 octets : 64 caractères hexadécimaux (openssl rand -hex 32)",
-      },
+      SECRET_KEY,
       { name: "MICROSOFT_CLIENT_ID", where: "portal.azure.com > App registrations > Elio > Application (client) ID", optional: true, check: guid },
       {
         name: "MICROSOFT_CLIENT_SECRET",

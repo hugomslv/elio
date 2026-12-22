@@ -61,6 +61,8 @@ export type Profile = {
   timezone: string;
   email: string | null;
   googleConnected: boolean;
+  /** « reconnect » : l'accès Google enregistré n'est plus lisible, il faut reconnecter (ELIO-40 ; absent d'un ancien serveur). */
+  googleStatus?: "connected" | "reconnect" | "disconnected";
   /** Gmail accordé et activé (ELIO-18). */
   gmailConnected: boolean;
   hyperplanningConnected: boolean;

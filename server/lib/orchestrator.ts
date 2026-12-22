@@ -6,6 +6,7 @@ import { buildCalendars, linkedAccounts, listAllBusy, type CalendarAccountRow, t
 import type { CalendarBusy, EventInput, ProviderId } from "./calendars/types";
 import { agendaBlock, buildTargets, historyBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
 import type { GoogleAccount } from "./gcal";
+import { googleAccountOf } from "./googleToken";
 import { listSchool } from "./hyperplanning";
 import { cancelItem, editItem, moveItem, Refusal } from "./itemActions";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
@@ -34,7 +35,8 @@ export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
   return {
     userId,
     profile: p,
-    google: p.google_refresh_token ? { refreshToken: p.google_refresh_token, calendarId: p.google_calendar_id } : null,
+    // Jeton chiffré en base (ELIO-40) : null aussi quand il faut reconnecter Google.
+    google: await googleAccountOf(p),
     settings: { ...DEFAULT_SETTINGS, ...(p.settings as Partial<Settings>) },
   };
 }

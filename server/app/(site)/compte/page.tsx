@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { describeAccess } from "@/lib/billing-core";
 import { getProfile } from "@/lib/db";
 import { authClient } from "@/lib/session";
-import { PortalButton, SignOutButton } from "../_components/AccountActions";
+import { DeleteAccountButton, PortalButton, SignOutButton } from "../_components/AccountActions";
 import { AiAccess } from "../_components/AiAccess";
 
 export const metadata: Metadata = { title: "Mon compte · Elio", robots: { index: false } };
@@ -41,6 +41,10 @@ export default async function Account() {
       </div>
 
       <AiAccess />
+
+      <div className="account-actions">
+        <DeleteAccountButton />
+      </div>
     </section>
   );
 }

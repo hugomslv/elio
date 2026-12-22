@@ -6,10 +6,13 @@ const deleteAccount = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/accountDeletion", async (orig) => ({ ...(await orig<typeof import("@/lib/accountDeletion")>()), deleteAccount }));
 
 const route = await import("@/app/api/account/route");
-const { closeStripeCustomer } = await import("@/lib/billing");
+const { closeStripeCustomer, customerGone } = await import("@/lib/billing");
+const Stripe = (await import("stripe")).default;
 
-const del = (body?: unknown) =>
-  route.DELETE(new Request("http://localhost/api/account", { method: "DELETE", ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }));
+const del = (body?: unknown, headers: Record<string, string> = {}) =>
+  route.DELETE(
+    new Request("http://localhost/api/account", { method: "DELETE", headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }),
+  );
 
 beforeEach(() => {
   deleteAccount.mockReset().mockResolvedValue({ stripe: "none", googleRevoked: null, photosRemoved: 0 });
@@ -30,6 +33,13 @@ describe("DELETE /api/account", () => {
     expect(deleteAccount).toHaveBeenCalledWith("u1", expect.anything());
   });
 
+  it("refuse une demande venue d'un autre site (CSRF)", async () => {
+    expect((await del({ confirm: "SUPPRIMER" }, { origin: "https://evil.example" })).status).toBe(403);
+    expect((await del({ confirm: "SUPPRIMER" }, { origin: "null" })).status).toBe(403);
+    expect(deleteAccount).not.toHaveBeenCalled();
+    expect((await del({ confirm: "SUPPRIMER" }, { origin: "http://localhost" })).status).toBe(200);
+  });
+
   it("échec partiel : message clair, à relancer", async () => {
     deleteAccount.mockRejectedValue(new Error("Storage en panne"));
     const res = await del({ confirm: "SUPPRIMER" });
@@ -43,5 +53,20 @@ describe("closeStripeCustomer", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     delete process.env.STRIPE_SECRET_KEY;
     expect(await closeStripeCustomer("cus_1", "sub_1")).toBe("skipped");
+  });
+});
+
+describe("customerGone (webhook sans profil)", () => {
+  it("ignore seulement l'événement d'un client Stripe supprimé", async () => {
+    expect(await customerGone("cus_1", async () => ({ deleted: true }))).toBe(true);
+    expect(await customerGone("cus_1", async () => ({}))).toBe(false);
+    expect(await customerGone(null, async () => ({ deleted: true }))).toBe(false);
+  });
+
+  it("client introuvable : supprimé ; autre erreur Stripe : remontée", async () => {
+    const missing = new Stripe.errors.StripeInvalidRequestError({ type: "invalid_request_error", code: "resource_missing", message: "No such customer" });
+    expect(await customerGone("cus_1", async () => Promise.reject(missing))).toBe(true);
+    const down = new Stripe.errors.StripeAPIError({ type: "api_error", message: "panne" });
+    await expect(customerGone("cus_1", async () => Promise.reject(down))).rejects.toThrow("panne");
   });
 });

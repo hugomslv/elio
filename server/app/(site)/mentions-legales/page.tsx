@@ -42,6 +42,19 @@ export default function LegalNotice() {
         de suppression : <Todo>adresse de contact pour la protection des données</Todo>.
       </p>
 
+      <h2>Suppression du compte et conservation des données</h2>
+      <p>
+        Tu peux supprimer ton compte à tout moment, dans l&apos;app (Réglages, Zone sensible) ou sur la page Mon compte du site. La
+        suppression est immédiate et définitive : tâches, notes, fiches et photos, résumés de mails, réglages et historique sont effacés de
+        notre base ; l&apos;accès à Google Agenda et Gmail est révoqué chez Google, les accès aux autres agendas (iCloud, Outlook) et aux IA
+        branchées sont effacés, et ton abonnement Stripe est annulé.
+      </p>
+      <p>
+        Tant que le compte existe, les données sont gardées pour faire fonctionner ton assistant. Copies de sauvegarde de la base :{" "}
+        <Todo>durée de conservation des sauvegardes chez Supabase</Todo>. Factures et données de paiement conservées par Stripe pour nos
+        obligations comptables : <Todo>durée légale de conservation, à confirmer</Todo>.
+      </p>
+
       <h2>Propriété intellectuelle</h2>
       <p>Les textes, le nom Elio, le logo et le design de ce site sont protégés. Toute reproduction sans autorisation est interdite.</p>
     </article>

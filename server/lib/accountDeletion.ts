@@ -5,14 +5,12 @@
 // `owner` ou `user_id` → auth.users on delete cascade, vérifié par tests/accountDeletion.test.ts). Chaque étape
 // tolère d'être rejouée : tant que l'utilisateur Auth existe, il peut relancer et la suppression va au bout.
 
+export { DELETE_CONFIRMATION } from "./accountDeletion-core";
 import { closeStripeCustomer } from "./billing";
 import { db, unwrap, type Profile } from "./db";
 import { revokeToken } from "./gcal";
 import { readGoogleToken } from "./googleToken";
 import { PEOPLE_BUCKET } from "./peopleMedia-core";
-
-/** Mot à envoyer pour confirmer (DELETE /api/account) : un appel accidentel ne supprime rien. */
-export const DELETE_CONFIRMATION = "SUPPRIMER";
 
 export type DeletionDeps = {
   profile: (userId: string) => Promise<Profile | null>;

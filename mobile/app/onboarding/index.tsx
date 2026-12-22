@@ -1,79 +1,110 @@
-// Introduction, étape 1 (maquette v2) : la démo « tu dis → Elio range », puis « Commencer ».
+// Introduction, écran 1 : la mascotte se présente, puis une mini démo « tu dis → Elio range » :
+// une phrase en vrac s'écrit, Elio réfléchit, et elle se range en trois cartes. Sobre, sans halo.
 
-import { router } from "expo-router";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ElioMark } from "../../components/ElioMark";
+import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
+import { ElioMascot } from "../../components/ElioMascot";
 import { Icon, type IconName } from "../../components/Icon";
-import { Rise } from "../../components/Rise";
-import { Button, Card, Title } from "../../components/ui";
+import { goToNextStep, OnboardingFrame } from "../../components/Onboarding";
+import { DEMO_CARDS, DEMO_DURATION, DEMO_FINAL, DEMO_PHRASE, demoState, type DemoKind, type DemoState } from "../../lib/onboarding";
 import { useProfile } from "../../lib/profile";
-import { type, useTheme } from "../../theme";
+import { glass, type Palette, type, useTheme } from "../../theme";
 
-/** Ce qu'Elio a rangé dans la démo : une ligne par élément. */
-const SORTED: { icon: IconName; tone: "school" | "accent"; title: string; where: string }[] = [
-  { icon: "cal", tone: "school", title: "Dentiste", where: "jeu. 14:00" },
-  { icon: "check", tone: "accent", title: "Appeler mamie", where: "To-do" },
-];
+const LOOK: Record<DemoKind, { icon: IconName; tint: (p: Palette) => string }> = {
+  event: { icon: "cal", tint: (p) => p.school },
+  task: { icon: "check", tint: (p) => p.accent },
+  person: { icon: "gift", tint: (p) => p.neutral },
+};
+
+/** Fait avancer la démo (une image toutes les ~50 ms, arrêtée à la fin) ; immobile si « Réduire les animations ». */
+function useDemo(): DemoState {
+  const reduceMotion = useReducedMotion();
+  const [state, setState] = useState<DemoState>(() => (reduceMotion ? DEMO_FINAL : demoState(0)));
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setState(DEMO_FINAL);
+      return;
+    }
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const elapsed = Date.now() - started;
+      setState(demoState(elapsed));
+      if (elapsed >= DEMO_DURATION) clearInterval(timer);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [reduceMotion]);
+
+  return state;
+}
+
+const DEMO_A11Y =
+  "Exemple : tu écris « dentiste jeudi 14h, appeler mamie, anniv de Léa le 3 mars ». " +
+  "Elio en fait un rendez-vous chez le dentiste jeudi à 14 h, une tâche « Appeler mamie » et l'anniversaire de Léa le 3 mars.";
 
 export default function WelcomeStep() {
   const p = useTheme();
-  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   const { finishOnboarding } = useProfile();
+  const demo = useDemo();
+  const typing = demo.typed > 0 && demo.typed < DEMO_PHRASE.length;
 
   return (
-    <View style={[styles.screen, { backgroundColor: p.bg, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
-      <View style={styles.top}>
-        <ElioMark size={30} wordmark />
-        <Button label="Passer" kind="ghost" small onPress={finishOnboarding} />
+    <OnboardingFrame
+      step="bienvenue"
+      hero={<ElioMascot size={112} mood={demo.mood} halo={false} />}
+      title="Salut, moi c'est Elio"
+      subtitle="Dis-moi tout en vrac. Je range dans ton agenda, ta to-do et tes proches."
+      primary={{ label: "Commencer", onPress: () => goToNextStep("bienvenue") }}
+      onSkip={finishOnboarding}
+    >
+      <View accessible accessibilityLabel={DEMO_A11Y}>
+        <View style={[styles.said, glass(p)]}>
+          <Text style={[type.eyebrow, { color: p.ink3 }]}>Tu dis</Text>
+          <Text style={[type.callout, styles.saidText, { color: p.ink }]}>
+            {DEMO_PHRASE.slice(0, demo.typed)}
+            {typing ? <Text style={{ color: p.accent }}>|</Text> : null}
+            {/* Le reste de la phrase, invisible, réserve la place : la carte ne change pas de taille. */}
+            <Text style={{ color: "transparent" }}>{DEMO_PHRASE.slice(demo.typed)}</Text>
+          </Text>
+        </View>
+
+        <View style={styles.arrow}>
+          <Icon name="down" size={18} color={demo.cards > 0 ? p.accent : p.ink3} />
+        </View>
+
+        <View style={styles.cards}>
+          {DEMO_CARDS.map((card, i) => {
+            const look = LOOK[card.kind];
+            const tint = look.tint(p);
+            if (i >= demo.cards) return <View key={card.kind} style={[styles.card, styles.placeholder, { borderColor: p.line }]} />;
+            return (
+              <Animated.View
+                key={card.kind}
+                entering={reduceMotion ? undefined : FadeInDown.duration(320)}
+                style={[styles.card, glass(p)]}
+              >
+                <Icon name={look.icon} size={18} color={tint} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[type.eyebrow, { color: p.ink3, fontSize: 10.5 }]}>{card.label}</Text>
+                  <Text style={[type.subhead, { color: p.ink, marginTop: 2 }]}>{card.title}</Text>
+                </View>
+                <Text style={[type.mono, { color: p.ink2 }]}>{card.detail}</Text>
+              </Animated.View>
+            );
+          })}
+        </View>
       </View>
-
-      <View style={styles.demo} accessible accessibilityLabel="Exemple : tu dis « Dentiste jeudi 14 h, et rappelle-moi d'appeler mamie. » Elio range le dentiste dans ton agenda jeudi à 14 h et « Appeler mamie » dans ta to-do.">
-        <Rise index={1}>
-          <Card style={styles.said}>
-            <Icon name="mic" size={18} color={p.accent} />
-            <Text style={[type.callout, styles.saidText, { color: p.ink }]}>
-              « Dentiste jeudi 14 h, et rappelle-moi d'appeler mamie. »
-            </Text>
-          </Card>
-        </Rise>
-        <Rise index={4} style={styles.arrow}>
-          <Icon name="down" size={18} color={p.ink3} />
-        </Rise>
-        <Rise index={6}>
-          <Card style={styles.sorted}>
-            {SORTED.map((s, i) => (
-              <View key={s.title} style={[styles.sortedRow, i > 0 && { borderTopColor: p.line, borderTopWidth: StyleSheet.hairlineWidth }]}>
-                <Icon name={s.icon} size={18} color={s.tone === "school" ? p.school : p.accent} />
-                <Text style={[type.subhead, { color: p.ink, flex: 1 }]}>{s.title}</Text>
-                <Text style={[type.mono, { color: p.ink2 }]}>{s.where}</Text>
-              </View>
-            ))}
-          </Card>
-        </Rise>
-      </View>
-
-      <View style={{ flex: 1 }} />
-
-      <Rise index={8} style={styles.copy}>
-        <Title size={30}>{"Tu parles.\nElio range ta vie."}</Title>
-        <Text style={[type.callout, { color: p.ink2 }]}>Agenda, to-do, proches, notes. Dis tout en vrac, Elio s'occupe du reste.</Text>
-      </Rise>
-      <Rise index={9}>
-        <Button label="Commencer" onPress={() => router.push("/onboarding/name")} />
-      </Rise>
-    </View>
+    </OnboardingFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 24 },
-  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  demo: { marginTop: 40, gap: 10 },
-  said: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 16, paddingHorizontal: 18, borderRadius: 20 },
-  saidText: { flex: 1, fontFamily: type.subhead.fontFamily },
-  arrow: { alignItems: "center" },
-  sorted: { paddingVertical: 4, paddingHorizontal: 18, borderRadius: 20 },
-  sortedRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
-  copy: { gap: 12, marginBottom: 24 },
+  said: { borderRadius: 20, paddingVertical: 14, paddingHorizontal: 18, gap: 8 },
+  saidText: { fontFamily: type.subhead.fontFamily },
+  arrow: { alignItems: "center", paddingVertical: 8 },
+  cards: { gap: 8 },
+  card: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 16, minHeight: 60 },
+  placeholder: { borderWidth: 1, borderStyle: "dashed" },
 });

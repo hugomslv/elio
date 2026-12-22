@@ -3,8 +3,7 @@
 // Microsoft en donne un nouveau à chaque rafraîchissement : on garde toujours le dernier.
 
 import { createHash } from "node:crypto";
-import type { Busy } from "../planner";
-import { TASK_PROPERTY, type CalendarProvider, type EventInput } from "./types";
+import { EVENT_PROPERTY, TASK_PROPERTY, type CalendarBusy, type CalendarProvider, type EventInput } from "./types";
 
 const AUTHORITY = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const GRAPH = "https://graph.microsoft.com/v1.0";
@@ -13,6 +12,9 @@ export const MICROSOFT_SCOPES = ["openid", "email", "offline_access", "https://g
 
 /** Propriété étendue nommée qui porte l'id de la tâche d'Elio (GUID propre à Elio, fixe). */
 export const TASK_PROP_ID = `String {5b0f3c8e-9a41-4d1e-b7a2-3e6c1f0d8a57} Name ${TASK_PROPERTY}`;
+
+/** Propriété étendue qui marque un rendez-vous fixe créé par Elio (même GUID). */
+export const EVENT_PROP_ID = `String {5b0f3c8e-9a41-4d1e-b7a2-3e6c1f0d8a57} Name ${EVENT_PROPERTY}`;
 
 /** Au plus autant d'agendas lus par compte (anniversaires et jours fériés sont des journées entières, ignorées). */
 const MAX_CALENDARS = 10;
@@ -85,6 +87,8 @@ export type GraphEvent = {
   showAs?: string;
   isAllDay?: boolean;
   isCancelled?: boolean;
+  /** Vrai si l'utilisateur organise l'événement : toujours le cas de ceux qu'Elio crée, jamais d'une invitation reçue. */
+  isOrganizer?: boolean;
   singleValueExtendedProperties?: { id: string; value: string }[];
 };
 
@@ -95,18 +99,21 @@ function graphTime(t: { dateTime: string; timeZone?: string }): number {
 }
 
 /** Un événement Graph -> créneau occupé, ou null s'il ne bloque pas (journée entière, libre, annulé). */
-export function graphEventToBusy(e: GraphEvent): Busy | null {
+export function graphEventToBusy(e: GraphEvent): CalendarBusy | null {
   if (e.isAllDay || e.isCancelled || e.showAs === "free") return null;
   const start = graphTime(e.start);
   const end = graphTime(e.end);
   if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return null;
-  const taskId = e.singleValueExtendedProperties?.find((p) => p.id.toLowerCase() === TASK_PROP_ID.toLowerCase())?.value;
+  const prop = (id: string) => e.singleValueExtendedProperties?.find((p) => p.id.toLowerCase() === id.toLowerCase())?.value;
+  const taskId = prop(TASK_PROP_ID);
   return {
     id: taskId ?? `outlook:${e.id}`,
     title: e.subject || "(sans titre)",
     kind: taskId ? "flexible" : "fixed",
     start,
     end,
+    // La marque seule ne suffit pas : une invitation reçue (isOrganizer faux) n'est jamais un rendez-vous d'Elio.
+    ...(!taskId && prop(EVENT_PROP_ID) === "1" && e.isOrganizer === true ? { elioEventId: e.id } : {}),
   };
 }
 
@@ -119,7 +126,9 @@ export function graphEventBody(input: EventInput) {
     ...(input.description ? { body: { contentType: "text", content: input.description } } : {}),
     start: graphDate(input.start),
     end: graphDate(input.end),
-    ...(input.taskId ? { categories: ["Elio"], singleValueExtendedProperties: [{ id: TASK_PROP_ID, value: input.taskId }] } : {}),
+    ...(input.taskId
+      ? { categories: ["Elio"], singleValueExtendedProperties: [{ id: TASK_PROP_ID, value: input.taskId }] }
+      : { singleValueExtendedProperties: [{ id: EVENT_PROP_ID, value: "1" }] }),
   };
 }
 
@@ -188,12 +197,12 @@ export function outlookProvider(acc: OutlookAccount): CalendarProvider {
         startDateTime: new Date(from).toISOString(),
         endDateTime: new Date(to).toISOString(),
         $top: "250",
-        $select: "id,subject,start,end,showAs,isAllDay,isCancelled",
-        $expand: `singleValueExtendedProperties($filter=id eq '${TASK_PROP_ID}')`,
+        $select: "id,subject,start,end,showAs,isAllDay,isCancelled,isOrganizer",
+        $expand: `singleValueExtendedProperties($filter=id eq '${TASK_PROP_ID}' or id eq '${EVENT_PROP_ID}')`,
       });
       const lists = await Promise.all(
         calendars.value.slice(0, MAX_CALENDARS).map(async (c) => {
-          const out: Busy[] = [];
+          const out: CalendarBusy[] = [];
           let next: string | undefined = `/me/calendars/${encodeURIComponent(c.id)}/calendarView?${params}`;
           for (let page = 0; next && page < MAX_PAGES; page++) {
             const data: { value: GraphEvent[]; "@odata.nextLink"?: string } = await graphJson(acc, next);
@@ -215,7 +224,7 @@ export function outlookProvider(acc: OutlookAccount): CalendarProvider {
     async updateEvent(eventId, input) {
       const res = await graph(acc, `/me/events/${encodeURIComponent(eventId)}`, {
         method: "PATCH",
-        body: JSON.stringify({ start: graphDate(input.start), end: graphDate(input.end) }),
+        body: JSON.stringify({ subject: input.title, start: graphDate(input.start), end: graphDate(input.end) }),
       });
       if (!res.ok) throw new Error(`Outlook PATCH : ${res.status}`);
     },

@@ -1,4 +1,4 @@
-// Réglages : le compte, le rythme, l'agenda (Google, HyperPlanning), Telegram, l'introduction et la déconnexion.
+// Réglages : le compte, le rythme, l'agenda (Google, HyperPlanning), Telegram, l'introduction, la déconnexion et la suppression du compte.
 
 import Constants from "expo-constants";
 import { router, useFocusEffect } from "expo-router";
@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CalendarsSection } from "../components/CalendarsSection";
+import { DangerZone } from "../components/DangerZone";
 import { ElioMark } from "../components/ElioMark";
 import { IcalField } from "../components/IcalField";
 import { MoveModePicker, RhythmFields } from "../components/RhythmFields";
@@ -397,6 +398,8 @@ export default function SettingsScreen() {
             <View style={[styles.separator, { backgroundColor: p.line }]} />
             <Row icon="x" label="Déconnecter Google" tint={p.ink3} onPress={unlinkGoogle} destructive busy={disconnecting} />
           </>
+        ) : profile?.googleStatus === "reconnect" ? (
+          <Row icon="alert" label="Reconnecte Google" value="Accès perdu" tint={p.danger} onPress={google.connect} busy={google.busy} />
         ) : (
           <Row
             icon="cal"
@@ -422,6 +425,8 @@ export default function SettingsScreen() {
       </Card>
 
       <Button label="Se déconnecter" kind="danger" icon="logout" onPress={signOut} style={styles.signOut} />
+
+      {profile ? <DangerZone /> : null}
 
       <View style={styles.footer}>
         <ElioMark size={34} />

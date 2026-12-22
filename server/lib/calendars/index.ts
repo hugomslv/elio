@@ -3,12 +3,11 @@
 
 import { db, unwrap } from "../db";
 import type { GoogleAccount } from "../gcal";
-import type { Busy } from "../planner";
 import { icloudProvider, type IcloudConfig } from "./caldav";
 import { googleProvider } from "./google";
 import { outlookProvider } from "./outlook";
 import { open, seal } from "./secret";
-import type { CalendarProvider, LinkedProviderId, ProviderId } from "./types";
+import type { CalendarBusy, CalendarProvider, LinkedProviderId, ProviderId } from "./types";
 
 export type CalendarAccountRow = {
   id: string;
@@ -40,17 +39,18 @@ export function choosePrimary(googleConnected: boolean, accounts: Pick<CalendarA
  * Union de ce qui est occupé dans tous les agendas. Une tâche d'Elio peut apparaître dans deux agendas
  * (créée avant un changement d'agenda principal) : on la garde une seule fois, de préférence celle du principal.
  */
-export function mergeBusy(sources: { provider: ProviderId; busy: Busy[] }[], primary: ProviderId | null): Busy[] {
+export function mergeBusy(sources: { provider: ProviderId; busy: CalendarBusy[] }[], primary: ProviderId | null): CalendarBusy[] {
   const ordered = [...sources].sort((a, b) => Number(b.provider === primary) - Number(a.provider === primary));
   const seenTasks = new Set<string>();
-  const out: Busy[] = [];
+  const out: CalendarBusy[] = [];
   for (const source of ordered) {
     for (const b of source.busy) {
       if (b.kind === "flexible") {
         if (seenTasks.has(b.id)) continue;
         seenTasks.add(b.id);
       }
-      out.push(b);
+      // Un rendez-vous d'Elio garde l'agenda qui le porte, pour pouvoir le déplacer ou le supprimer (ELIO-39).
+      out.push(b.elioEventId ? { ...b, provider: source.provider } : b);
     }
   }
   return out.sort((a, b) => a.start - b.start);
@@ -112,7 +112,7 @@ export function buildCalendars(google: GoogleAccount | null, rows: CalendarAccou
  * Ce qui est occupé dans tous les agendas. Si l'agenda principal ne répond pas, on échoue (comme avant avec Google) ;
  * un agenda secondaire en panne est ignoré pour ne pas bloquer Elio.
  */
-export async function listAllBusy(cals: Calendars, from: number, to: number): Promise<Busy[]> {
+export async function listAllBusy(cals: Calendars, from: number, to: number): Promise<CalendarBusy[]> {
   const sources = await Promise.all(
     cals.all.map(async (p) => {
       try {

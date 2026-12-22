@@ -29,7 +29,7 @@ export function Composer({
     Keyboard.dismiss();
     onSent?.();
     // En cas d'échec, on rend le texte pour pouvoir réessayer sans tout retaper.
-    if (!(await send(value))) setText((current) => current || value);
+    if (!(await send(value)).ok) setText((current) => current || value);
   };
 
   return (

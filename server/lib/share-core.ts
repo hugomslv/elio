@@ -252,9 +252,13 @@ export function summarizeSaved(actions: Action[], max = 6): SavedItem[] {
         add({ kind: "note", label: first.length > 60 ? `${first.slice(0, 59)}…` : first });
         break;
       }
-      // « terminé » et « recherche » ne rangent rien de nouveau : la réponse d'Elio en parle déjà.
+      // « terminé », « recherche » et les changements (déplacer, modifier, annuler) ne rangent rien de nouveau :
+      // la réponse d'Elio en parle déjà.
       case "complete_task":
       case "search":
+      case "move":
+      case "edit":
+      case "cancel":
         break;
     }
   }

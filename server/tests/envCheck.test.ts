@@ -41,6 +41,12 @@ describe("checkEnv", () => {
     expect(configFlags(report)).toMatchObject({ supabase: true, claude: true, google: false, stripe: false, webPush: false });
   });
 
+  it("Google exige la clé de chiffrement CALENDAR_SECRET_KEY (jeton chiffré, ELIO-40)", () => {
+    const { CALENDAR_SECRET_KEY: _key, ...noKey } = FULL;
+    expect(configFlags(checkEnv(noKey)).google).toBe(false);
+    expect(configFlags(checkEnv(FULL)).google).toBe(true);
+  });
+
   it("signale une variable requise absente ou vide", () => {
     const report = checkEnv({ ...SECRETS, ANTHROPIC_API_KEY: "   " });
     expect(report.ok).toBe(false);

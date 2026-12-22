@@ -1,12 +1,13 @@
 // Client typé de l'API Elio (dossier server/). Chaque appel porte le jeton Supabase.
 
+import { DELETE_WORD } from "./accountDeletion";
 import { clearDeviceToken, readDeviceToken } from "./deviceToken";
 import { API_URL } from "./env";
 import { errorMessage } from "./errors";
 import { forgetDevice, once } from "./forgetDevice";
 import { supabase } from "./supabase";
 import type { Agenda } from "./agenda";
-import type { ShareBody, ShareResult } from "./shareLogic";
+import type { SavedItem, ShareBody, ShareResult } from "./shareLogic";
 import type {
   CalendarProvider,
   CalendarsStatus,
@@ -19,6 +20,7 @@ import type {
   Parcel,
   Person,
   PersonDetail,
+  PlaceResult,
   Profile,
   ProfilePatch,
   TelegramStatus,
@@ -105,7 +107,12 @@ export const api = {
   agenda: (start: string, days: number) =>
     request<Agenda>(`/api/agenda?start=${encodeURIComponent(start)}&days=${days}`),
   setTaskDone: (id: string, done: boolean) => request<{ ok: true }>("/api/tasks", { method: "POST", body: { id, done } }),
-  send: (text: string) => request<{ reply: string }>("/api/message", { method: "POST", body: { text } }),
+  /** « Trouve-moi un créneau » pour une tâche à placer (ELIO-41). */
+  placeTask: (id: string) => request<PlaceResult>(`/api/tasks/${encodeURIComponent(id)}/place`, { method: "POST" }),
+  /** Supprime une tâche à placer (ELIO-41). */
+  deleteTask: (id: string) => request<{ ok: true }>(`/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  /** `saved` : ce qu'Elio a rangé (absent sur un serveur d'avant ELIO-37). */
+  send: (text: string) => request<{ reply: string; saved?: SavedItem[] }>("/api/message", { method: "POST", body: { text } }),
   /** Message, capture ou lien partagé depuis iOS (ELIO-19). */
   share: (body: ShareBody) => request<ShareResult>("/api/share", { method: "POST", body }),
   people: () => request<Person[]>("/api/people"),
@@ -154,4 +161,6 @@ export const api = {
   unlinkIcloud: () => request<CalendarsStatus>("/api/calendars/icloud", { method: "DELETE" }),
   outlookLink: () => request<{ url: string; expiresAt: string }>("/api/microsoft/link", { method: "POST" }),
   unlinkOutlook: () => request<CalendarsStatus>("/api/microsoft", { method: "DELETE" }),
+  /** Supprime définitivement le compte (ELIO-40) ; relançable après un échec partiel. */
+  deleteAccount: () => request<{ deleted: true }>("/api/account", { method: "DELETE", body: { confirm: DELETE_WORD } }),
 };

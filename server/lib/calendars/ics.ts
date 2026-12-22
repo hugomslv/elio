@@ -2,11 +2,24 @@
 // Pur : aucun réseau. Les heures sont écrites en UTC (suffixe Z), sans bloc VTIMEZONE à maintenir.
 
 import ical, { type CalendarResponse, type VEvent as IcalEvent } from "node-ical";
-import type { Busy } from "../planner";
-import type { EventInput } from "./types";
+import type { CalendarBusy, EventInput } from "./types";
 
 /** Propriété ics qui porte l'id de la tâche d'Elio (node-ical la lit sans le préfixe X-). */
 const TASK_PROP = "X-ELIO-TASK";
+
+/** Fin des uid des événements créés par Elio (caldav.ts). */
+export const ELIO_UID = "@elio";
+
+/** Uid exact d'un rendez-vous créé par Elio : un UUID aléatoire suivi de « @elio » (caldav.ts). */
+const ELIO_UID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@elio$/i;
+
+/**
+ * Rendez-vous créé par Elio ? N'importe qui peut envoyer une invitation dont l'uid finit par « @elio » : on exige
+ * donc l'uid exact d'Elio ET aucun organisateur ni participant (Elio n'en met jamais, une invitation en a toujours).
+ */
+export function isElioEvent(uid: string, ev: Record<string, unknown>): boolean {
+  return ELIO_UID_RE.test(uid) && !ev.organizer && !ev.attendee;
+}
 
 /**
  * Échappe un texte ics : antislash, point-virgule, virgule et retours à la ligne (CRLF, LF ou CR seul).
@@ -113,9 +126,10 @@ function occurrences(ev: VEvent, from: number, to: number): { uid: string; ev: V
  * Ce qui occupe l'agenda d'après un ou plusieurs textes ics (un par événement renvoyé en CalDAV).
  * Les journées entières, les créneaux transparents et les événements annulés ne bloquent pas, comme pour Google.
  * Un événement marqué X-ELIO-TASK est une tâche flexible d'Elio : son id est celui de la tâche.
+ * Un événement simple créé par caldav.ts (uid en « @elio », sans organisateur : isElioEvent) est un rendez-vous fixe d'Elio.
  */
-export async function parseBusy(texts: string[], from: number, to: number, idPrefix: string): Promise<Busy[]> {
-  const out: Busy[] = [];
+export async function parseBusy(texts: string[], from: number, to: number, idPrefix: string): Promise<CalendarBusy[]> {
+  const out: CalendarBusy[] = [];
   for (const text of texts) {
     let data: CalendarResponse;
     try {
@@ -138,6 +152,7 @@ export async function parseBusy(texts: string[], from: number, to: number, idPre
           kind: taskId ? "flexible" : "fixed",
           start: o.start,
           end: o.end,
+          ...(!taskId && isElioEvent(o.uid, o.ev) ? { elioEventId: o.uid } : {}),
         });
       }
     }

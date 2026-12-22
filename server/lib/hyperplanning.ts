@@ -4,11 +4,20 @@ import ical from "node-ical";
 import type { Busy } from "./planner";
 import { safeFetch, UnsafeUrl } from "./safeFetch";
 
+/** Délai maximal de lecture du flux iCal (connexion et contenu compris) : au-delà, on planifie sans les cours. */
+export const SCHOOL_TIMEOUT_MS = 10_000;
+
+/**
+ * Les cours entre `from` et `to`. Lève une erreur si le flux ne répond pas à temps, renvoie une erreur
+ * ou n'est pas un iCal lisible : à l'appelant de continuer sans les cours (voir `loadBusy`).
+ */
 export async function listSchool(url: string | null, from: number, to: number): Promise<Busy[]> {
   if (!url) return [];
-  const res = await safeFetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: "text/calendar" } });
+  const res = await safeFetch(url, { signal: AbortSignal.timeout(SCHOOL_TIMEOUT_MS), headers: { accept: "text/calendar" } });
   if (!res.ok) throw new Error(`HyperPlanning a répondu ${res.status}`);
-  const data = await ical.async.parseICS(await res.text());
+  const text = await res.text();
+  if (!looksLikeIcal(text)) throw new Error("HyperPlanning n'a pas renvoyé un agenda iCal");
+  const data = await ical.async.parseICS(text);
   const out: Busy[] = [];
   for (const [key, item] of Object.entries(data)) {
     if (!item || item.type !== "VEVENT") continue;

@@ -30,10 +30,18 @@ const deleteMyAccount = () =>
     },
   });
 
-export function DangerZone() {
+/**
+ * Le bouton « Supprimer mon compte » et ses deux confirmations, partagés entre les Réglages et l'écran d'accord pour l'IA
+ * (le compte existe déjà à ce moment-là). `onConfirming` : le mot à taper est affiché ou non.
+ */
+export function DeleteAccount({ onConfirming }: { onConfirming?: (on: boolean) => void }) {
   const gmailOk = useGmailAvailable();
   const p = useTheme();
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirmingState] = useState(false);
+  const setConfirming = (on: boolean) => {
+    setConfirmingState(on);
+    onConfirming?.(on);
+  };
   const [word, setWord] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -68,48 +76,53 @@ export function DangerZone() {
     setWord("");
   };
 
+  return confirming ? (
+    <>
+      <Text style={[type.callout, { color: p.ink2 }]}>
+        Tape {DELETE_WORD} pour confirmer la suppression définitive de ton compte.
+      </Text>
+      <TextInput
+        value={word}
+        onChangeText={setWord}
+        placeholder={DELETE_WORD}
+        placeholderTextColor={p.ink3}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        autoFocus
+        editable={!busy}
+        selectionColor={p.danger}
+        keyboardAppearance="dark"
+        returnKeyType="done"
+        onSubmitEditing={confirm}
+        style={[type.body, styles.input, { color: p.ink, borderColor: p.line }]}
+        accessibilityLabel={`Tape ${DELETE_WORD} pour confirmer`}
+      />
+      <View style={styles.actions}>
+        <Button label="Annuler" kind="ghost" small onPress={cancel} disabled={busy} style={styles.action} />
+        <Button
+          label="Supprimer"
+          kind="danger"
+          icon="trash"
+          small
+          onPress={confirm}
+          busy={busy}
+          disabled={!isDeleteWord(word)}
+          style={styles.action}
+        />
+      </View>
+    </>
+  ) : (
+    <Button label="Supprimer mon compte" kind="danger" icon="trash" onPress={ask} />
+  );
+}
+
+export function DangerZone() {
+  const p = useTheme();
   return (
     <>
       <SectionLabel>Zone sensible</SectionLabel>
       <Card style={styles.card}>
-        {confirming ? (
-          <>
-            <Text style={[type.callout, { color: p.ink2 }]}>
-              Tape {DELETE_WORD} pour confirmer la suppression définitive de ton compte.
-            </Text>
-            <TextInput
-              value={word}
-              onChangeText={setWord}
-              placeholder={DELETE_WORD}
-              placeholderTextColor={p.ink3}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              autoFocus
-              editable={!busy}
-              selectionColor={p.danger}
-              keyboardAppearance="dark"
-              returnKeyType="done"
-              onSubmitEditing={confirm}
-              style={[type.body, styles.input, { color: p.ink, borderColor: p.line }]}
-              accessibilityLabel={`Tape ${DELETE_WORD} pour confirmer`}
-            />
-            <View style={styles.actions}>
-              <Button label="Annuler" kind="ghost" small onPress={cancel} disabled={busy} style={styles.action} />
-              <Button
-                label="Supprimer"
-                kind="danger"
-                icon="trash"
-                small
-                onPress={confirm}
-                busy={busy}
-                disabled={!isDeleteWord(word)}
-                style={styles.action}
-              />
-            </View>
-          </>
-        ) : (
-          <Button label="Supprimer mon compte" kind="danger" icon="trash" onPress={ask} />
-        )}
+        <DeleteAccount />
       </Card>
       <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>
         Tout est effacé de nos serveurs : données, photos, accès à Google et Outlook.

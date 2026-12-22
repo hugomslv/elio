@@ -22,6 +22,8 @@
     "@supabase/supabase-js": "^2.121.0",
     "next": "^16.5.3",
     "node-ical": "^0.27.7",
+    "posthog-js": "^1.467.3",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stripe": "^23.4.0",
@@ -30,6 +32,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/web-push": "^3.6.4",
     "typescript": "^7.1.2",

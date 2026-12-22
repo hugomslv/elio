@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { trackCta } from "@/lib/analytics-events";
 import type { Plan } from "@/lib/billing-core";
 
 /** Lance le paiement Stripe ; sans compte, passe d'abord par la connexion. */
@@ -32,7 +33,7 @@ export function CheckoutButton({ plan, children, primary = false }: { plan: Plan
 
   return (
     <>
-      <button type="button" className={`btn ${primary ? "btn-primary" : "btn-soft"} btn-block`} onClick={go} disabled={busy}>
+      <button type="button" className={`btn ${primary ? "btn-primary" : "btn-soft"} btn-block`} onClick={go} disabled={busy} {...trackCta(plan === "yearly" ? "prix_annuel" : "prix_mensuel")}>
         {busy ? "Un instant…" : children}
       </button>
       {error && <p className="form-error">{error}</p>}

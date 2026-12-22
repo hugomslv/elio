@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
 import { GRACE_DAYS, PRICING, TRIAL_DAYS } from "@/lib/billing-core";
+import { pageMetadata } from "@/lib/site";
 import { Todo } from "../_components/Todo";
 
-export const metadata: Metadata = { title: "Conditions générales de vente · Elio" };
+export const metadata = pageMetadata("/cgv", "Conditions générales de vente · Elio");
 
 export default function Terms() {
   return (

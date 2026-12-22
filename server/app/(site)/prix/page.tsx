@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
 import { GRACE_DAYS, PRICING, TRIAL_DAYS } from "@/lib/billing-core";
+import { trackSection } from "@/lib/analytics-events";
+import { pageMetadata } from "@/lib/site";
 import { CheckoutButton } from "../_components/CheckoutButton";
 
-export const metadata: Metadata = {
-  title: "Prix · Elio",
-  description: `Essaie Elio ${TRIAL_DAYS} jours gratuitement, puis ${PRICING.monthly.amount} CHF par mois, sans engagement.`,
-};
+export const metadata = pageMetadata(
+  "/prix",
+  "Prix · Elio",
+  `Essaie Elio ${TRIAL_DAYS} jours gratuitement, puis ${PRICING.monthly.amount} CHF par mois, sans engagement.`,
+);
 
 const FEATURES = [
   "Parle-lui quand tu veux, à l'écrit ou à la voix",
@@ -28,7 +30,7 @@ export default function Pricing() {
         {TRIAL_DAYS} jours gratuits pour tout essayer, sans carte. Ensuite, une seule formule avec tout dedans.
       </p>
 
-      <div className="plans">
+      <div className="plans" {...trackSection("prix")}>
         <article className="plan">
           <h2>{PRICING.monthly.label}</h2>
           <p className="plan-price">

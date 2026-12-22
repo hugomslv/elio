@@ -23,6 +23,8 @@ export type DeletionDeps = {
   /** Chemins de toutes les photos de l'utilisateur dans le Storage. */
   photoPaths: (userId: string) => Promise<string[]>;
   removePhotos: (paths: string[]) => Promise<void>;
+  /** Retire son adresse de la liste d'attente du site (table sans propriétaire, reliée seulement par l'e-mail). */
+  leaveWaitlist: (userId: string) => Promise<void>;
   /** Supprime l'utilisateur Auth (et ses lignes, en cascade) ; un utilisateur déjà absent n'est pas une erreur. */
   deleteAuthUser: (userId: string) => Promise<void>;
 };
@@ -56,7 +58,10 @@ export async function deleteAccount(userId: string, deps: DeletionDeps): Promise
   const paths = await deps.photoPaths(userId);
   for (let i = 0; i < paths.length; i += REMOVE_BATCH) await deps.removePhotos(paths.slice(i, i + REMOVE_BATCH));
 
-  // 5. En dernier : l'utilisateur et, en cascade, toutes ses lignes.
+  // 5. Liste d'attente : à faire tant que l'utilisateur Auth existe, il porte l'adresse.
+  await deps.leaveWaitlist(userId);
+
+  // 6. En dernier : l'utilisateur et, en cascade, toutes ses lignes.
   await deps.deleteAuthUser(userId);
   return { stripe, googleRevoked, photosRemoved: paths.length };
 }
@@ -114,6 +119,15 @@ export const realDeletionDeps: DeletionDeps = {
   removePhotos: async (paths) => {
     const { error } = await bucket().remove(paths);
     if (error) throw new Error(error.message);
+  },
+  leaveWaitlist: async (userId) => {
+    const { data, error } = await db().auth.admin.getUserById(userId);
+    if (error && error.status !== 404) throw new Error(error.message);
+    const email = data.user?.email?.toLowerCase(); // la liste ne garde que des adresses en minuscules (waitlist-core.ts)
+    if (!email) return;
+    const removed = await db().from("waitlist").delete().eq("email", email);
+    // Migration 015 pas encore passée : il n'y a rien à retirer, et ça ne doit pas bloquer la suppression.
+    if (removed.error && !["PGRST205", "42P01"].includes(removed.error.code)) throw new Error(removed.error.message);
   },
   deleteAuthUser: async (userId) => {
     const { error } = await db().auth.admin.deleteUser(userId);

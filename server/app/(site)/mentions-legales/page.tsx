@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { Todo } from "../_components/Todo";
 
-export const metadata: Metadata = { title: "Mentions légales · Elio" };
+export const metadata = pageMetadata("/mentions-legales", "Mentions légales · Elio");
 
 export default function LegalNotice() {
   return (
@@ -32,7 +32,8 @@ export default function LegalNotice() {
       <h2>Hébergement et prestataires</h2>
       <p>
         Le site et l&apos;API sont hébergés par Vercel Inc. Les données des comptes sont stockées chez Supabase. Les paiements sont traités
-        par Stripe ; Elio n&apos;a jamais accès aux numéros de carte. La compréhension des messages est assurée par Claude (Anthropic).
+        par Stripe ; Elio n&apos;a jamais accès aux numéros de carte. La compréhension des messages est assurée par Claude (Anthropic). La
+        mesure d&apos;audience de ce site passe par PostHog Cloud, dont les serveurs sont dans l&apos;Union européenne.
       </p>
 
       <h2>Protection des données</h2>
@@ -40,6 +41,36 @@ export default function LegalNotice() {
         Les données que tu confies à Elio (agenda, tâches, notes, informations sur tes proches) servent uniquement à faire fonctionner ton
         assistant. Elles ne sont ni vendues ni utilisées à des fins publicitaires. Pour exercer tes droits d&apos;accès, de rectification ou
         de suppression : <Todo>adresse de contact pour la protection des données</Todo>.
+      </p>
+
+      <h2 id="mesure">Mesure d&apos;audience</h2>
+      <p>
+        Elle ne concerne que les pages publiques de ce site, jamais ton compte ni l&apos;app. Tant que tu
+        n&apos;as pas répondu au bandeau, PostHog mesure la visite sans cookie ni autre stockage dans ton navigateur : pages et sections
+        vues, temps passé, défilement, boutons cliqués, questions ouvertes, étapes du formulaire (jamais ton adresse), site de provenance,
+        vitesse de la page, type de navigateur, taille d&apos;écran et fuseau horaire. Pour cela, il calcule à partir de ton adresse IP et de ton navigateur une empreinte qui change chaque jour, et ne garde
+        pas l&apos;adresse IP avec ces mesures. Si tu refuses, plus rien n&apos;est envoyé à PostHog : seul ton refus est
+        retenu dans ton navigateur, pour ne pas te reposer la question.
+      </p>
+      <p>
+        Si tu acceptes, PostHog enregistre un identifiant dans ton navigateur (cookie et stockage local), des cartes de chaleur et un
+        enregistrement de ta visite : clics, mouvements, défilement. Ce que tu écris dans les champs est masqué avant l&apos;envoi. Un autre
+        cookie retient pendant 90 jours la version de la page d&apos;accueil qui t&apos;est montrée. Tu peux changer d&apos;avis à tout moment
+        avec « Cookies et mesure » en bas de page ; nous te redemandons ton choix après six mois. Si ton navigateur envoie « Do Not Track » ou
+        « Global Privacy Control », cela vaut un refus.
+      </p>
+      <p>
+        Nous comparons parfois deux versions de la page d&apos;accueil. Sans ton accord, la version est tirée au sort à partir d&apos;une
+        empreinte du jour (adresse IP et navigateur, avec une clé secrète) calculée à la volée et jamais conservée.
+      </p>
+
+      <h2>Liste d&apos;attente</h2>
+      <p>
+        Si tu t&apos;inscris, nous gardons ton adresse e-mail, la date et le texte que tu as accepté, le site ou la campagne d&apos;où tu viens
+        et, s&apos;il y en a une, la version de la page d&apos;accueil que tu as vue. Ton adresse sert seulement à t&apos;annoncer
+        l&apos;ouverture d&apos;Elio. Elle est stockée chez Supabase, n&apos;est ni vendue ni transmise à PostHog, et est effacée sur simple
+        demande : <Todo>adresse de contact pour la protection des données</Todo>. Durée de conservation :{" "}
+        <Todo>par exemple 12 mois après l&apos;ouverture d&apos;Elio</Todo>.
       </p>
 
       <h2>Suppression du compte et conservation des données</h2>

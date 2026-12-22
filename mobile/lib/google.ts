@@ -2,9 +2,10 @@
 // ouvert dans une session d'authentification qui se referme sur elio://google-connected.
 
 import * as WebBrowser from "expo-web-browser";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { api, ApiError } from "./api";
+import { googleAvailable } from "./calendars";
 import { API_URL } from "./env";
 import { GOOGLE_RETURN_URL, googleOutcome, googleOutcomeMessage, type GoogleOutcome } from "./googleResult";
 
@@ -44,4 +45,34 @@ export function useGoogleConnect(onDone: () => void, opts: { gmail?: boolean } =
     }
   }, [onDone, gmail]);
   return { connect, busy };
+}
+
+// Dernière réponse connue, partagée par tous les écrans : relue à chaque montage, pour que Google réapparaisse
+// dès que le serveur a ses clés.
+let knownAvailable: boolean | null = null;
+
+/**
+ * Google peut-il être proposé ? Faux quand le serveur n'a pas les clés (GET /api/calendars, `available.google`) ;
+ * `null` tant que la première réponse n'est pas là. Sans réseau, on garde la dernière réponse connue.
+ */
+export function useGoogleAvailable(): boolean | null {
+  const [available, setAvailable] = useState<boolean | null>(knownAvailable);
+  useEffect(() => {
+    let alive = true;
+    api.calendars().then(
+      (status) => {
+        knownAvailable = googleAvailable(status);
+        if (alive) setAvailable(knownAvailable);
+      },
+      () => {
+        // Serveur sans /api/calendars (404) : ancien comportement, Google proposé.
+        if (knownAvailable === null) knownAvailable = true;
+        if (alive) setAvailable(knownAvailable);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return available;
 }

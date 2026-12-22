@@ -20,6 +20,7 @@ import {
   icloudIssue,
   isOutlookStartLink,
   normalizeAppPassword,
+  googleAvailable,
 } from "../lib/calendars";
 import { API_URL } from "../lib/env";
 import { useGoogleConnect } from "../lib/google";
@@ -141,7 +142,7 @@ export function CalendarsSection() {
           accessibilityLabel="Google Agenda connecté. Toucher pour déconnecter"
         />
       );
-    if (profile.googleStatus === "reconnect")
+    if (profile.googleStatus === "reconnect" && googleAvailable(status) !== false)
       return (
         <SettingRow
           icon="alert"
@@ -154,6 +155,8 @@ export function CalendarsSection() {
           busy={google.busy}
         />
       );
+    // Pas de clés Google sur le serveur : on ne propose pas une connexion qui échouerait.
+    if (googleAvailable(status) !== true) return null;
     return <SettingRow icon="cal" label="Google Agenda" right={<RowAction label="Connecter" />} onPress={google.connect} busy={google.busy} />;
   };
 

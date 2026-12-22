@@ -85,9 +85,13 @@ describe("état des agendas pour l'app", () => {
       google: { connected: true },
       accounts: [{ provider: "icloud", account: "icloud@exemple.ch", primary: true }],
       hyperplanningConnected: false,
-      available: { icloud: true, outlook: false, iphone: true },
+      available: { google: false, icloud: true, outlook: false, iphone: true },
     });
-    expect(calendarsView(false, true, [], {}).available).toEqual({ icloud: false, outlook: false, iphone: true });
+    expect(calendarsView(false, true, [], {}).available).toEqual({ google: false, icloud: false, outlook: false, iphone: true });
+    const key = { CALENDAR_SECRET_KEY: "a".repeat(64) };
+    expect(calendarsView(false, false, [], { ...key, GOOGLE_CLIENT_ID: "id" }).available.google).toBe(false);
+    expect(calendarsView(false, false, [], { ...key, GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" }).available.google).toBe(true);
+    expect(calendarsView(false, false, [], { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "s" }).available.google).toBe(false);
   });
 });
 

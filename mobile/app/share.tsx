@@ -24,6 +24,7 @@ import { ReportReply } from "../components/ReportReply";
 import { Button, Eyebrow, IconButton } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { chatNotice, type Notice } from "../lib/errors";
+import { savedText } from "../lib/heard";
 import { usePeople } from "../lib/people";
 import { SHARE_AVAILABLE, usePendingShare, useSendShare } from "../lib/share";
 import { displayUrl, resultTitle, SHARE_LIMITS, shareTitle, type SavedItem, type SharedContent, type ShareResult } from "../lib/shareLogic";
@@ -130,7 +131,7 @@ export default function ShareScreen() {
                 <TextInput
                   value={note}
                   onChangeText={setNote}
-                  placeholder="Ajoute un mot (facultatif) : « c'est Neil, mon coloc »"
+                  placeholder={"Ajoute un mot (facultatif) : «\u00a0c'est Théo, mon coloc\u00a0»"}
                   placeholderTextColor={p.ink3}
                   style={[type.body, styles.noteInput, { color: p.ink }]}
                   multiline
@@ -231,7 +232,7 @@ function Result({ result, onDone }: { result: ShareResult; onDone: () => void })
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[type.caption, { color: p.ink3 }]}>{k.label}</Text>
-                    <Text style={[type.callout, { color: p.ink }]}>{item.label}</Text>
+                    <Text style={[type.callout, { color: p.ink }]}>{savedText(item)}</Text>
                   </View>
                 </View>
               );
@@ -319,7 +320,7 @@ function ErrorNotice({ notice }: { notice: Notice }) {
 /** Écran ouvert sans rien à ranger : on explique comment partager. */
 function Nothing() {
   const p = useTheme();
-  const steps = ["Dans WhatsApp, Messages ou Photos, touche Partager", "Choisis « Ranger avec Elio »", "Ajoute un mot si tu veux, puis Ranger"];
+  const steps = ["Dans WhatsApp, Messages ou Photos, touche Partager", "Choisis «\u00a0Ranger avec Elio\u00a0»", "Ajoute un mot si tu veux, puis Ranger"];
   return (
     <Rise>
       <Text style={[type.largeTitle, { color: p.ink, fontSize: 26, lineHeight: 32 }]} accessibilityRole="header">

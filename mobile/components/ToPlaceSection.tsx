@@ -64,7 +64,7 @@ export function ToPlaceSection({ today }: { today: string }) {
   };
 
   const remove = (t: ToPlaceTask) =>
-    Alert.alert("Supprimer la tâche ?", `« ${t.title} » sera supprimée.`, [
+    Alert.alert("Supprimer la tâche ?", `«\u00a0${t.title}\u00a0» sera supprimée.`, [
       { text: "Annuler", style: "cancel" },
       {
         text: "Supprimer",

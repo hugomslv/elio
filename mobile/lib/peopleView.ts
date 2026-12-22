@@ -39,7 +39,7 @@ export function birthdayCountdown(birthday: string | null, today: string): strin
   return `J-${n}`;
 }
 
-/** L'âge fêté au prochain anniversaire (« Maya · 21 ans ») ; null si l'année de naissance est inconnue. */
+/** L'âge fêté au prochain anniversaire (« Zoé · 21 ans ») ; null si l'année de naissance est inconnue. */
 export function upcomingAge(birthday: string | null, today: string): number | null {
   const b = birthday ? birthdayParts(birthday) : null;
   if (!b?.year) return null;
@@ -62,7 +62,7 @@ export function birthdayIn(birthday: string | null, today: string): string | nul
 
 const VOWEL = /^[aeiouyhàâäéèêëîïôöùûü]/i;
 
-/** Une relation dite en clair : « En couple avec Maya », « Sœur d'Amsa », « Collègue de Marc ». */
+/** Une relation dite en clair : « En couple avec Zoé », « Sœur d'Inès », « Collègue de Karim ». */
 export function relationPhrase(r: { name: string; type: string }): string {
   const t = r.type.trim();
   if (!t) return r.name;
@@ -79,7 +79,7 @@ function groupBeside(p: Pick<Person, "grp" | "relationToMe">): string | null {
 }
 
 /**
- * Sous-titre d'une ligne de la liste, deux éléments au plus : « En couple avec Maya · Gym » reste prioritaire ;
+ * Sous-titre d'une ligne de la liste, deux éléments au plus : « En couple avec Zoé · Gym » reste prioritaire ;
  * sinon ce que la personne est pour l'utilisateur (« Amie · Gym »), à défaut la première relation.
  */
 export function personSubtitle(p: Pick<Person, "grp" | "relations" | "relationToMe">): string {

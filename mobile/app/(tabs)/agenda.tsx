@@ -17,6 +17,8 @@ import {
   agendaChange,
   assignLanes,
   blockFrame,
+  BLOCK_LINE,
+  blockText,
   dayHeader,
   endHours,
   hourWindow,
@@ -108,6 +110,7 @@ function WeekGrid({ days, today, onPickDay }: { days: AgendaDay[]; today: string
             <View style={[styles.colBody, { height, borderLeftColor: p.line }]}>
               {blocks.map((b) => {
                 const f = blockFrame(b.time, b.end, win, HOUR);
+                const text = blockText(f.height - 3);
                 return (
                   <View
                     key={b.key}
@@ -116,6 +119,7 @@ function WeekGrid({ days, today, onPickDay }: { days: AgendaDay[]; today: string
                       {
                         top: f.top,
                         height: f.height - 3,
+                        paddingVertical: text.padding,
                         left: `${(b.lane / b.lanes) * 100}%`,
                         width: `${100 / b.lanes}%`,
                         backgroundColor: `${b.color}22`,
@@ -123,7 +127,7 @@ function WeekGrid({ days, today, onPickDay }: { days: AgendaDay[]; today: string
                       },
                     ]}
                   >
-                    <Text style={[styles.blockText, { color: b.color === p.neutral ? p.ink2 : b.color }]} numberOfLines={b.lanes > 1 ? 1 : Math.max(1, Math.floor(f.height / 12))}>
+                    <Text style={[styles.blockText, { color: b.color === p.neutral ? p.ink2 : b.color }]} numberOfLines={b.lanes > 1 ? 1 : text.lines} maxFontSizeMultiplier={1}>
                       {b.title}
                     </Text>
                   </View>
@@ -349,8 +353,8 @@ const styles = StyleSheet.create({
   colDay: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   colDayText: { fontFamily: font.monoSemibold, fontSize: 13 },
   colBody: { position: "relative", borderLeftWidth: StyleSheet.hairlineWidth },
-  block: { position: "absolute", marginHorizontal: 1, borderRadius: 8, borderWidth: 1, paddingHorizontal: 3, paddingVertical: 4, overflow: "hidden" },
-  blockText: { fontFamily: font.semibold, fontSize: 9.5, lineHeight: 11 },
+  block: { position: "absolute", marginHorizontal: 1, borderRadius: 8, borderWidth: 1, paddingHorizontal: 2, overflow: "hidden" },
+  blockText: { fontFamily: font.semibold, fontSize: 9.5, lineHeight: BLOCK_LINE },
   legend: { flexDirection: "row", gap: 16, marginTop: 14, paddingHorizontal: 4 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },

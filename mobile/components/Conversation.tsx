@@ -123,7 +123,7 @@ export function Conversation({ messages, thinking }: { messages: ChatMessage[]; 
     <View style={styles.list}>
       <Rise key={exchange.said.id}>
         <Text style={[styles.quote, { color: p.ink }]} accessibilityLabel={`Tu as dit : ${exchange.said.text}`}>
-          « {exchange.said.text} »
+          {`«\u00a0${exchange.said.text}\u00a0»`}
         </Text>
       </Rise>
       {exchange.after.map((m) => (

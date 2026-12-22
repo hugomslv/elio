@@ -54,7 +54,7 @@ export function matchesNoteFilter(note: { text: string; tags: string[] }, filter
   return note.tags.includes(filter);
 }
 
-/** Liste lisible : « Maya », « Maya et Neil », « Maya, Neil et Leyla ». */
+/** Liste lisible : « Zoé », « Zoé et Théo », « Zoé, Théo et Lina ». */
 export function frenchList(items: string[]): string {
   if (items.length <= 1) return items[0] ?? "";
   return `${items.slice(0, -1).join(", ")} et ${items.at(-1)}`;

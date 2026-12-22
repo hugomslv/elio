@@ -9,14 +9,14 @@ describe("groupsOf", () => {
 
 describe("nextBirthday", () => {
   const people = [
-    { name: "Maya", birthday: "2004-01-23" },
-    { name: "Neil", birthday: "2003-01-15" },
-    { name: "Leyla", birthday: null },
-    { name: "Marc", birthday: "1980-06-01" },
+    { name: "Zoé", birthday: "2004-01-23" },
+    { name: "Théo", birthday: "2003-01-15" },
+    { name: "Lina", birthday: null },
+    { name: "Karim", birthday: "1980-06-01" },
   ];
   it("prend l'anniversaire le plus proche dans les 30 jours", () => {
-    expect(nextBirthday(people, "2027-01-11")?.name).toBe("Neil");
-    expect(nextBirthday(people, "2027-01-16")?.name).toBe("Maya");
+    expect(nextBirthday(people, "2027-01-11")?.name).toBe("Théo");
+    expect(nextBirthday(people, "2027-01-16")?.name).toBe("Zoé");
   });
   it("ne renvoie rien si aucun n'approche", () => {
     expect(nextBirthday(people, "2027-03-01")).toBeNull();
@@ -24,12 +24,12 @@ describe("nextBirthday", () => {
 });
 
 describe("findByName", () => {
-  const people = [{ name: "Léa Martin" }, { name: "Neil" }];
+  const people = [{ name: "Léa Martin" }, { name: "Théo" }];
   it("retrouve une fiche sans casse ni accents, ou par le prénom", () => {
     expect(findByName(people, "lea martin")?.name).toBe("Léa Martin");
     expect(findByName(people, "Léa")?.name).toBe("Léa Martin");
-    expect(findByName(people, "NEIL")?.name).toBe("Neil");
-    expect(findByName(people, "Amsa")).toBeNull();
+    expect(findByName(people, "THÉO")?.name).toBe("Théo");
+    expect(findByName(people, "Inès")).toBeNull();
   });
 });
 
@@ -66,9 +66,9 @@ describe("birthdayIn", () => {
 
 describe("relationPhrase", () => {
   it("relie le type et le prénom en bon français", () => {
-    expect(relationPhrase({ name: "Maya", type: "en couple" })).toBe("En couple avec Maya");
-    expect(relationPhrase({ name: "Amsa", type: "sœur" })).toBe("Sœur d’Amsa");
-    expect(relationPhrase({ name: "Marc", type: "collègue" })).toBe("Collègue de Marc");
+    expect(relationPhrase({ name: "Zoé", type: "en couple" })).toBe("En couple avec Zoé");
+    expect(relationPhrase({ name: "Inès", type: "sœur" })).toBe("Sœur d’Inès");
+    expect(relationPhrase({ name: "Karim", type: "collègue" })).toBe("Collègue de Karim");
     expect(relationPhrase({ name: "Léa", type: "ami avec" })).toBe("Ami avec Léa");
     expect(relationPhrase({ name: "Léa", type: "" })).toBe("Léa");
   });
@@ -76,13 +76,13 @@ describe("relationPhrase", () => {
 
 describe("personSubtitle", () => {
   it("première relation puis groupe", () => {
-    expect(personSubtitle({ grp: "Gym", relations: [{ name: "Maya", type: "en couple" }] })).toBe("En couple avec Maya · Gym");
+    expect(personSubtitle({ grp: "Gym", relations: [{ name: "Zoé", type: "en couple" }] })).toBe("En couple avec Zoé · Gym");
     expect(personSubtitle({ grp: null, relations: [] })).toBe("");
   });
 
   it("ce que la personne est pour moi, sauf si elle est déjà « en couple avec… » (ELIO-49)", () => {
     expect(personSubtitle({ grp: "Gym", relations: [], relationToMe: "Amie" })).toBe("Amie · Gym");
-    expect(personSubtitle({ grp: "Gym", relations: [{ name: "Neil", type: "en couple avec" }], relationToMe: "Amie" })).toBe("En couple avec Neil · Gym");
+    expect(personSubtitle({ grp: "Gym", relations: [{ name: "Théo", type: "en couple avec" }], relationToMe: "Amie" })).toBe("En couple avec Théo · Gym");
     expect(personSubtitle({ grp: null, relations: [{ name: "Tom", type: "frère de" }], relationToMe: "Ami" })).toBe("Ami");
     expect(personSubtitle({ grp: "ami", relations: [], relationToMe: "Ami" })).toBe("Ami");
     expect(personSubtitle({ grp: "Gym", relations: [{ name: "Tom", type: "frère de" }], relationToMe: null })).toBe("Frère de Tom · Gym");

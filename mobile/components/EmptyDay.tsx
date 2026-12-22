@@ -30,7 +30,7 @@ export function EmptyDay() {
             accessibilityRole="button"
             accessibilityHint="Ouvre Parler avec cette phrase"
           >
-            <Text style={[type.footnote, { color: p.ink }]}>« {s} »</Text>
+            <Text style={[type.footnote, { color: p.ink }]}>{`«\u00a0${s}\u00a0»`}</Text>
           </Pressable>
         ))}
       </View>

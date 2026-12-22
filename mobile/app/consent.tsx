@@ -73,7 +73,8 @@ export default function ConsentScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 24 },
-  body: { gap: 16, paddingBottom: 24 },
+  // La mascotte flotte vers le haut : la marge est dans la zone qui défile, sinon elle serait coupée.
+  body: { gap: 16, paddingTop: 12, paddingBottom: 24 },
   hero: { alignItems: "center", marginBottom: 12 },
   list: { gap: 14, paddingVertical: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 14 },

@@ -98,6 +98,19 @@ export function blockFrame(
   return { top: (s - window.from) * hourHeight, height: Math.max((e - s) * hourHeight, minHeight) };
 }
 
+/** Hauteur d'une ligne de texte dans un bloc de la semaine. */
+export const BLOCK_LINE = 11;
+
+/**
+ * Titre d'un bloc de la semaine : nombre de lignes entières qui tiennent, et marge au-dessus. Un bloc trop court pour la
+ * marge normale centre sa seule ligne au lieu de la couper. `height` : hauteur du bloc, bordures (1 + 1) comprises.
+ */
+export function blockText(height: number, margin = 4): { lines: number; padding: number } {
+  const inner = height - 2;
+  const lines = Math.floor((inner - 2 * margin) / BLOCK_LINE);
+  return lines >= 1 ? { lines, padding: margin } : { lines: 1, padding: Math.max(0, (inner - BLOCK_LINE) / 2) };
+}
+
 /** Fin d'un élément de l'agenda en heures décimales (« 24:00 » pour ce qui finit à minuit). */
 export function endHours(item: PlanEvent | PlanTask): number {
   return "end" in item ? (item.end === "24:00" ? 24 : toHours(item.end)) : taskEnd(item);

@@ -7,8 +7,8 @@ import { Icon } from "./Icon";
 
 const HELP = [
   "Ouvre ton emploi du temps dans HyperPlanning (souvent sur le site ou l'espace élève de ton école).",
-  "Cherche l'option d'export, en général une icône ou un menu « Exporter » près de l'emploi du temps.",
-  "Choisis iCal (ou « lien d'abonnement ») et copie le lien proposé, puis colle-le ici.",
+  "Cherche l'option d'export, en général une icône ou un menu «\u00a0Exporter\u00a0» près de l'emploi du temps.",
+  "Choisis iCal (ou «\u00a0lien d'abonnement\u00a0») et copie le lien proposé, puis colle-le ici.",
 ];
 
 export function IcalField({

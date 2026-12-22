@@ -75,6 +75,13 @@ export function linkIcon(kind: LinkKind): "logo-tiktok" | "logo-instagram" | "lo
   return kind === "other" ? "link-outline" : `logo-${kind}`;
 }
 
+/** Étiquette d'une carte d'inspi (« TIKTOK », « INSTAGRAM »…) ; pour un site, son nom ou son domaine. */
+export function linkTag(link: { kind: LinkKind; url: string; siteName: string | null }): string {
+  if (link.kind !== "other") return link.kind.toUpperCase();
+  const site = link.siteName?.trim() || shortUrl(link.url).split("/")[0];
+  return (site || "LIEN").toUpperCase();
+}
+
 /** Adresse courte à afficher : domaine sans www, puis le chemin coupé. */
 export function shortUrl(url: string, max = 40): string {
   const bare = url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");

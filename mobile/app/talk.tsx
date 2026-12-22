@@ -5,7 +5,7 @@
 // La reconnaissance vocale intégrée demandera un module natif (hors Expo Go).
 
 import { router } from "expo-router";
-import { useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Composer } from "../components/Composer";
@@ -40,6 +40,11 @@ export default function TalkScreen() {
     setMode(next);
     requestAnimationFrame(() => input.current?.focus());
   };
+  // Arrivé avec un brouillon (« + » de Personnes, suggestions d'Aujourd'hui) : la saisie s'ouvre pour qu'on le voie,
+  // une seule fois, à l'ouverture de l'écran.
+  useEffect(() => {
+    if (draft.trim()) open("text");
+  }, []);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const empty = !messages.length && !thinking;
 

@@ -24,6 +24,8 @@ export type ChatMessage = {
   text: string;
   /** Bouton facultatif sous un avis (ex. vers la page d'abonnement). */
   action?: { label: string; url: string };
+  /** Réponse d'Elio : ce qu'il a rangé (cartes « J'ai compris » de l'écran Parler). */
+  saved?: SavedItem[];
 };
 
 /** Issue d'un envoi : la réponse d'Elio et ce qu'il a rangé, ou l'avis d'erreur affiché. */
@@ -72,7 +74,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       try {
         const { reply, saved = [] } = await api.send(clean);
-        push(msg({ from: "elio", text: reply }));
+        push(msg({ from: "elio", text: reply, saved }));
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         // Elio a pu planifier une tâche ou retenir quelqu'un : on recharge les deux.
         refresh();

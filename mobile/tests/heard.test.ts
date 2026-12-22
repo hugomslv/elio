@@ -27,7 +27,7 @@ describe("heardCard", () => {
   });
 
   it("donne un détail parlant aux proches et aux notes", () => {
-    expect(heardCard({ kind: "person", label: "Maya" })).toMatchObject({ icon: "user", tone: "neutral", detail: "Retenu dans tes proches" });
+    expect(heardCard({ kind: "person", label: "Zoé" })).toMatchObject({ icon: "user", tone: "neutral", detail: "Retenu dans tes proches" });
     expect(heardCard({ kind: "note", label: "Idée cadeau" })).toMatchObject({ icon: "note", detail: "Ajouté à tes notes" });
   });
 

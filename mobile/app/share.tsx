@@ -129,7 +129,7 @@ export default function ShareScreen() {
                 <TextInput
                   value={note}
                   onChangeText={setNote}
-                  placeholder={"Ajoute un mot (facultatif) : «\u00a0c'est Neil, mon coloc\u00a0»"}
+                  placeholder={"Ajoute un mot (facultatif) : «\u00a0c'est Théo, mon coloc\u00a0»"}
                   placeholderTextColor={p.ink3}
                   style={[type.body, styles.noteInput, { color: p.ink }]}
                   multiline

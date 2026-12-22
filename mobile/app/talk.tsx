@@ -26,7 +26,7 @@ import { font, glass, type, useTheme } from "../theme";
 
 const EXAMPLES = [
   "Exam de maths lundi à 8 h, je dois réviser 3 h avant",
-  "Rappelle-moi l'anniv de Maya le 23 janvier",
+  "Rappelle-moi l'anniv de Zoé le 23 janvier",
   "Sport mardi et jeudi à 18 h",
 ];
 

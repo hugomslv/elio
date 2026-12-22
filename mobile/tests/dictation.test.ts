@@ -64,7 +64,7 @@ describe("dictationReducer", () => {
   it("silence après la phrase → arrêt, puis fin → envoi", () => {
     const s = run(
       [
-        { type: "result", transcript: "Rappelle-moi l'anniv de Maya", isFinal: false, at: 1000 },
+        { type: "result", transcript: "Rappelle-moi l'anniv de Zoé", isFinal: false, at: 1000 },
         { type: "tick", at: 1000 + SILENCE_MS - 1 },
       ],
       listening(),
@@ -74,13 +74,13 @@ describe("dictationReducer", () => {
     expect(stopping.phase).toBe("stopping");
     const done = run(
       [
-        { type: "result", transcript: "Rappelle-moi l'anniv de Maya.", isFinal: true, at: 2600 },
+        { type: "result", transcript: "Rappelle-moi l'anniv de Zoé.", isFinal: true, at: 2600 },
         { type: "end" },
       ],
       stopping,
     );
     expect(done.phase).toBe("done");
-    expect(transcriptOf(done)).toBe("Rappelle-moi l'anniv de Maya.");
+    expect(transcriptOf(done)).toBe("Rappelle-moi l'anniv de Zoé.");
   });
 
   it("nouvel appui pendant l'écoute → arrêt et envoi", () => {
@@ -181,7 +181,7 @@ describe("errorKind / dictationMessage", () => {
 
 describe("initialTalkMode", () => {
   it("un brouillon ouvre la saisie, même avec listen=1", () => {
-    expect(initialTalkMode({ draft: "Maya aime le thé", listen: "1", dictation: true })).toBe("text");
+    expect(initialTalkMode({ draft: "Zoé aime le thé", listen: "1", dictation: true })).toBe("text");
   });
   it("listen=1 lance l'écoute, ou le micro du clavier sans vraie dictée", () => {
     expect(initialTalkMode({ draft: "", listen: "1", dictation: true })).toBe("listen");

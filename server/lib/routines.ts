@@ -3,6 +3,7 @@
 
 import { connectedProfiles, connectedProfilesPage, db, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { checkReceipts, notify, type ReceiptsReport } from "./push";
+import { briefExtras } from "./brief";
 import { morningMail } from "./mail";
 import { applyMoves, calendarsOf, coverTasks, loadBusy, loadCtx, noCalendarReason, openTasks, SCHOOL_UNAVAILABLE, toFlex, type Ctx } from "./orchestrator";
 import { rollover } from "./planner";
@@ -51,7 +52,8 @@ export async function todayPlan(ctx: Ctx, now = Date.now(), today = todayLocal(n
       .sort((a, b) => a.time.localeCompare(b.time)),
     events: events
       .sort((a, b) => a.start - b.start)
-      .map((e) => ({ title: e.title, time: msToLocal(e.start, tz).time, end: msToLocal(e.end, tz).time, kind: e.kind })),
+      // `start` (ms) : pour le train du brief (ELIO-55), même quand le rendez-vous a commencé la veille.
+      .map((e) => ({ title: e.title, time: msToLocal(e.start, tz).time, end: msToLocal(e.end, tz).time, kind: e.kind, start: e.start })),
     /** Tâches à faire sans créneau (ELIO-41) : pas de place trouvée ou aucun agenda relié. */
     toPlace: unplaced(open),
   };
@@ -83,9 +85,11 @@ export async function morningBrief(ctx: Ctx, now = Date.now(), today = todayLoca
     console.error("morning mail failed", ctx.userId, (err as Error).message);
     return [];
   });
+  // Météo et train (ELIO-55) : chaque ligne est omise si son service ne répond pas.
+  const extras = await briefExtras(ctx, plan.events.filter((e) => e.kind !== "flexible"), now);
   const school = plan.schoolUnavailable ? [SCHOOL_UNAVAILABLE] : [];
   const toPlace = toPlaceLine(plan.toPlace.length);
-  const body = [items.length ? items.join("\n") : "Rien de prévu aujourd'hui.", ...(toPlace ? [toPlace] : []), ...school, ...mail].join("\n");
+  const body = [items.length ? items.join("\n") : "Rien de prévu aujourd'hui.", ...extras, ...(toPlace ? [toPlace] : []), ...school, ...mail].join("\n");
   await notify(ctx.userId, `${hello}, voici ta journée`, body, "/");
   return body;
 }

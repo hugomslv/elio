@@ -13,6 +13,7 @@ import type {
   CalendarProvider,
   CalendarsStatus,
   Graph,
+  IcalFeeds,
   MailDraft,
   MailOverview,
   Note,
@@ -170,6 +171,9 @@ export const api = {
   /** Apps de l'iPhone (ELIO-51) : agenda du téléphone, synchronisation, anniversaires des Contacts. */
   linkIphone: () => request<CalendarsStatus>("/api/calendars/iphone", { method: "POST" }),
   unlinkIphone: () => request<CalendarsStatus>("/api/calendars/iphone", { method: "DELETE" }),
+  icalFeeds: () => request<IcalFeeds>("/api/calendars/ical"),
+  addIcalFeed: (label: string, url: string) => request<IcalFeeds>("/api/calendars/ical", { method: "POST", body: { label, url } }),
+  removeIcalFeed: (id: string) => request<IcalFeeds>(`/api/calendars/ical?id=${encodeURIComponent(id)}`, { method: "DELETE" }),
   syncDevice: (body: SyncBody) => request<SyncResult>("/api/device/sync", { method: "POST", body }),
   importBirthdays: (people: ContactBirthday[]) =>
     request<{ added: number; completed: number }>("/api/device/birthdays", { method: "POST", body: { people } }),

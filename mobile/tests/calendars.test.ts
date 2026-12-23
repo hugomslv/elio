@@ -6,7 +6,10 @@ import {
   calendarOutcome,
   calendarOutcomeMessage,
   connectedCalendars,
+  feedsDownText,
+  icalIssue,
   icloudIssue,
+  isSchoolLabel,
   isOutlookStartLink,
   normalizeAppPassword,
 } from "../lib/calendars";
@@ -94,5 +97,33 @@ describe("gmailAvailable", () => {
     expect(gmailAvailable(status(false))).toBe(false);
     expect(gmailAvailable(status(undefined))).toBe(false);
     expect(gmailAvailable(null)).toBeNull();
+  });
+});
+
+describe("liens iCal (ELIO-52)", () => {
+  it("vérifie le nom et le lien avant l'envoi", () => {
+    expect(icalIssue(" ", "https://moodle.ch/cal.ics")).toMatch(/nom/);
+    expect(icalIssue("x".repeat(41), "https://moodle.ch/cal.ics")).toMatch(/trop long/);
+    expect(icalIssue("Moodle", "moodle.ch/cal.ics")).toMatch(/https/);
+    expect(icalIssue("Moodle", " webcal://moodle.ch/cal.ics ")).toBeNull();
+    expect(icalIssue("Moodle", "https://moodle.ch/cal.ics")).toBeNull();
+  });
+
+  it("reconnaît le lien de l'école, quelle que soit l'écriture", () => {
+    expect(isSchoolLabel("École")).toBe(true);
+    expect(isSchoolLabel(" ecole ")).toBe(true);
+    expect(isSchoolLabel("Écoles")).toBe(false);
+  });
+
+  it("dit quels liens ne répondent pas, et parle de HyperPlanning avec un ancien serveur", () => {
+    expect(feedsDownText(null)).toBeNull();
+    expect(feedsDownText({ schoolUnavailable: false, unavailableFeeds: [] })).toBeNull();
+    expect(feedsDownText({ schoolUnavailable: true })).toBe("HyperPlanning ne répond pas : tes cours n'apparaissent pas pour l'instant.");
+    expect(feedsDownText({ schoolUnavailable: true, unavailableFeeds: ["Gym"] })).toBe(
+      "«\u00a0Gym\u00a0» ne répond pas : ses événements n'apparaissent pas pour l'instant.",
+    );
+    expect(feedsDownText({ schoolUnavailable: true, unavailableFeeds: ["École", "Gym", "Moodle"] })).toBe(
+      "«\u00a0École\u00a0», «\u00a0Gym\u00a0» et «\u00a0Moodle\u00a0» ne répondent pas : leurs événements n'apparaissent pas pour l'instant.",
+    );
   });
 });

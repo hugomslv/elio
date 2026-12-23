@@ -1,6 +1,6 @@
 // Réglages > Agendas connectés (planche Settings v2) : une seule carte avec Google, Apple (iCloud), Outlook
-// et HyperPlanning. Chaque ligne affiche « Connecté » ou « Connecter » ; toucher une ligne reliée propose de la
-// délier. Le formulaire iCloud (mot de passe pour app) et le lien HyperPlanning s'ouvrent sous leur ligne.
+// et les liens iCal en lecture seule (école, Moodle, sport…, ELIO-52). Chaque ligne affiche « Connecté » ou « Connecter » ;
+// toucher une ligne reliée propose de la délier. Le formulaire iCloud et celui d'un lien iCal s'ouvrent sous leur ligne.
 // Sous les lignes : le choix de l'agenda principal (celui qui reçoit ce qu'Elio crée) dès que deux sont reliés.
 
 import { useFocusEffect } from "expo-router";
@@ -21,19 +21,23 @@ import {
   isOutlookStartLink,
   normalizeAppPassword,
   googleAvailable,
+  icalIssue,
+  ICAL_LABEL_MAX,
+  isSchoolLabel,
 } from "../lib/calendars";
 import { API_URL } from "../lib/env";
 import { useGoogleConnect } from "../lib/google";
 import { useIphone } from "../lib/iphone";
+import { cleanIcalUrl } from "../lib/onboarding";
 import { useProfile } from "../lib/profile";
 import { useToday } from "../lib/today";
-import type { CalendarProvider, CalendarsStatus } from "../lib/types";
+import type { CalendarProvider, CalendarsStatus, IcalFeed, IcalFeeds } from "../lib/types";
 import { type, useTheme } from "../theme";
 import { IcalField } from "./IcalField";
 import { RowAction, SettingRow, SettingRows, StatusChip } from "./SettingRow";
 import { Button, Card, Divider, SectionLabel } from "./ui";
 
-type Busy = "google" | "icloud" | "outlook" | "primary" | null;
+type Busy = "google" | "icloud" | "outlook" | "primary" | "ical" | null;
 
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
 
@@ -45,12 +49,19 @@ export function CalendarsSection() {
   const [busy, setBusy] = useState<Busy>(null);
   const [form, setForm] = useState<{ appleId: string; appPassword: string } | null>(null);
   const [hpOpen, setHpOpen] = useState(false);
+  // Liens iCal (ELIO-52) ; null : serveur sans ELIO-52, on garde la ligne HyperPlanning d'avant.
+  const [feeds, setFeeds] = useState<IcalFeeds | null>(null);
+  const [icalForm, setIcalForm] = useState<{ label: string; url: string } | null>(null);
 
   const load = useCallback(() => {
     api
       .calendars()
       .then(setStatus)
       .catch(() => undefined); // serveur sans ELIO-26 : seules Google et HyperPlanning s'affichent
+    api
+      .icalFeeds()
+      .then(setFeeds)
+      .catch(() => undefined);
   }, []);
   useFocusEffect(load);
   // L'agenda de l'iPhone se relie juste au-dessus (IphoneSection) : le choix de l'agenda principal suit.
@@ -126,6 +137,87 @@ export function CalendarsSection() {
         onPress: () => run(provider, CALENDAR_LABELS[provider], () => (provider === "icloud" ? api.unlinkIcloud() : api.unlinkOutlook())),
       },
     ]);
+
+  /** Après un changement de lien iCal : l'écran Aujourd'hui, et le profil si c'est le lien de l'école. */
+  const feedsChanged = (next: IcalFeeds, school: boolean) => {
+    setFeeds(next);
+    refreshToday();
+    if (school) refreshProfile();
+  };
+
+  const addIcal = () => {
+    if (!icalForm) return;
+    const issue = icalIssue(icalForm.label, icalForm.url);
+    if (issue) return Alert.alert("Lien iCal", issue);
+    return run("ical", "Lien iCal", async () => {
+      const next = await api.addIcalFeed(icalForm.label.trim(), cleanIcalUrl(icalForm.url) ?? "");
+      setIcalForm(null);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      feedsChanged(next, next.feeds.some((f) => f.school));
+    });
+  };
+
+  const removeIcal = (feed: IcalFeed) =>
+    Alert.alert(`Retirer « ${feed.label} » ?`, "Elio ne lira plus cet agenda.", [
+      { text: "Annuler", style: "cancel" },
+      {
+        text: "Retirer",
+        style: "destructive",
+        onPress: () => run("ical", feed.label, async () => feedsChanged(await api.removeIcalFeed(feed.id), feed.school)),
+      },
+    ]);
+
+  const icalRows = (list: IcalFeeds) => [
+    ...list.feeds.map((f) => (
+      <SettingRow
+        key={f.id}
+        icon={f.school ? "school" : "link"}
+        tint={f.school ? p.school : undefined}
+        label={f.label}
+        sub={f.host}
+        right={<StatusChip />}
+        onPress={() => removeIcal(f)}
+        accessibilityLabel={`Agenda ${f.label}, lu depuis ${f.host}. Toucher pour retirer`}
+      />
+    )),
+    list.feeds.length < list.max ? (
+      <View key="add">
+        <SettingRow
+          icon="plus"
+          label="Ajouter un lien iCal"
+          sub={list.feeds.length ? null : "École, Moodle, sport… en lecture seule"}
+          right={icalForm ? null : <RowAction label="Ajouter" />}
+          onPress={() => setIcalForm((f) => (f ? null : { label: list.feeds.some((x) => x.school) ? "" : "École", url: "" }))}
+          busy={busy === "ical"}
+        />
+        {icalForm ? (
+          <View style={styles.form}>
+            <TextInput
+              value={icalForm.label}
+              onChangeText={(label) => setIcalForm({ ...icalForm, label })}
+              placeholder="Nom (École, Moodle, Sport…)"
+              placeholderTextColor={p.ink3}
+              maxLength={ICAL_LABEL_MAX}
+              keyboardAppearance="dark"
+              accessibilityLabel="Nom de cet agenda"
+              style={[type.callout, styles.input, { borderColor: p.edge, color: p.ink, backgroundColor: p.surface }]}
+            />
+            <IcalField
+              value={icalForm.url}
+              onChangeText={(url) => setIcalForm({ ...icalForm, url })}
+              onSubmit={addIcal}
+              kind={isSchoolLabel(icalForm.label) ? "school" : "ical"}
+              placeholder="Lien iCal (https:// ou webcal://)"
+            />
+            <View style={styles.actions}>
+              <Button label="Annuler" kind="ghost" small onPress={() => setIcalForm(null)} />
+              <Button label="Ajouter" small onPress={addIcal} busy={busy === "ical"} />
+            </View>
+          </View>
+        ) : null}
+      </View>
+    ) : null,
+  ];
 
   const choosePrimary = (provider: CalendarProvider) => run("primary", "Agenda principal", () => api.setPrimaryCalendar(provider));
 
@@ -228,7 +320,8 @@ export function CalendarsSection() {
           {googleRow()}
           {otherRow("icloud", () => setForm({ appleId: "", appPassword: "" }))}
           {otherRow("outlook", linkOutlook)}
-          {profile ? (
+          {feeds ? icalRows(feeds) : null}
+          {!feeds && profile ? (
             <View>
               <SettingRow
                 icon="link"

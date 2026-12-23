@@ -65,7 +65,7 @@ describe("buildTodo", () => {
   });
 });
 
-describe("tâches reportées (ELIO-59)", () => {
+describe("tâches reportées (ELIO-63)", () => {
   it("« hier » pour la veille, « le 20 » plus tôt, rien sinon", () => {
     expect(reportedLabel("2027-01-11", "2027-01-12")).toBe("hier");
     expect(reportedLabel("2026-12-31", "2027-01-01")).toBe("hier");

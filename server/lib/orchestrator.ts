@@ -16,7 +16,8 @@ import { addLink, addMemory } from "./peopleMedia";
 import { urlMentioned } from "./peopleMedia-core";
 import { cleanRelation, MISSING_COLUMN } from "./relation";
 import { DEFAULT_SETTINGS, findSlot, overlaps, planningLastDay, resolveConflicts, type FlexTask, type Interval, type Move, type Settings } from "./planner";
-import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
+import { originOnRollover } from "./taskOrigin";
+import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal, userTimeZone } from "./time";
 
 /**
  * Tout ce qu'il faut savoir sur l'utilisateur pour agir en son nom.
@@ -434,7 +435,10 @@ export async function applyMoves(ctx: Ctx, moves: Move[], state: State, bumpPost
       );
       continue;
     }
-    await placeTask(ctx, task, m.to, state, bumpPostpone ? { postpone_count: task.postpone_count + 1, priority: task.priority + 1 } : {});
+    // Report du soir : la tâche monte en priorité, et garde au premier report le jour où elle était prévue (ELIO-58).
+    const origin = bumpPostpone ? originOnRollover(task, userTimeZone(ctx.profile.timezone)) : null;
+    const bump = bumpPostpone ? { postpone_count: task.postpone_count + 1, priority: task.priority + 1, ...(origin ? { earliest: origin } : {}) } : {};
+    await placeTask(ctx, task, m.to, state, bump);
     out.push(`J'ai déplacé « ${m.title} » ${humanSlot(m.to.start)}.`);
   }
   return out;
@@ -446,7 +450,7 @@ export async function placeTask(
   task: TaskRow,
   to: Interval,
   state: State,
-  extra: Partial<Pick<TaskRow, "postpone_count" | "priority">> = {},
+  extra: Partial<Pick<TaskRow, "postpone_count" | "priority" | "earliest">> = {},
 ): Promise<void> {
   const moved = await placeEvent(ctx, task, to);
   await db()

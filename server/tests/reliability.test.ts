@@ -160,6 +160,11 @@ describe("panne de HyperPlanning (I1)", () => {
     const evening = await eveningRollover(await loadCtx("u1", profile as never), at(today, "21:00"), today);
     expect(evening).toContain("Dossier");
     expect(evening).toContain(SCHOOL_UNAVAILABLE);
+    // ELIO-58 : la tâche reportée garde son jour d'origine, la to-do du lendemain le montre.
+    expect(state.db.tables.tasks[0]).toMatchObject({ postpone_count: 1, earliest: today });
+    const next = await todayPlan(await loadCtx("u1", profile as never), at(addDays(today, 1), "08:00"), addDays(today, 1));
+    const moved = next.tasks.find((t) => t.id === "t1");
+    expect(moved).toMatchObject({ movedByElio: true, from: today });
     quiet.mockRestore();
   });
 

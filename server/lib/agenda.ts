@@ -8,6 +8,7 @@ import { listSchool } from "./hyperplanning";
 import { HttpError } from "./api";
 import type { Ctx } from "./orchestrator";
 import type { Busy } from "./planner";
+import { taskMarks, type TaskMarks } from "./taskOrigin";
 import { addDays, localToMs, msToLocal, userTimeZone } from "./time";
 
 export const MAX_AGENDA_DAYS = 14;
@@ -15,7 +16,7 @@ export const MAX_AGENDA_DAYS = 14;
 export type AgendaDay = {
   date: string;
   events: { title: string; time: string; end: string; kind: Busy["kind"] }[];
-  tasks: { id: string; title: string; time: string; durationMin: number; done: boolean }[];
+  tasks: ({ id: string; title: string; time: string; durationMin: number; done: boolean } & TaskMarks)[];
 };
 
 /** Lit `?start=AAAA-MM-JJ&days=N` (7 jours par défaut, 14 au plus). */
@@ -58,6 +59,7 @@ export function agendaDays(start: string, days: number, tz: string, busy: Busy[]
         time: msToLocal(Date.parse(t.scheduled_start!), tz).time,
         durationMin: t.duration_min,
         done: t.status === "done",
+        ...taskMarks(t, tz),
       }))
       .sort((a, b) => a.time.localeCompare(b.time));
     return { date, events, tasks: dayTasks };

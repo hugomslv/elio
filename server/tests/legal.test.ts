@@ -103,9 +103,14 @@ describe("pages légales", () => {
 
   it("la confidentialité dit ce qu'Apple exige, et garde les ancres ouvertes par le site et l'app", async () => {
     const html = await render(FILLED);
-    for (const id of ["donnees", "ia", "prestataires", "duree", "suppression", "droits", "mesure", "chat"]) expect(html.confidentialite).toContain(`id="${id}"`);
+    for (const id of ["donnees", "ia", "ia-tableau", "prestataires", "duree", "suppression", "droits", "mesure", "chat"]) expect(html.confidentialite).toContain(`id="${id}"`);
     for (const name of ["Supabase", "Vercel", "Anthropic", "Resend", "Expo", "Apple", "HyperPlanning", "PostHog"]) expect(html.confidentialite).toContain(name);
     expect(html["mentions-legales"]).toMatch(/id="donnees"[\s\S]*href="\/confidentialite"/);
+  });
+
+  it("dit que le tableau de bord demande l'accord pour l'IA, le garde dans le compte et permet de le retirer", async () => {
+    const html = (await render(FILLED)).confidentialite;
+    expect(html).toMatch(/id="ia-tableau"[\s\S]*avant le premier[\s\S]*serveur refuse tout message venu du tableau[\s\S]*Retirer mon accord/);
   });
 
   it("ne parle de Google, Gmail, Outlook, iCloud et Telegram que s'ils sont allumés", async () => {

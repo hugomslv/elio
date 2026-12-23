@@ -3,32 +3,88 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-/** « Parle à Elio » : envoie à POST /api/message, la même fonction que l'app, puis relit la page (Elio a pu ranger quelque chose). */
-export function Talk() {
+type Reply = { text: string; error: boolean };
+
+const json = { "content-type": "application/json" };
+
+/** Envoie au serveur et renvoie le corps JSON, ou lève une erreur avec le message à montrer. */
+async function call<T>(url: string, init: RequestInit): Promise<T> {
+  const res = await fetch(url, init).catch(() => null);
+  if (!res) throw new Error("Pas de connexion. Réessaie dans un instant.");
+  const body = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(body.error ?? "Elio n'a pas pu répondre. Réessaie dans un instant.");
+  return body;
+}
+
+/**
+ * « Parle à Elio » du tableau de bord (ELIO-32). Rien ne part à l'IA avant l'accord, donné une fois par compte
+ * (même version que l'app) et enregistré sur le serveur, qui refuse sinon. Les messages passent par
+ * POST /api/tableau/message, le même traitement que l'app ; la page est relue ensuite (Elio a pu ranger quelque chose).
+ */
+export function Talk({ consent, version }: { consent: boolean; version: number }) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [reply, setReply] = useState<{ text: string; error: boolean } | null>(null);
+  const [reply, setReply] = useState<Reply | null>(null);
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    const message = text.trim();
-    if (!message || busy) return;
+  async function run(action: () => Promise<void>) {
     setBusy(true);
     setReply(null);
     try {
-      const res = await fetch("/api/message", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: message }) });
-      const body = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
-      if (res.ok && body.reply) {
-        setReply({ text: body.reply, error: false });
-        setText("");
-        router.refresh();
-      } else setReply({ text: body.error ?? "Elio n'a pas pu répondre. Réessaie dans un instant.", error: true });
-    } catch {
-      setReply({ text: "Pas de connexion. Réessaie dans un instant.", error: true });
+      await action();
+    } catch (err) {
+      setReply({ text: (err as Error).message, error: true });
     } finally {
       setBusy(false);
     }
+  }
+
+  const setConsent = (given: boolean) =>
+    run(async () => {
+      if (!given && !window.confirm("Retirer ton accord ? Elio ne pourra plus te répondre depuis le tableau tant que tu ne l'as pas redonné.")) return;
+      await call("/api/tableau/consent", given ? { method: "POST", headers: json, body: JSON.stringify({ version }) } : { method: "DELETE" });
+      router.refresh();
+    });
+
+  function send(e: React.FormEvent) {
+    e.preventDefault();
+    const message = text.trim();
+    if (!message || busy) return;
+    void run(async () => {
+      try {
+        const body = await call<{ reply: string }>("/api/tableau/message", { method: "POST", headers: json, body: JSON.stringify({ text: message }) });
+        setReply({ text: body.reply, error: false });
+        setText("");
+      } finally {
+        // Réponse, ou accord retiré depuis un autre onglet : la page se met à jour dans les deux cas.
+        router.refresh();
+      }
+    });
+  }
+
+  if (!consent) {
+    return (
+      <section className="tb-talk" aria-label="Parle à Elio">
+        {reply && (
+          <p className="tb-talk-reply is-error" role="alert">
+            {reply.text}
+          </p>
+        )}
+        <div className="glass tb-consent">
+          <span className="tb-orb tb-orb-sm" aria-hidden />
+          <p>
+            Pour te comprendre, Elio envoie ton message et ce qu&apos;il faut pour y répondre (agenda, tâches, noms de tes fiches…) à Claude,
+            l&apos;IA d&apos;Anthropic. Tu es d&apos;accord ?{" "}
+            <a href="/confidentialite#ia" target="_blank" rel="noopener">
+              Ce qui est envoyé
+            </a>
+          </p>
+          <button type="button" onClick={() => setConsent(true)} disabled={busy}>
+            {busy ? "…" : "J'accepte"}
+          </button>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -52,6 +108,16 @@ export function Talk() {
           {busy ? "…" : "Envoyer"}
         </button>
       </form>
+      <p className="tb-talk-note">
+        Ton message part à Claude (Anthropic).{" "}
+        <a href="/confidentialite#ia" target="_blank" rel="noopener">
+          Ce qui est envoyé
+        </a>{" "}
+        ·{" "}
+        <button type="button" className="tb-linkish" onClick={() => setConsent(false)} disabled={busy}>
+          Retirer mon accord
+        </button>
+      </p>
     </section>
   );
 }

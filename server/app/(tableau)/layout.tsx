@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Unbounded } from "next/font/google";
+import { AI_CONSENT_VERSION, webConsent } from "@/lib/aiConsent-core";
 import { Sidebar } from "./_components/Sidebar";
 import { Talk } from "./_components/Talk";
 import { tableauCtx } from "./_components/ctx";
@@ -20,7 +21,7 @@ export default async function TableauLayout({ children }: { children: React.Reac
       <Sidebar firstName={ctx.profile.first_name} />
       <div className="tb-main">
         <main className="tb-content">{children}</main>
-        <Talk />
+        <Talk consent={webConsent(ctx.profile.settings) !== null} version={AI_CONSENT_VERSION} />
       </div>
     </div>
   );

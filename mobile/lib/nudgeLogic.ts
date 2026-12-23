@@ -16,12 +16,15 @@ export type NudgePrefs = {
   after: boolean;
   /** Quelques points dans la journée. */
   day: boolean;
+  /** Fêtes, jours fériés et vacances (lib/dates.ts), et ceux qu'on ne veut pas : « meres », « feries »… */
+  dates: boolean;
+  datesOff: string[];
   /** Heures calmes "HH:MM" ; les mêmes heures = jamais. Peuvent passer minuit. */
   quietFrom: string;
   quietTo: string;
 };
 
-export const DEFAULT_NUDGES: NudgePrefs = { on: true, before: true, after: true, day: true, quietFrom: "22:00", quietTo: "07:00" };
+export const DEFAULT_NUDGES: NudgePrefs = { on: true, before: true, after: true, day: true, dates: true, datesOff: [], quietFrom: "22:00", quietTo: "07:00" };
 
 export const nudgePrefsKey = (userId: string) => `elio.nudges.${userId}`;
 export const snoozeKey = (userId: string) => `elio.nudges.snoozed.${userId}`;
@@ -38,8 +41,9 @@ export function parseNudgePrefs(raw: string | null): NudgePrefs {
     return out;
   }
   if (!saved || typeof saved !== "object") return out;
-  for (const k of ["on", "before", "after", "day"] as const) if (typeof saved[k] === "boolean") out[k] = saved[k];
+  for (const k of ["on", "before", "after", "day", "dates"] as const) if (typeof saved[k] === "boolean") out[k] = saved[k];
   for (const k of ["quietFrom", "quietTo"] as const) if (isTime(saved[k])) out[k] = saved[k];
+  if (Array.isArray(saved.datesOff)) out.datesOff = saved.datesOff.filter((k): k is string => typeof k === "string");
   return out;
 }
 
@@ -55,7 +59,7 @@ export function parseSnoozes(raw: string | null, now: number): Snoozes {
   }
 }
 
-export type Nudge = { id: string; at: number; title: string; body: string; taskId?: string };
+export type Nudge = { id: string; at: number; title: string; body: string; taskId?: string; /** Message WhatsApp à ouvrir au toucher (ELIO-62). */ message?: { to: string; text: string }; /** Écran ouvert au toucher ; l'accueil par défaut. */ url?: string };
 
 /** Toutes nos notifs portent ce préfixe : on ne touche jamais aux autres. */
 export const NUDGE_PREFIX = "elio.nudge.";
@@ -70,6 +74,10 @@ export const AFTER_MIN = 5;
 export const SNOOZE_MIN = 30;
 /** iOS garde les 64 notifs en attente les plus proches et jette les autres : on reste en dessous. */
 export const MAX_NUDGES = 60;
+/** Places gardées pour les dates importantes : posées des mois à l'avance, elles arrivent même sans rouvrir l'app. */
+export const MAX_DATE_NUDGES = 20;
+/** Places gardées pour les messages à envoyer (ELIO-62). Il en reste toujours au moins 20 pour la journée. */
+export const MAX_MESSAGE_NUDGES = 20;
 /** Jours d'agenda lus. */
 export const NUDGE_DAYS = 7;
 /** Les tâches bougent d'un jour à l'autre (report du soir) : au-delà de demain, on ne parle que des rendez-vous. */
@@ -143,11 +151,16 @@ export type NudgeInput = {
   eveningTime: string;
   /** Le serveur envoie déjà la to-do du matin et le bilan du soir à ce téléphone (jeton enregistré). */
   serverPush: boolean;
+  /** Rappels des dates importantes et des anniversaires (dateNudges), dans l'ordre. */
+  dates?: Nudge[];
+  /** Messages à envoyer (messageNudges), dans l'ordre. Demandés un par un : ils partent même si les « Hey boss » sont coupés. */
+  messages?: Nudge[];
 };
 
 /** Toutes les notifs à venir, dans l'ordre, sans dépasser la limite d'iOS. */
-export function planNudges({ days, now, tz, prefs, snoozes, morningTime, eveningTime, serverPush }: NudgeInput): Nudge[] {
-  if (!prefs.on) return [];
+export function planNudges({ days, now, tz, prefs, snoozes, morningTime, eveningTime, serverPush, dates = [], messages = [] }: NudgeInput): Nudge[] {
+  const own = messages.slice(0, MAX_MESSAGE_NUDGES);
+  if (!prefs.on) return own;
   const today = zonedClock(new Date(now), tz).date;
   const lastTaskDay = addDaysIso(today, TASK_DAYS - 1);
   const loud = (at: number) => !isQuiet(zonedClock(new Date(at), tz).time, prefs.quietFrom, prefs.quietTo);
@@ -234,5 +247,7 @@ export function planNudges({ days, now, tz, prefs, snoozes, morningTime, evening
     }
   }
 
-  return out.sort((a, b) => a.at - b.at).slice(0, MAX_NUDGES);
+  const byTime = (a: Nudge, b: Nudge) => a.at - b.at;
+  const far = dates.slice(0, MAX_DATE_NUDGES);
+  return [...out.sort(byTime).slice(0, MAX_NUDGES - own.length - far.length), ...far, ...own].sort(byTime);
 }

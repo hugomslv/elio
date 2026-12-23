@@ -255,6 +255,9 @@ export function summarizeSaved(actions: Action[], max = 6): SavedItem[] {
       case "person_link":
         add({ kind: "person", label: a.name });
         break;
+      case "plan_message":
+        add({ kind: "task", label: `Message à ${a.name}` });
+        break;
       case "note": {
         const first = a.text.split("\n")[0].trim();
         add({ kind: "note", label: first.length > 60 ? `${first.slice(0, 59)}…` : first });

@@ -53,7 +53,7 @@ export default function Privacy() {
       <h3>Ton compte</h3>
       <p>
         Ton adresse e-mail, pour te connecter avec un code, et ton prénom si tu le donnes. Tes réglages : fuseau horaire, heures de lever et de
-        coucher, repas, jours de repos, façon de déplacer les tâches.
+        coucher, repas, jours de repos, façon de déplacer les tâches et, si tu les donnes, ton pays, ton canton ou ta zone scolaire et si tu étudies.
       </p>
       <h3>Ce que tu confies à {APP}</h3>
       <p>
@@ -64,6 +64,11 @@ export default function Privacy() {
       <p>
         Les fiches parlent d&apos;autres personnes. N&apos;y mets que ce que tu as le droit de garder sur elles, et évite les sujets
         sensibles comme la santé, la religion ou la politique.
+      </p>
+      <p>
+        Les messages que tu demandes à {APP} de préparer : le prénom du destinataire, le jour, l&apos;heure et le texte. {APP} ne les envoie
+        pas et ne lit pas tes conversations : ton iPhone te prévient, puis ouvre WhatsApp avec le texte. Si tu choisis le contact dans
+        l&apos;app, son numéro reste sur ton iPhone.
       </p>
       <h3>Ta voix</h3>
       <p>
@@ -87,8 +92,8 @@ export default function Privacy() {
           <strong>Rappels</strong> : le titre, la date, s&apos;ils sont faits et s&apos;ils se répètent. {APP} peut les cocher.
         </li>
         <li>
-          <strong>Contacts</strong> : quand tu touches « Importer », le nom et l&apos;anniversaire des contacts qui en ont un. Ni numéro,
-          ni e-mail, ni adresse.
+          <strong>Contacts</strong> : quand tu les importes, le nom et, s&apos;il est noté, l&apos;anniversaire des contacts que tu coches. Ni
+          numéro, ni e-mail, ni adresse.
         </li>
       </ul>
       <h3>Autres comptes que tu peux relier</h3>
@@ -136,7 +141,7 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Programmées par ton iPhone</strong> : les rappels de la journée (« Hey boss »), avec le titre d&apos;une tâche ou d&apos;un
-          rendez-vous. Elles ne passent ni par notre serveur, ni par Expo, ni par l&apos;IA. Leurs réglages restent sur ton iPhone. Si tu
+          rendez-vous, et les messages à envoyer, avec leur texte. Elles ne passent ni par notre serveur, ni par Expo, ni par l&apos;IA. Leurs réglages restent sur ton iPhone. Si tu
           touches « Fait », l&apos;app coche la tâche dans ton compte.
         </li>
       </ul>
@@ -157,8 +162,8 @@ export default function Privacy() {
         {APP} envoie à Claude, l&apos;IA d&apos;Anthropic, ce qu&apos;il faut pour te comprendre et te répondre. Selon ce que tu fais :
       </p>
       <ul>
-        <li>ton message, tes derniers échanges des dernières 24 heures, ton prénom et ton fuseau horaire ;</li>
-        <li>tes tâches ouvertes et les titres et heures de ton agenda des prochains jours, y compris ceux de ton iPhone et tes cours si tu les as reliés ;</li>
+        <li>ton message, tes derniers échanges des dernières 24 heures, ton prénom, ton fuseau horaire et les fêtes et vacances scolaires à venir dans ta région ;</li>
+        <li>tes tâches ouvertes, les messages que tu as prévus, les titres et heures de ton agenda des prochains jours, y compris ceux de ton iPhone et tes cours si tu les as reliés ;</li>
         <li>tes projets en cours ou à venir : titre, dates, lieu, personnes et budget estimé ;</li>
         <li>les noms de tes fiches et, si tu poses une question sur tes proches ou tes notes, le contenu des fiches et notes trouvées ;</li>
         <li>le texte d&apos;une note dictée, avec les noms de tes fiches et les titres de tes notes, pour faire les liens ;</li>

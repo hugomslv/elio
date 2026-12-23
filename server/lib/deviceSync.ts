@@ -215,8 +215,8 @@ export const BirthdaysBody = z
       .array(
         z.object({
           name: z.string().trim().min(1).max(120),
-          /** « AAAA-MM-JJ », ou « MM-JJ » quand l'année est inconnue. */
-          birthday: z.string().refine((b) => realDay.safeParse(b.length === 5 ? `2000-${b}` : b).success),
+          /** « AAAA-MM-JJ », ou « MM-JJ » quand l'année est inconnue ; null : contact sans anniversaire. */
+          birthday: z.string().refine((b) => realDay.safeParse(b.length === 5 ? `2000-${b}` : b).success).nullable(),
         }),
       )
       .max(2000),
@@ -224,20 +224,20 @@ export const BirthdaysBody = z
   .strict();
 
 /**
- * Anniversaires des Contacts : crée les fiches manquantes et complète celles qui n'ont pas de date.
+ * Contacts choisis sur l'iPhone (nom et anniversaire, rien d'autre) : crée les fiches manquantes et complète celles qui n'ont pas de date.
  * Une date déjà connue d'Elio n'est jamais remplacée.
  */
-export async function importBirthdays(ctx: Ctx, people: { name: string; birthday: string }[]): Promise<{ added: number; completed: number }> {
+export async function importBirthdays(ctx: Ctx, people: { name: string; birthday: string | null }[]): Promise<{ added: number; completed: number }> {
   const known = unwrap<Person[]>(await db().from("people").select("*").eq("owner", ctx.userId));
   const byName = new Map(known.map((p) => [p.name.toLowerCase(), p]));
-  const fresh = new Map<string, { owner: string; name: string; birthday: string }>();
+  const fresh = new Map<string, { owner: string; name: string; birthday: string | null }>();
   let completed = 0;
   for (const p of people) {
     const key = p.name.toLowerCase();
     const person = byName.get(key);
     if (!person) {
       if (!fresh.has(key)) fresh.set(key, { owner: ctx.userId, ...p });
-    } else if (!person.birthday) {
+    } else if (!person.birthday && p.birthday) {
       person.birthday = p.birthday;
       unwrap(await db().from("people").update({ birthday: p.birthday, updated_at: new Date().toISOString() }).eq("owner", ctx.userId).eq("id", person.id).select("id"));
       completed++;

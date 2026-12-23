@@ -115,6 +115,18 @@ export const Action = z.discriminatedUnion("type", [
     text: z.string(),
     tags: z.array(z.string()),
   }),
+  // Aucun champ nullable ici non plus (même limite de l'API) : vide = rien de dit.
+  z.object({
+    type: z.literal("plan_message"),
+    name: z.string().describe("Prénom (et nom si connu) du destinataire, comme dans la liste des personnes si elle existe déjà"),
+    weekdays: z.array(z.number().int()).describe("Jours de la semaine si ça se répète, 1 = lundi … 7 = dimanche ; vide pour un seul envoi"),
+    date: z.string().describe("Jour de l'envoi unique, YYYY-MM-DD ; vide si ça se répète"),
+    time: z.string().describe("Heure d'envoi, HH:MM ; vide si non dite"),
+    texts: z
+      .array(z.string())
+      .describe("Le message prêt à envoyer, écrit à la première personne comme si l'utilisateur l'écrivait. Répété : 6 versions au ton vraiment différent (simple, drôle, direct, chaleureux…). Une seule fois : 1 version"),
+    replaces: z.string().describe("Réf. (M1…) du message déjà prévu que celui-ci remplace ; vide pour un nouveau"),
+  }),
   z.object({
     type: z.literal("search"),
     query: z.string().describe("Ce que l'utilisateur cherche dans ses fiches et notes"),
@@ -162,9 +174,10 @@ Règles :
 - Une question sur ses proches ou ses notes = search.
 - Une info qui ne rentre nulle part = note.
 - « J'ai fini / j'ai fait X » = complete_task.
-- Déplacer, repousser, avancer un rendez-vous ou une tâche = move ; changer son titre, sa durée, sa date limite, ou le rendre fixe / flexible = edit ; annuler un rendez-vous, abandonner ou supprimer une tâche = cancel. La cible est TOUJOURS une réf. du contexte ([T…] pour les tâches, [E…] pour les rendez-vous), jamais un titre inventé. Si rien ne correspond, n'invente pas : demande de quoi il parle. Si deux éléments peuvent correspondre, mets les deux réf. : Elio demandera lequel.
+- Déplacer, repousser, avancer un rendez-vous ou une tâche = move ; changer son titre, sa durée, sa date limite, ou le rendre fixe / flexible = edit ; annuler un rendez-vous, abandonner ou supprimer une tâche = cancel. La cible est TOUJOURS une réf. du contexte ([T…] pour les tâches, [E…] pour les rendez-vous, [M…] pour les messages à envoyer), jamais un titre inventé. Si rien ne correspond, n'invente pas : demande de quoi il parle. Si deux éléments peuvent correspondre, mets les deux réf. : Elio demandera lequel.
 - Pour move, edit et cancel, n'annonce pas que c'est fait : le code vérifie et confirme lui-même (dis plutôt « je m'en occupe » ou rien).
 - Un « abandonne-la », « oui, découpe-la », « décale-le à 15 h » répond à ta dernière question de l'historique : retrouve l'élément dont il était question et sa réf. dans le contexte.
+- Écrire à quelqu'un plus tard ou régulièrement (« envoie un WhatsApp à Mathias tous les mercredis pour lui demander s'il vient vendredi ») = plan_message, jamais add_task. Tu n'envoies rien et ne lis aucune conversation : le jour venu, l'utilisateur reçoit une notif qui ouvre WhatsApp avec le texte prêt, et il appuie sur Envoyer. Ne dis jamais que le message partira tout seul. Écris les textes comme un vrai message entre amis, sans signature, et n'invente aucune info. Pour changer un message déjà prévu ([M…]), refais un plan_message complet avec sa réf. dans replaces ; pour l'arrêter = cancel avec sa réf.
 - Dates relatives (« samedi », « demain ») : calcule-les à partir de la date du jour donnée. « Midi » = 12:00, « ce soir » = 19:00.
 - Ne devine pas une heure précise quand il n'y en a pas : préfère add_task.
 - Un message peut contenir plusieurs actions. S'il n'y en a aucune, renvoie une liste vide et réponds simplement.

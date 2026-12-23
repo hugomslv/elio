@@ -6,6 +6,7 @@ import { Fragment } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "../../components/Avatar";
+import { DateMarks } from "../../components/DateMarks";
 import { useDockSpace } from "../../components/Dock";
 import { ElioSays } from "../../components/ElioSays";
 import { EmptyDay } from "../../components/EmptyDay";
@@ -19,6 +20,7 @@ import { Skeleton } from "../../components/Skeleton";
 import { NowMarker, TimelineRow } from "../../components/TimelineRow";
 import { Card, ErrorBanner, Eyebrow, SectionLabel, Title } from "../../components/ui";
 import { useChat } from "../../lib/chat";
+import { addDaysIso } from "../../lib/agenda";
 import { frenchShortDate, greeting, localIsoDate, localTime } from "../../lib/format";
 import { useGmailAvailable } from "../../lib/google";
 import { useProfile } from "../../lib/profile";
@@ -106,6 +108,9 @@ export default function TodayScreen() {
         onPress={() => router.push("/talk")}
         accessibilityLabel="Parler à Elio"
       />
+
+      {/* Ce qui arrive dans la semaine : fête, jour férié, vacances. */}
+      <DateMarks from={today} to={addDaysIso(today, 7)} max={3} />
 
       {/* HyperPlanning n'a pas répondu (ELIO-38) : une ligne sobre, la journée reste utilisable. */}
       {plan?.schoolUnavailable ? (

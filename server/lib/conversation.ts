@@ -6,6 +6,7 @@ import type { TaskRow } from "./db";
 import { HISTORY_CLOSE, HISTORY_OPEN, stripTags } from "./interpret";
 import { budgetTotal, datesOf, type PlanRow } from "./plans-core";
 import { SHARED_CLOSE, SHARED_OPEN } from "./share-core";
+import { whenLabel, type PlannedMessage } from "./plannedMessages-core";
 import { humanSlot, msToLocal } from "./time";
 
 /** Longueur max d'un titre montré à Claude. */
@@ -21,7 +22,7 @@ export function safeTitle(title: string): string {
 }
 
 /** Un élément que l'utilisateur peut déplacer, modifier ou annuler, désigné à Claude par sa réf. (T1, E2…). */
-export type Target = { ref: string; kind: "task"; task: TaskRow } | { ref: string; kind: "event"; event: CalendarBusy };
+export type Target = { ref: string; kind: "task"; task: TaskRow } | { ref: string; kind: "event"; event: CalendarBusy } | { ref: string; kind: "message"; message: PlannedMessage };
 
 export type Targets = Map<string, Target>;
 
@@ -31,8 +32,9 @@ const MAX_EVENTS = 40;
 /**
  * Réf. des éléments visables : toutes les tâches ouvertes (T1…), puis les rendez-vous à venir (E1…) :
  * tous ceux d'ici `until`, et au-delà seulement ceux qu'Elio a créés. Les cours ne sont pas visables.
+ * Enfin les messages à envoyer (M1…, ELIO-62).
  */
-export function buildTargets(tasks: TaskRow[], busy: CalendarBusy[], now: number, until: number): Targets {
+export function buildTargets(tasks: TaskRow[], busy: CalendarBusy[], now: number, until: number, messages: PlannedMessage[] = []): Targets {
   const out: Targets = new Map();
   tasks.forEach((task, i) => out.set(`T${i + 1}`, { ref: `T${i + 1}`, kind: "task", task }));
   busy
@@ -40,12 +42,14 @@ export function buildTargets(tasks: TaskRow[], busy: CalendarBusy[], now: number
     .sort((a, b) => a.start - b.start)
     .slice(0, MAX_EVENTS)
     .forEach((event, i) => out.set(`E${i + 1}`, { ref: `E${i + 1}`, kind: "event", event }));
+  messages.forEach((message, i) => out.set(`M${i + 1}`, { ref: `M${i + 1}`, kind: "message", message }));
   return out;
 }
 
 /** « Réviser » (prévue lundi 22 décembre à 10 h) : pour les questions et les confirmations. */
 export function targetLabel(t: Target): string {
   if (t.kind === "event") return `« ${safeTitle(t.event.title)} » (${humanSlot(t.event.start)})`;
+  if (t.kind === "message") return `le message à ${safeTitle(t.message.to_name)} (${whenLabel(t.message)})`;
   const title = safeTitle(t.task.title);
   return t.task.scheduled_start ? `« ${title} » (prévue ${humanSlot(Date.parse(t.task.scheduled_start))})` : `« ${title} »`;
 }
@@ -65,13 +69,21 @@ export function tasksBlock(targets: Targets): string {
   return `Tâches ouvertes :\n${lines.join("\n") || "aucune"}`;
 }
 
+/** Les messages à envoyer avec leur réf., pour le contexte. Vide s'il n'y en a pas. */
+export function messagesBlock(targets: Targets): string {
+  const lines = [...targets.values()].flatMap((t) =>
+    t.kind === "message" ? [`- [${t.ref}] à ${safeTitle(t.message.to_name)}, ${whenLabel(t.message)} : « ${safeTitle(t.message.texts[0])} »`] : [],
+  );
+  return lines.length ? `Messages à envoyer déjà prévus :\n${lines.join("\n")}` : "";
+}
+
 /** L'agenda des prochains jours (jusqu'à `until`) puis les rendez-vous d'Elio plus lointains, avec leur réf. */
 export function agendaBlock(targets: Targets, busy: CalendarBusy[], now: number, until: number): string {
   const refOf = new Map<CalendarBusy, string>();
   const taskRef = new Map<string, string>();
   for (const t of targets.values()) {
     if (t.kind === "event") refOf.set(t.event, t.ref);
-    else taskRef.set(t.task.id, t.ref);
+    else if (t.kind === "task") taskRef.set(t.task.id, t.ref);
   }
   const line = (b: CalendarBusy) => {
     const ref = b.kind === "flexible" ? taskRef.get(b.id) : refOf.get(b);
@@ -149,4 +161,21 @@ export function historyBlock(messages: HistoryMessage[]): string {
   }
   if (!lines.length) return "";
   return `Derniers messages échangés (pour comprendre le message actuel, pas à traiter) :\n${HISTORY_OPEN}\n${lines.join("\n")}\n${HISTORY_CLOSE}`;
+}
+
+/** Prénoms envoyés à Claude à chaque message : au-delà, un carnet de contacts entier partirait à chaque fois. */
+export const MAX_KNOWN_PEOPLE = 80;
+
+const words = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\d]+/gu) ?? [];
+
+/** Les personnes nommées dans le message ou la conversation, puis les fiches modifiées le plus récemment. */
+export function relevantPeople<T extends { name: string; updated_at?: string }>(people: T[], text: string, max = MAX_KNOWN_PEOPLE): T[] {
+  if (people.length <= max) return people;
+  const said = new Set(words(text));
+  const named = (p: T) => words(p.name).some((w) => w.length > 1 && said.has(w));
+  return people
+    .map((p) => ({ p, named: named(p) }))
+    .sort((a, b) => Number(b.named) - Number(a.named) || (b.p.updated_at ?? "").localeCompare(a.p.updated_at ?? ""))
+    .slice(0, max)
+    .map(({ p }) => p);
 }

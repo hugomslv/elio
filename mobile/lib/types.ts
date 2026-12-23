@@ -79,7 +79,12 @@ export type Settings = {
   schoolTasks: "none" | "small";
   /** Jours de repos, 1 = lundi … 7 = dimanche (ELIO-42 ; absent d'un ancien serveur). */
   restDays?: number[];
+  /** Où vit la personne, pour les fêtes, les jours fériés et les vacances ; absent tant qu'elle ne l'a pas dit. */
+  region?: Region;
 };
+
+/** Pays (« XX » : ailleurs), canton ou zone scolaire, et si la personne étudie (server/lib/dates.ts). */
+export type Region = { country: "CH" | "FR" | "BE" | "LU" | "XX"; area: string | null; student: boolean };
 
 /** Rythme de la journée réglé dans l'introduction et les réglages. */
 export type Rhythm = Pick<Settings, "dayStart" | "dayEnd" | "morningTime">;
@@ -123,7 +128,7 @@ export type CalendarsStatus = {
 export type ProfilePatch = {
   first_name?: string | null;
   hyperplanning_url?: string | null;
-  settings?: Partial<Pick<Settings, "dayStart" | "dayEnd" | "morningTime" | "moveMode" | "restDays">>;
+  settings?: Partial<Pick<Settings, "dayStart" | "dayEnd" | "morningTime" | "moveMode" | "restDays" | "region">>;
   onboarded?: true;
 };
 
@@ -158,6 +163,17 @@ export type PersonDetail = Person & {
   notes: (Note & { displayTitle: string })[];
   /** Relations qui ont une fiche, pour ouvrir la fiche liée (ELIO-27). */
   related?: { id: string; name: string; type: string }[];
+};
+
+/** GET /api/planned-messages : un message WhatsApp à envoyer, préparé par Elio (ELIO-62). */
+export type PlannedMessage = {
+  id: string;
+  to: string;
+  /** « tous les mercredis à 18 h » */
+  when: string;
+  time: string; // "HH:MM"
+  /** Prochains envois, avec la version du texte de chacun. */
+  upcoming: { date: string; text: string }[];
 };
 
 /** Un colis repéré dans les mails (server/lib/mail-views.ts, parcelView). */

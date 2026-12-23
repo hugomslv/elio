@@ -32,6 +32,26 @@ export const Action = z.discriminatedUnion("type", [
     end: time.nullable().describe("null si inconnue : on utilisera durationMin"),
     durationMin: z.number().int().nullable().describe("Durée estimée si end est null (repas 90, café 60, rdv 60)"),
     people: z.array(z.string()).describe("Prénoms des personnes présentes"),
+    duringPlan: z
+      .boolean()
+      .optional()
+      .describe("true si ce rendez-vous fait partie d'un projet déjà prévu (vol, hôtel, activité sur place), ou si l'utilisateur vient de confirmer qu'il le veut quand même"),
+  }),
+  // Aucun champ nullable ici : l'API limite leur nombre dans tout le schéma. Vide ou « unchanged » = rien de dit.
+  z.object({
+    type: z.literal("plan"),
+    ref: z.string().describe("Réf. du projet existant à modifier (P1, P2…), recopiée du contexte ; vide pour un nouveau projet"),
+    title: z.string().describe("Court, ex. « Vacances de mars » ; vide = inchangé"),
+    start: z.string().describe("Premier jour YYYY-MM-DD ; vide si l'utilisateur n'a pas donné de dates précises, jamais deviné"),
+    end: z.string().describe("Dernier jour inclus YYYY-MM-DD ; vide si inconnu"),
+    place: z.string().describe("Destination ; vide si inconnue"),
+    people: z.array(z.string()).describe("Personnes à ajouter, sans l'utilisateur"),
+    removePeople: z.array(z.string()).describe("Personnes qui ne viennent plus"),
+    status: z.enum(["maybe", "confirmed", "cancelled", "unchanged"]).describe("maybe = pas encore sûr (par défaut pour un nouveau projet)"),
+    budget: z
+      .array(z.object({ label: z.string(), low: z.number(), high: z.number() }))
+      .describe("Seulement si l'utilisateur parle de coût ou de budget : transport, logement, repas, activités… en CHF, par personne, pour tout le séjour, fourchette réaliste. Vide sinon"),
+    duringPlan: z.boolean().describe("true seulement si l'utilisateur vient de confirmer qu'il le veut malgré un autre projet aux mêmes dates"),
   }),
   z.object({
     type: z.literal("add_task"),
@@ -131,6 +151,10 @@ Il te parle en vrac, souvent par message vocal retranscrit. Tu transformes son m
 
 Règles :
 - Un rendez-vous avec une heure ou avec quelqu'un = add_event (fixe). Une chose à faire sans heure imposée = add_task (flexible, le planificateur choisit le créneau).
+- Un projet sur un ou plusieurs jours entiers (vacances, week-end, voyage, camp), même pas sûr = un seul plan, jamais un add_event ni un add_task. Pas sûr = maybe ; « c'est bon », « c'est réservé » = confirmed ; « on part plus » = cancelled. Pour changer un projet de la liste (dates, personnes, lieu, budget), renvoie un plan avec sa réf.
+- Dates d'un projet : seulement celles du message ou du contexte. « La semaine des vacances de mars » sans dates connues : laisse start et end vides, le code les demandera.
+- « Combien ça va me coûter ? » à propos d'un projet = plan avec sa réf. et un budget détaillé par poste. Si la destination est inconnue, estime pour un séjour simple depuis la Suisse et demande où il veut aller. Ne donne pas le total dans reply : le code l'écrit.
+- Si Elio vient de demander « je l'ajoute quand même ? » et que l'utilisateur dit oui, refais l'action demandée avec duringPlan = true : c'est la seule exception à la règle de l'historique.
 - « Ce jour-là j'avais prévu X » : X est une tâche flexible déjà dans la liste ; ne la recrée pas, le planificateur la déplacera.
 - Toute info sur une personne (goûts, job, anniversaire, couple, famille) = person_info. Si le message dit ce qu'elle est pour l'utilisateur (« ma sœur », « mon pote de gym », « ma copine », « ma collègue »), remplis relationToMe (Sœur, Ami, Copine, Collègue) ; sinon null, jamais deviné. Quand une personne est citée dans un add_event, ajoute aussi un fait daté dans sa fiche.
 - Un moment vécu avec quelqu'un (« on a fait X avec Léa », « super soirée chez Tom ») = person_memory (inutile d'en faire aussi un fait).

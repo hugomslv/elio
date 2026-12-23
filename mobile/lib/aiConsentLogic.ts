@@ -4,7 +4,7 @@
  * À augmenter si ce qui est envoyé à l'IA, ou à qui, change : l'accord est alors redemandé.
  * À faire avant d'allumer GMAIL_ENABLED sur le serveur : tant qu'il est éteint, consent.tsx ne parle pas des mails.
  */
-export const AI_CONSENT_VERSION = 1;
+export const AI_CONSENT_VERSION = 2;
 
 /** Un accord par compte : une autre personne qui se connecte sur ce téléphone donne le sien. */
 export const aiConsentKey = (userId: string) => `elio.aiConsent.v${AI_CONSENT_VERSION}.${userId}`;

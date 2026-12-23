@@ -108,7 +108,7 @@ describe("rappels et anniversaires", () => {
       { name: "Zoé", birthday: "01-09" },
     ]);
     const people = [{ name: "léa", birthday: null }, { name: "Neil", birthday: null }];
-    const contacts = [{ name: "Léa", birthday: "03-02" }, { name: "Neil", birthday: null }, { name: "Maya", birthday: null }];
+    const contacts = [{ name: "Maya", birthday: null }, { name: "Neil", birthday: null }, { name: "Léa", birthday: "03-02" }];
     expect(newContacts(contacts, people).map((c) => c.name)).toEqual(["Léa", "Maya"]);
     expect(importedLabel({ added: 0, completed: 0 })).toBe("Tout était déjà à jour.");
     expect(importedLabel({ added: 2, completed: 1 })).toContain("2 fiches créées, 1 fiche complétée");

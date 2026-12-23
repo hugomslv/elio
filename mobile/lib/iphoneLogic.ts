@@ -209,13 +209,15 @@ export function contactsOf(raw: RawContact[]): DeviceContact[] {
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
-/** Les contacts qui apportent quelque chose : pas encore dans Elio, ou avec un anniversaire qu'Elio ignore. */
+/** Les contacts qui apportent quelque chose : pas encore dans Elio, ou avec un anniversaire qu'Elio ignore. Ceux qui en ont un d'abord. */
 export function newContacts(contacts: DeviceContact[], people: { name: string; birthday: string | null }[]): DeviceContact[] {
   const known = new Map(people.map((p) => [p.name.toLowerCase(), p]));
-  return contacts.filter((c) => {
-    const person = known.get(c.name.toLowerCase());
-    return !person || (!person.birthday && !!c.birthday);
-  });
+  return contacts
+    .filter((c) => {
+      const person = known.get(c.name.toLowerCase());
+      return !person || (!person.birthday && !!c.birthday);
+    })
+    .sort((a, b) => Number(!!b.birthday) - Number(!!a.birthday));
 }
 
 export function importedLabel({ added, completed }: { added: number; completed: number }): string {

@@ -75,11 +75,10 @@ function ContactSheet({ contacts, onAdd, onClose }: { contacts: DeviceContact[];
   const p = useTheme();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
-  // Un anniversaire noté dans le carnet : sans doute un proche, coché d'avance.
-  const [chosen, setChosen] = useState(() => new Set(contacts.filter((c) => c.birthday).slice(0, MAX_IMPORT).map((c) => c.name)));
+  // Rien de coché d'avance, et pas de « Tout cocher » : chaque personne est choisie une par une (règle 5.1.2(v) d'Apple).
+  const [chosen, setChosen] = useState(() => new Set<string>());
   const [busy, setBusy] = useState(false);
   const shown = useMemo(() => contacts.filter((c) => matchesQuery({ name: c.name, grp: null, interests: [] }, query)), [contacts, query]);
-  const all = shown.length > 0 && shown.every((c) => chosen.has(c.name));
 
   const toggle = (name: string) => {
     if (!chosen.has(name) && chosen.size >= MAX_IMPORT) return Alert.alert("C'est beaucoup de monde", `Tu peux ajouter ${MAX_IMPORT} personnes à la fois.`);
@@ -90,15 +89,6 @@ function ContactSheet({ contacts, onAdd, onClose }: { contacts: DeviceContact[];
       return next;
     });
   };
-  const toggleAll = () =>
-    setChosen((s) => {
-      const next = new Set(s);
-      for (const c of shown) {
-        if (all) next.delete(c.name);
-        else if (next.size < MAX_IMPORT) next.add(c.name);
-      }
-      return next;
-    });
 
   const submit = async () => {
     setBusy(true);
@@ -118,7 +108,7 @@ function ContactSheet({ contacts, onAdd, onClose }: { contacts: DeviceContact[];
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
       <View style={[styles.sheet, { backgroundColor: p.bg, paddingBottom: insets.bottom + 12 }]}>
         <Header title="Qui ajouter ?" size={24} right={<IconButton icon="x" label="Fermer" onPress={close} />} />
-        <Text style={[type.footnote, { color: p.ink2 }]}>Elio copie le nom et l'anniversaire, rien d'autre. Ceux qui ont un anniversaire sont déjà cochés.</Text>
+        <Text style={[type.footnote, { color: p.ink2 }]}>Elio copie le nom et l'anniversaire, rien d'autre. Coche qui tu veux : ceux qui ont un anniversaire sont en premier.</Text>
         <View style={[styles.search, glass(p)]}>
           <Icon name="search" size={18} color={p.ink3} />
           <TextInput
@@ -134,8 +124,8 @@ function ContactSheet({ contacts, onAdd, onClose }: { contacts: DeviceContact[];
             accessibilityLabel="Chercher un contact"
           />
         </View>
-        <Pressable onPress={toggleAll} hitSlop={8} style={styles.all} accessibilityRole="button">
-          <Text style={[type.subhead, { color: p.accent }]}>{all ? "Tout décocher" : "Tout cocher"}</Text>
+        <Pressable onPress={() => setChosen(new Set())} disabled={!n} hitSlop={8} style={[styles.all, !n && { opacity: 0 }]} accessibilityRole="button" accessibilityElementsHidden={!n}>
+          <Text style={[type.subhead, { color: p.accent }]}>Tout décocher</Text>
         </Pressable>
         <FlatList
           data={shown}

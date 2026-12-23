@@ -4,6 +4,9 @@ export type EventKind = "fixed" | "school" | "flexible";
 
 export type PlanEvent = { title: string; time: string; end: string; kind: EventKind };
 
+/** Un projet (vacances, week-end) qui couvre un jour de l'agenda (ELIO-58). */
+export type DayPlan = { id: string; title: string; confirmed: boolean; people: string[]; noteId: string | null };
+
 export type PlanTask = { id: string; title: string; time: string; durationMin: number; done: boolean };
 
 /** GET /api/tasks : la journée (todayPlan). */

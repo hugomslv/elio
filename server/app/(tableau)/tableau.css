@@ -198,6 +198,19 @@ html:has(.tb), html:has(.tb) body { background: var(--bg); }
 .tb-talk-reply { margin: 0; padding: 14px 18px; border-radius: 18px; background: var(--glass); border: 1px solid var(--line); white-space: pre-line; line-height: 1.5; }
 .tb-talk-reply.is-error { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
 
+.tb-talk-note { margin: 0; padding: 0 16px; color: var(--ink-3); font-size: 12px; }
+.tb-talk-note a, .tb-linkish { color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; }
+.tb-linkish { border: none; background: none; padding: 0; font: inherit; cursor: pointer; }
+.tb-consent { display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 18px; border-radius: 24px; }
+.tb-consent p { flex: 1; margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+.tb-consent a { color: var(--cyan); text-decoration: underline; text-underline-offset: 2px; }
+.tb-consent button { height: 40px; padding: 0 20px; border-radius: 20px; border: none; background: var(--cyan); color: #05060a; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tb-consent button:disabled { opacity: 0.45; cursor: default; }
+
+.tb-error { max-width: 560px; margin: 40px auto 0; padding: 28px; }
+.tb-error h1 { font-size: 22px; }
+.tb-btn { height: 42px; padding: 0 22px; border-radius: 21px; border: none; background: var(--cyan); color: #05060a; font: inherit; font-weight: 600; cursor: pointer; }
+
 /* Écrans plus étroits (tablette, petite fenêtre) : sidebar en icônes, semaine sur deux lignes. */
 @media (max-width: 1100px) {
   .tb-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }

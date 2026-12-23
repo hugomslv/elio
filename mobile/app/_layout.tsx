@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AiConsentProvider, useAiConsent } from "../lib/aiConsent";
 import { ChatProvider } from "../lib/chat";
+import { DatesProvider } from "../lib/importantDates";
 import { IphoneProvider } from "../lib/iphone";
 import { MascotLookRoot } from "../lib/mascotLook";
 import { NotesProvider } from "../lib/notes";
@@ -35,6 +36,7 @@ function AppStack({ signedIn, consent, onboarding }: { signedIn: boolean; consen
         <Stack.Screen name="(tabs)" />
         {/* Les écrans de détail ont leur propre barre du haut (boutons ronds en verre). */}
         <Stack.Screen name="person/[id]" />
+        <Stack.Screen name="person/edit/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="note/[id]" />
         <Stack.Screen name="mail" />
         <Stack.Screen name="settings" />
@@ -91,15 +93,17 @@ function UserData({ userId, children }: { userId: string; children: ReactNode })
     <ProfileProvider key={userId}>
       <IphoneProvider userId={userId}>
         <TodayProvider>
-          <NudgeProvider userId={userId}>
-            <PeopleProvider>
-              <NotesProvider>
-                <ChatProvider>
-                  <PendingShareProvider>{children}</PendingShareProvider>
-                </ChatProvider>
-              </NotesProvider>
-            </PeopleProvider>
-          </NudgeProvider>
+          <DatesProvider userId={userId}>
+            <NudgeProvider userId={userId}>
+              <PeopleProvider>
+                <NotesProvider>
+                  <ChatProvider>
+                    <PendingShareProvider>{children}</PendingShareProvider>
+                  </ChatProvider>
+                </NotesProvider>
+              </PeopleProvider>
+            </NudgeProvider>
+          </DatesProvider>
         </TodayProvider>
       </IphoneProvider>
     </ProfileProvider>

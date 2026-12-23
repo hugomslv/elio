@@ -7,7 +7,7 @@
 // redonne pas. On relit donc toujours l'élément avant de le modifier.
 
 import { Platform } from "react-native";
-import { keepReminder, localDay, markOf, type ContactBirthday, birthdaysOf, type DeviceEvent, type DeviceReminder, type NativeEvent } from "./iphoneLogic";
+import { keepReminder, localDay, markOf, contactsOf, type DeviceContact, type DeviceEvent, type DeviceReminder, type NativeEvent } from "./iphoneLogic";
 
 export const IPHONE = Platform.OS === "ios";
 
@@ -159,11 +159,11 @@ export async function setReminderDone(id: string, done: boolean): Promise<void> 
   await cal.updateReminderAsync(id, { title: now.title, location: now.location, notes: now.notes, completed: done });
 }
 
-export async function readBirthdays(): Promise<{ people: ContactBirthday[]; limited: boolean }> {
+export async function readContacts(): Promise<{ contacts: DeviceContact[]; limited: boolean }> {
   const { Contact, ContactField, getPermissionsAsync } = await contactsModule();
   const [contacts, access] = await Promise.all([
     Contact.getAllDetails([ContactField.FULL_NAME, ContactField.BIRTHDAY] as const),
     getPermissionsAsync(),
   ]);
-  return { people: birthdaysOf(contacts), limited: access.accessPrivileges === "limited" };
+  return { contacts: contactsOf(contacts), limited: access.accessPrivileges === "limited" };
 }

@@ -1,6 +1,7 @@
 // Le planificateur : du code simple et prévisible, sans IA.
 // Il reçoit ce qui est déjà occupé et trouve où placer les tâches flexibles.
 
+import type { Region } from "./dates";
 import { addDays, localToMs, MIN } from "./time";
 
 export type Interval = { start: number; end: number };
@@ -41,6 +42,8 @@ export type Settings = {
   schoolTasks: "none" | "small";
   /** Jours de repos (1 = lundi … 7 = dimanche) : ils ne cassent jamais la série (ELIO-42). */
   restDays: number[];
+  /** Où vit la personne (lib/dates.ts) ; absent tant qu'elle ne l'a pas dit. */
+  region?: Region;
 };
 
 export const DEFAULT_SETTINGS: Settings = {

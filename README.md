@@ -117,6 +117,21 @@ général, un par type, et des heures calmes (22:00 à 07:00 par défaut), propr
 - Si ce téléphone ne reçoit pas les notifications du serveur, l'app envoie aussi un mot le matin et le soir ; sinon non, pour éviter les doublons.
 - Règles dans `mobile/lib/nudgeLogic.ts` (pur, testé).
 
+#### Les dates importantes (ELIO-60)
+
+L'introduction demande où la personne habite (pays, canton ou zone scolaire) et si elle étudie ; Réglages > Fêtes et vacances
+permet de changer. Elio connaît alors les fêtes (mères, pères, Saint-Valentin…), les jours fériés et les vacances scolaires,
+les montre dans l'agenda et prévient à 10:00 : une semaine avant une fête puis le jour même, deux semaines avant Noël, la veille
+d'un jour férié, une semaine avant des vacances et le jour avant la reprise. Chaque rappel se coupe dans Réglages > Notifications.
+
+- Tout est calculé sur le serveur, sans IA ni service extérieur (`server/lib/dates.ts`, route `GET /api/dates`) : une correction
+  arrive dans l'app sans nouvelle version. Aucune migration, la région est dans `profiles.settings.region`.
+- **Une fois par an**, compléter `server/lib/school-holidays.ts` : la Suisse va jusqu'à Noël 2027, la France jusqu'au printemps 2028.
+  Sources : liste « Schulferien » de la CDIP (edudoc.ch) et calendrier du ministère français. Une période fixée par chaque
+  commune reste absente : pas de date inventée.
+- Les notifs sont posées sur le téléphone, 20 dates d'avance au plus : elles arrivent même si l'app n'est pas rouverte.
+- Les anniversaires des fiches passent par le même chemin quand le téléphone ne reçoit pas les notifications du serveur.
+
 ### Messages WhatsApp à envoyer (ELIO-62)
 
 « Tous les mercredis à 18 h, demande à Mathias s'il vient vendredi, avec un ton différent » : Elio écrit six versions et les utilise à

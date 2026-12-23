@@ -7,7 +7,8 @@ import { errorMessage } from "./errors";
 import { forgetDevice, once } from "./forgetDevice";
 import { supabase } from "./supabase";
 import type { Agenda } from "./agenda";
-import type { ContactBirthday, SyncBody, SyncResult } from "./iphoneLogic";
+import type { DatesReply } from "./dates";
+import type { DeviceContact, SyncBody, SyncResult } from "./iphoneLogic";
 import type { SavedItem, ShareBody, ShareResult } from "./shareLogic";
 import type {
   CalendarProvider,
@@ -109,6 +110,8 @@ export const api = {
   /** Plusieurs jours d'agenda (écran Agenda, ELIO-20) : rendez-vous, cours et tâches. */
   agenda: (start: string, days: number) =>
     request<Agenda>(`/api/agenda?start=${encodeURIComponent(start)}&days=${days}`),
+  /** Fêtes, jours fériés et vacances scolaires de la région (server/lib/dates.ts). */
+  dates: () => request<DatesReply>("/api/dates"),
   setTaskDone: (id: string, done: boolean) => request<{ ok: true; streak?: Streak | null }>("/api/tasks", { method: "POST", body: { id, done } }),
   /** « Trouve-moi un créneau » pour une tâche à placer (ELIO-41). */
   placeTask: (id: string) => request<PlaceResult>(`/api/tasks/${encodeURIComponent(id)}/place`, { method: "POST" }),
@@ -171,11 +174,11 @@ export const api = {
   unlinkIcloud: () => request<CalendarsStatus>("/api/calendars/icloud", { method: "DELETE" }),
   outlookLink: () => request<{ url: string; expiresAt: string }>("/api/microsoft/link", { method: "POST" }),
   unlinkOutlook: () => request<CalendarsStatus>("/api/microsoft", { method: "DELETE" }),
-  /** Apps de l'iPhone (ELIO-51) : agenda du téléphone, synchronisation, anniversaires des Contacts. */
+  /** Apps de l'iPhone (ELIO-51) : agenda du téléphone, synchronisation, noms et anniversaires des Contacts. */
   linkIphone: () => request<CalendarsStatus>("/api/calendars/iphone", { method: "POST" }),
   unlinkIphone: () => request<CalendarsStatus>("/api/calendars/iphone", { method: "DELETE" }),
   syncDevice: (body: SyncBody) => request<SyncResult>("/api/device/sync", { method: "POST", body }),
-  importBirthdays: (people: ContactBirthday[]) =>
+  importContacts: (people: DeviceContact[]) =>
     request<{ added: number; completed: number }>("/api/device/birthdays", { method: "POST", body: { people } }),
   /** Supprime définitivement le compte (ELIO-40) ; relançable après un échec partiel. */
   deleteAccount: () => request<{ deleted: true }>("/api/account", { method: "DELETE", body: { confirm: DELETE_WORD } }),

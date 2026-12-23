@@ -98,6 +98,6 @@ export function personHeroMeta(p: Pick<Person, "grp" | "birthday" | "relationToM
 
 /** Avant de supprimer une fiche : ce qui part, et ce qui peut la faire revenir (l'import des Contacts, relancé à la main). */
 export function deletePersonText(person: Pick<Person, "birthday">): string {
-  const back = person.birthday ? " Si tu réimportes les anniversaires de tes Contacts, elle peut revenir avec son nom et sa date." : "";
+  const back = person.birthday ? " Si tu réimportes tes Contacts, elle peut revenir avec son nom et sa date." : "";
   return `Ses photos, souvenirs et liens seront effacés pour de bon. Tes notes restent, et son nom peut rester dans tes notes et dans d'autres fiches.${back}`;
 }

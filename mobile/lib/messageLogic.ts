@@ -1,7 +1,7 @@
 // Messages WhatsApp à envoyer (ELIO-62), sans module natif : numéros, lien WhatsApp et notifs à poser.
 // Testé dans tests/messageLogic.test.ts.
 
-import { MAX_NUDGES, NUDGE_PREFIX, zonedMs, type Nudge } from "./nudgeLogic";
+import { MAX_MESSAGE_NUDGES, NUDGE_PREFIX, zonedMs, type Nudge } from "./nudgeLogic";
 import type { PlannedMessage } from "./types";
 
 /** Indicatif des pays où l'on retire le 0 du numéro national (l'Italie, par exemple, le garde). */
@@ -55,9 +55,6 @@ export function asMessage(v: unknown): { to: string; text: string } | null {
   return typeof m?.to === "string" && typeof m.text === "string" ? { to: m.to, text: m.text } : null;
 }
 
-/** Au plus autant de messages en attente, pour laisser de la place aux notifs de la journée. */
-const MAX_MESSAGES = 20;
-
 /** Une notif par envoi. L'heure a été choisie pour ce message : les heures calmes ne s'appliquent pas. */
 export function messageNudges(messages: PlannedMessage[], now: number, tz?: string | null): Nudge[] {
   return messages
@@ -67,14 +64,11 @@ export function messageNudges(messages: PlannedMessage[], now: number, tz?: stri
         at: zonedMs(date, m.time, tz),
         title: `Hey boss, ton message à ${m.to}`,
         body: `${text}\nTouche pour ouvrir WhatsApp.`,
+        url: "/messages",
         message: { to: m.to, text },
       })),
     )
     .filter((n) => n.at > now)
     .sort((a, b) => a.at - b.at)
-    .slice(0, MAX_MESSAGES);
+    .slice(0, MAX_MESSAGE_NUDGES);
 }
-
-/** Messages et notifs de la journée ensemble, sous la limite d'iOS : les messages passent d'abord. */
-export const withMessages = (messages: Nudge[], day: Nudge[]): Nudge[] =>
-  [...messages, ...day.slice(0, MAX_NUDGES - messages.length)].sort((a, b) => a.at - b.at);

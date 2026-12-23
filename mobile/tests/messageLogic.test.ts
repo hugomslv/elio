@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { asMessage, messageNudges, parsePhones, whatsappNumber, whatsappUrl, withMessages } from "../lib/messageLogic";
-import { MAX_NUDGES, zonedMs, type Nudge } from "../lib/nudgeLogic";
+import { asMessage, messageNudges, parsePhones, whatsappNumber, whatsappUrl } from "../lib/messageLogic";
+import { DEFAULT_NUDGES, MAX_NUDGES, planNudges, zonedMs, type Nudge } from "../lib/nudgeLogic";
 
 const tz = "Europe/Zurich";
 const message = (id: string, dates: string[]) => ({
@@ -44,13 +44,28 @@ describe("messageNudges", () => {
     expect(new Date(nudges[0].at).toISOString()).toBe("2026-12-30T17:00:00.000Z");
   });
 
-  it("reste sous la limite d'iOS sans perdre un message", () => {
-    const now = zonedMs("2026-12-01", "08:00", tz);
-    const own = messageNudges([message("m", ["2026-12-30"])], now, tz);
-    const day: Nudge[] = Array.from({ length: MAX_NUDGES }, (_, i) => ({ id: `d${i}`, at: now + i, title: "", body: "" }));
-    const all = withMessages(own, day);
-    expect(all).toHaveLength(MAX_NUDGES);
-    expect(all.at(-1)).toBe(own[0]);
+  const now = zonedMs("2026-12-23", "06:00", tz);
+  const input = { now, tz, snoozes: {}, morningTime: "07:00", eveningTime: "21:00", serverPush: true };
+  const days = ["23", "24", "25", "26", "27", "28", "29"].map((d) => ({
+    date: `2026-12-${d}`,
+    tasks: [],
+    events: Array.from({ length: 12 }, (_, i) => ({ title: `Cours ${i}`, time: `${8 + i}`.padStart(2, "0") + ":00", end: "21:00", kind: "fixed" as const })),
+  }));
+  // Les plus lointaines de toutes : une simple coupe par date les perdrait.
+  const later = (kind: string, count: number): Nudge[] =>
+    Array.from({ length: count }, (_, i) => ({ id: `${kind}${i}`, at: now + (100 + i) * 86_400_000, title: "", body: "" }));
+
+  it("journée, dates et messages ensemble : sous la limite d'iOS, sans perdre ni message ni date", () => {
+    const out = planNudges({ ...input, days, prefs: DEFAULT_NUDGES, dates: later("date", 25), messages: later("message", 25) });
+    const count = (kind: string) => out.filter((n) => n.id.startsWith(kind)).length;
+    expect(out).toHaveLength(MAX_NUDGES);
+    expect([count("message"), count("date"), count("elio.nudge.")]).toEqual([20, 20, 20]);
+    expect(out.map((n) => n.at)).toEqual(out.map((n) => n.at).sort((a, b) => a - b));
+  });
+
+  it("« Hey boss » coupé : seuls les messages demandés partent", () => {
+    const out = planNudges({ ...input, days, prefs: { ...DEFAULT_NUDGES, on: false }, dates: later("date", 3), messages: later("message", 2) });
+    expect(out.map((n) => n.id)).toEqual(["message0", "message1"]);
   });
 });
 

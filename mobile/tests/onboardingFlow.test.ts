@@ -22,10 +22,10 @@ import {
 import type { PermissionState } from "../lib/pushLogic";
 
 describe("parcours", () => {
-  it("enchaîne les six écrans dans l'ordre voulu", () => {
-    expect(ONBOARDING_STEPS).toEqual(["bienvenue", "prenom", "rythme", "agendas", "notifications", "message"]);
+  it("enchaîne les huit écrans dans l'ordre voulu", () => {
+    expect(ONBOARDING_STEPS).toEqual(["bienvenue", "prenom", "rythme", "lieu", "agendas", "proches", "notifications", "message"]);
     expect(nextStep("bienvenue")).toBe("prenom");
-    expect(nextStep("agendas")).toBe("notifications");
+    expect(nextStep("agendas")).toBe("proches");
     expect(nextStep("notifications")).toBe("message");
     expect(nextStep("message")).toBeNull();
   });
@@ -39,12 +39,12 @@ describe("parcours", () => {
 
   it("numérote, remplit la barre et la décrit pour VoiceOver", () => {
     expect(stepNumber("bienvenue")).toBe(1);
-    expect(stepNumber("message")).toBe(6);
-    expect(stepProgress("bienvenue")).toBeCloseTo(1 / 6);
+    expect(stepNumber("message")).toBe(8);
+    expect(stepProgress("bienvenue")).toBeCloseTo(1 / 8);
     expect(stepProgress("message")).toBe(1);
     const values = ONBOARDING_STEPS.map(stepProgress);
     expect([...values].sort((a, b) => a - b)).toEqual(values);
-    expect(stepLabel("rythme")).toBe("Étape 3 sur 6");
+    expect(stepLabel("rythme")).toBe("Étape 3 sur 8");
   });
 });
 

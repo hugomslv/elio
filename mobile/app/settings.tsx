@@ -14,6 +14,7 @@ import { ElioMark } from "../components/ElioMark";
 import { Icon } from "../components/Icon";
 import { IphoneSection } from "../components/IphoneSection";
 import { NotificationsSection } from "../components/NotificationsSection";
+import { RegionFields } from "../components/RegionFields";
 import { MoveModePicker, RhythmFields } from "../components/RhythmFields";
 import { RowAction, RowValue, SettingRow, SettingRows, StatusChip } from "../components/SettingRow";
 import { TelegramSection } from "../components/TelegramSection";
@@ -21,12 +22,13 @@ import { Button, Card, Divider, ErrorBanner, Header, IconButton, SectionLabel } 
 import { useAiConsent } from "../lib/aiConsent";
 import { openHelp, openPrivacy } from "../lib/sitePages";
 import { ApiError } from "../lib/api";
+import { guessRegion, regionLabel } from "../lib/dates";
 import { useGmailAvailable, useGoogleConnect } from "../lib/google";
 import { signOutAndForgetDevice } from "../lib/pushDevice";
 import { cleanFirstName, nearestSlot, rhythmIssue, timeSlots, type ProfileChanges } from "../lib/onboarding";
 import { useProfile } from "../lib/profile";
 import { useSession } from "../lib/session";
-import type { MoveMode, Rhythm, Settings } from "../lib/types";
+import type { MoveMode, Region, Rhythm, Settings } from "../lib/types";
 import { font, type, useTheme } from "../theme";
 
 const SLOTS = timeSlots();
@@ -205,6 +207,46 @@ function RhythmSection({ settings }: { settings: Settings }) {
   );
 }
 
+/** « Où tu habites » : déplie le pays, le canton et les études ; chaque choix est enregistré tout de suite. */
+function RegionSection({ saved, timezone }: { saved: Region | undefined; timezone: string }) {
+  const p = useTheme();
+  const { save } = useProfile();
+  const [open, setOpen] = useState(false);
+  const [region, setRegion] = useState(saved);
+
+  const change = async (next: Region) => {
+    const before = region;
+    setRegion(next);
+    try {
+      await save({ region: next });
+    } catch (err) {
+      setRegion(before);
+      Alert.alert("Où tu habites", err instanceof ApiError ? err.message : "Ta réponse n'a pas pu être enregistrée. Réessaie.");
+    }
+  };
+
+  const label = regionLabel(region);
+  return (
+    <>
+      <SectionLabel>Fêtes et vacances</SectionLabel>
+      <Card style={[styles.group, styles.groupTight]}>
+        <SettingRow
+          icon="cal"
+          label="Où tu habites"
+          right={label ? <RowValue value={label} /> : <RowAction label="Choisir" />}
+          onPress={() => setOpen((o) => !o)}
+        />
+        {open ? (
+          <View style={styles.region}>
+            <RegionFields value={region ?? guessRegion(timezone)} onChange={change} />
+          </View>
+        ) : null}
+      </Card>
+      <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>Elio connaît les fêtes, les jours fériés et les vacances de ta région.</Text>
+    </>
+  );
+}
+
 /** Gmail (ELIO-18) : connecter, ou couper la lecture des mails sans toucher à l'agenda. */
 function GmailSection() {
   const p = useTheme();
@@ -353,6 +395,8 @@ export default function SettingsScreen() {
 
       {profile ? <RhythmSection settings={profile.settings} /> : null}
 
+      {profile ? <RegionSection saved={profile.settings.region} timezone={profile.timezone} /> : null}
+
       <IphoneSection />
 
       <CalendarsSection />
@@ -400,6 +444,7 @@ const styles = StyleSheet.create({
   account: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 24 },
   accountText: { flex: 1, gap: 3 },
   group: { paddingVertical: 0, paddingHorizontal: 16, marginBottom: 24 },
+  region: { paddingTop: 8, paddingBottom: 16 },
   groupTight: { marginBottom: 10 },
   issue: { marginLeft: 4, marginBottom: 24 },
   note: { marginHorizontal: 2, marginBottom: 24 },

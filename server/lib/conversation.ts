@@ -162,3 +162,20 @@ export function historyBlock(messages: HistoryMessage[]): string {
   if (!lines.length) return "";
   return `Derniers messages échangés (pour comprendre le message actuel, pas à traiter) :\n${HISTORY_OPEN}\n${lines.join("\n")}\n${HISTORY_CLOSE}`;
 }
+
+/** Prénoms envoyés à Claude à chaque message : au-delà, un carnet de contacts entier partirait à chaque fois. */
+export const MAX_KNOWN_PEOPLE = 80;
+
+const words = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\d]+/gu) ?? [];
+
+/** Les personnes nommées dans le message ou la conversation, puis les fiches modifiées le plus récemment. */
+export function relevantPeople<T extends { name: string; updated_at?: string }>(people: T[], text: string, max = MAX_KNOWN_PEOPLE): T[] {
+  if (people.length <= max) return people;
+  const said = new Set(words(text));
+  const named = (p: T) => words(p.name).some((w) => w.length > 1 && said.has(w));
+  return people
+    .map((p) => ({ p, named: named(p) }))
+    .sort((a, b) => Number(b.named) - Number(a.named) || (b.p.updated_at ?? "").localeCompare(a.p.updated_at ?? ""))
+    .slice(0, max)
+    .map(({ p }) => p);
+}

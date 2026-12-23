@@ -20,6 +20,7 @@ import {
   type LinkInput,
   type LinkKind,
   type MemoryInput,
+  type PersonDetails,
   type PhotoInput,
 } from "./peopleMedia-core";
 import type { Ctx } from "./orchestrator";
@@ -365,6 +366,20 @@ export async function setIdeas(ctx: Ctx, personId: string, ideas: string[]): Pro
       .maybeSingle(),
   );
   return row ? row.gift_ideas : null;
+}
+
+/** Enregistre anniversaire, groupe, faits et centres d'intérêt (seuls les champs donnés changent) ; false si la fiche n'existe pas. */
+export async function setDetails(ctx: Ctx, personId: string, details: PersonDetails): Promise<boolean> {
+  const row = unwrap<{ id: string } | null>(
+    await db()
+      .from("people")
+      .update({ ...details, updated_at: new Date().toISOString() })
+      .eq("id", personId)
+      .eq("owner", ctx.userId)
+      .select("id")
+      .maybeSingle(),
+  );
+  return !!row;
 }
 
 /**

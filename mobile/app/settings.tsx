@@ -403,6 +403,11 @@ export default function SettingsScreen() {
 
       <NotificationsSection morningTime={profile ? nearestSlot(profile.settings.morningTime, SLOTS) : null} />
 
+      <SectionLabel>WhatsApp</SectionLabel>
+      <Card style={styles.group}>
+        <SettingRow icon="send" label="Messages à envoyer" right={<Icon name="chev" size={18} color={p.ink3} />} onPress={() => router.push("/messages")} />
+      </Card>
+
       {profile ? <GmailSection /> : null}
 
       <TelegramSection />

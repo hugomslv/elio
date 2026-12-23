@@ -6,6 +6,7 @@ import type { CalendarBusy } from "./calendars/types";
 import { targetLabel, type Target, type Targets } from "./conversation";
 import { db, unwrap, type TaskRow } from "./db";
 import type { Action } from "./interpret";
+import { deletePlanned } from "./plannedMessages";
 import { calendarsOf, clashLine, createEvent, makeRoom, placeTask, schedule, toFlex, type Ctx, type State } from "./orchestrator";
 import { findSlot, overlaps, type Interval } from "./planner";
 import { humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
@@ -32,6 +33,9 @@ function ownEvent(event: CalendarBusy, refusal: string): asserts event is Calend
   }
 }
 
+/** Un message à envoyer se refait en entier (plan_message), il ne se déplace pas comme un rendez-vous. */
+const redoMessage = (name: string) => new Refusal(`Pour changer le message à ${name}, redis-moi le jour, l'heure et ce que tu veux lui dire.`);
+
 async function calendarOf(ctx: Ctx, event: CalendarBusy) {
   const cal = (await calendarsOf(ctx)).all.find((p) => p.id === event.provider);
   if (!cal) throw new Error("l'agenda qui porte ce rendez-vous n'est plus relié");
@@ -42,6 +46,7 @@ const frDay = (date: string) => date.split("-").reverse().slice(0, 2).join(".");
 
 export async function moveItem(ctx: Ctx, a: MoveAction, state: State, now: number): Promise<string> {
   const target = pickTarget(state.targets, a.targets);
+  if (target.kind === "message") throw redoMessage(target.message.to_name);
   const today = todayLocal(now);
   if (target.kind === "event") {
     const ev = target.event;
@@ -76,6 +81,7 @@ export async function moveItem(ctx: Ctx, a: MoveAction, state: State, now: numbe
 
 export async function editItem(ctx: Ctx, a: EditAction, state: State, now: number): Promise<string> {
   const target = pickTarget(state.targets, a.targets);
+  if (target.kind === "message") throw redoMessage(target.message.to_name);
   const title = a.title?.trim() || null;
   const durationMin = a.durationMin && a.durationMin > 0 ? a.durationMin : null;
   return target.kind === "event"
@@ -172,6 +178,11 @@ async function fixTask(ctx: Ctx, task: TaskRow, c: Changes, state: State): Promi
 
 export async function cancelItem(ctx: Ctx, a: CancelAction, state: State): Promise<string> {
   const target = pickTarget(state.targets, a.targets);
+  if (target.kind === "message") {
+    await deletePlanned(ctx, target.message.id);
+    state.targets?.delete(target.ref);
+    return `C'est arrêté : ${targetLabel(target)}.`;
+  }
   if (target.kind === "event") {
     const ev = target.event;
     ownEvent(ev, "je ne le supprime pas");

@@ -165,6 +165,17 @@ export type PersonDetail = Person & {
   related?: { id: string; name: string; type: string }[];
 };
 
+/** GET /api/planned-messages : un message WhatsApp à envoyer, préparé par Elio (ELIO-62). */
+export type PlannedMessage = {
+  id: string;
+  to: string;
+  /** « tous les mercredis à 18 h » */
+  when: string;
+  time: string; // "HH:MM"
+  /** Prochains envois, avec la version du texte de chacun. */
+  upcoming: { date: string; text: string }[];
+};
+
 /** Un colis repéré dans les mails (server/lib/mail-views.ts, parcelView). */
 export type ParcelStatus = "ordered" | "shipped" | "out_for_delivery" | "delivered";
 

@@ -59,7 +59,7 @@ export function parseSnoozes(raw: string | null, now: number): Snoozes {
   }
 }
 
-export type Nudge = { id: string; at: number; title: string; body: string; taskId?: string; /** Écran ouvert au toucher ; l'accueil par défaut. */ url?: string };
+export type Nudge = { id: string; at: number; title: string; body: string; taskId?: string; /** Message WhatsApp à ouvrir au toucher (ELIO-62). */ message?: { to: string; text: string }; /** Écran ouvert au toucher ; l'accueil par défaut. */ url?: string };
 
 /** Toutes nos notifs portent ce préfixe : on ne touche jamais aux autres. */
 export const NUDGE_PREFIX = "elio.nudge.";
@@ -76,6 +76,8 @@ export const SNOOZE_MIN = 30;
 export const MAX_NUDGES = 60;
 /** Places gardées pour les dates importantes : posées des mois à l'avance, elles arrivent même sans rouvrir l'app. */
 export const MAX_DATE_NUDGES = 20;
+/** Places gardées pour les messages à envoyer (ELIO-62). Il en reste toujours au moins 20 pour la journée. */
+export const MAX_MESSAGE_NUDGES = 20;
 /** Jours d'agenda lus. */
 export const NUDGE_DAYS = 7;
 /** Les tâches bougent d'un jour à l'autre (report du soir) : au-delà de demain, on ne parle que des rendez-vous. */
@@ -151,11 +153,14 @@ export type NudgeInput = {
   serverPush: boolean;
   /** Rappels des dates importantes et des anniversaires (dateNudges), dans l'ordre. */
   dates?: Nudge[];
+  /** Messages à envoyer (messageNudges), dans l'ordre. Demandés un par un : ils partent même si les « Hey boss » sont coupés. */
+  messages?: Nudge[];
 };
 
 /** Toutes les notifs à venir, dans l'ordre, sans dépasser la limite d'iOS. */
-export function planNudges({ days, now, tz, prefs, snoozes, morningTime, eveningTime, serverPush, dates = [] }: NudgeInput): Nudge[] {
-  if (!prefs.on) return [];
+export function planNudges({ days, now, tz, prefs, snoozes, morningTime, eveningTime, serverPush, dates = [], messages = [] }: NudgeInput): Nudge[] {
+  const own = messages.slice(0, MAX_MESSAGE_NUDGES);
+  if (!prefs.on) return own;
   const today = zonedClock(new Date(now), tz).date;
   const lastTaskDay = addDaysIso(today, TASK_DAYS - 1);
   const loud = (at: number) => !isQuiet(zonedClock(new Date(at), tz).time, prefs.quietFrom, prefs.quietTo);
@@ -244,5 +249,5 @@ export function planNudges({ days, now, tz, prefs, snoozes, morningTime, evening
 
   const byTime = (a: Nudge, b: Nudge) => a.at - b.at;
   const far = dates.slice(0, MAX_DATE_NUDGES);
-  return [...out.sort(byTime).slice(0, MAX_NUDGES - far.length), ...far].sort(byTime);
+  return [...out.sort(byTime).slice(0, MAX_NUDGES - own.length - far.length), ...far, ...own].sort(byTime);
 }

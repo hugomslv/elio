@@ -85,6 +85,7 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 | ELIO-54 | Sport : lire les entraînements d'Apple Santé (version installée seulement ; Strava interdit l'usage par une IA) | À faire |
 | ELIO-55 | Trains (transport.opendata.ch) et météo dans le brief du matin | À faire |
 | ELIO-56 | **Demande joe** : petites notifs « Hey boss » (10 min avant, « c'est fait ? », points dans la journée), réglables, posées sur le téléphone | Fait |
+| ELIO-62 | **Demande joe** : messages WhatsApp préparés (une fois ou chaque semaine, ton différent), notif à l'heure dite puis WhatsApp ouvert avec le texte prêt | PR ouverte |
 | ELIO-57 | **Demande joe** : règles de l'App Store (confidentialité, aide, compte de démonstration, Gmail et iCloud en veille, suppression de fiche, agenda interne, manifestes, premier build) | PR ouverte |
 
 ## Projets et vacances

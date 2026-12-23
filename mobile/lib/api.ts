@@ -23,6 +23,7 @@ import type {
   Person,
   PersonDetail,
   PlaceResult,
+  PlannedMessage,
   Profile,
   ProfilePatch,
   Streak,
@@ -146,6 +147,9 @@ export const api = {
   gmailDisconnect: () => request<{ gmailConnected: false }>("/api/google/gmail", { method: "DELETE" }),
   /** Courrier (ELIO-18) : colis, mails importants, réponses à valider. */
   mail: () => request<MailOverview>("/api/mail"),
+  /** Messages WhatsApp à envoyer (ELIO-62). */
+  plannedMessages: () => request<PlannedMessage[]>("/api/planned-messages"),
+  deletePlannedMessage: (id: string) => request<{ ok: true }>(`/api/planned-messages/${encodeURIComponent(id)}`, { method: "DELETE" }),
   parcels: () => request<Parcel[]>("/api/parcels"),
   parcelReceived: (id: string) => request<{ ok: true }>(`/api/parcels/${encodeURIComponent(id)}`, { method: "PATCH", body: { received: true } }),
   updateDraft: (id: string, patch: { subject?: string; body?: string }) =>

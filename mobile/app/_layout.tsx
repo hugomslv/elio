@@ -38,6 +38,7 @@ function AppStack({ signedIn, consent, onboarding }: { signedIn: boolean; consen
         <Stack.Screen name="note/[id]" />
         <Stack.Screen name="mail" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="messages" />
         <Stack.Screen name="streak/index" />
         <Stack.Screen name="streak/evolution" />
         <Stack.Screen

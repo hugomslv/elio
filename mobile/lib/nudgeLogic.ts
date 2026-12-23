@@ -55,7 +55,7 @@ export function parseSnoozes(raw: string | null, now: number): Snoozes {
   }
 }
 
-export type Nudge = { id: string; at: number; title: string; body: string; taskId?: string };
+export type Nudge = { id: string; at: number; title: string; body: string; taskId?: string; message?: { to: string; text: string } };
 
 /** Toutes nos notifs portent ce préfixe : on ne touche jamais aux autres. */
 export const NUDGE_PREFIX = "elio.nudge.";

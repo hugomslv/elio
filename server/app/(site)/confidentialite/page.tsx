@@ -64,6 +64,11 @@ export default function Privacy() {
         Les fiches parlent d&apos;autres personnes. N&apos;y mets que ce que tu as le droit de garder sur elles, et évite les sujets
         sensibles comme la santé, la religion ou la politique.
       </p>
+      <p>
+        Les messages que tu demandes à {APP} de préparer : le prénom du destinataire, le jour, l&apos;heure et le texte. {APP} ne les envoie
+        pas et ne lit pas tes conversations : ton iPhone te prévient, puis ouvre WhatsApp avec le texte. Si tu choisis le contact dans
+        l&apos;app, son numéro reste sur ton iPhone.
+      </p>
       <h3>Ta voix</h3>
       <p>
         Quand tu parles, c&apos;est la reconnaissance vocale d&apos;Apple qui écrit le texte. Selon ton iPhone et la langue, le son
@@ -135,7 +140,7 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Programmées par ton iPhone</strong> : les rappels de la journée (« Hey boss »), avec le titre d&apos;une tâche ou d&apos;un
-          rendez-vous. Elles ne passent ni par notre serveur, ni par Expo, ni par l&apos;IA. Leurs réglages restent sur ton iPhone. Si tu
+          rendez-vous, et les messages à envoyer, avec leur texte. Elles ne passent ni par notre serveur, ni par Expo, ni par l&apos;IA. Leurs réglages restent sur ton iPhone. Si tu
           touches « Fait », l&apos;app coche la tâche dans ton compte.
         </li>
       </ul>
@@ -157,7 +162,7 @@ export default function Privacy() {
       </p>
       <ul>
         <li>ton message, tes derniers échanges des dernières 24 heures, ton prénom et ton fuseau horaire ;</li>
-        <li>tes tâches ouvertes et les titres et heures de ton agenda des prochains jours, y compris ceux de ton iPhone et tes cours si tu les as reliés ;</li>
+        <li>tes tâches ouvertes et les messages que tu as prévus et les titres et heures de ton agenda des prochains jours, y compris ceux de ton iPhone et tes cours si tu les as reliés ;</li>
         <li>les noms de tes fiches et, si tu poses une question sur tes proches ou tes notes, le contenu des fiches et notes trouvées ;</li>
         <li>le texte d&apos;une note dictée, avec les noms de tes fiches et les titres de tes notes, pour faire les liens ;</li>
         <li>les textes, liens et images que tu partages{on.gmail ? " ;" : "."}</li>

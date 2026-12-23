@@ -5,12 +5,13 @@ import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from 
 import { buildCalendars, linkedAccounts, listAllBusy, withoutCopies, type CalendarAccountRow, type Calendars } from "./calendars";
 import { iphoneProvider } from "./calendars/iphone";
 import type { CalendarBusy, EventInput, ProviderId } from "./calendars/types";
-import { agendaBlock, buildTargets, historyBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
+import { agendaBlock, buildTargets, historyBlock, messagesBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
 import type { GoogleAccount } from "./gcal";
 import { googleAccountOf } from "./googleToken";
 import { listSchool } from "./hyperplanning";
 import { cancelItem, editItem, moveItem, Refusal } from "./itemActions";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
+import { planMessage, plannedOrNone } from "./plannedMessages";
 import { createNote, escapeLike, notesLinkedTo, relinkPerson } from "./notes";
 import { addLink, addMemory } from "./peopleMedia";
 import { urlMentioned } from "./peopleMedia-core";
@@ -202,13 +203,14 @@ export async function handleMessageDetailed(
     return { reply: answered, done: [] };
   }
 
-  const [tasks, people, busy] = await Promise.all([
+  const [tasks, people, busy, planned] = await Promise.all([
     openTasks(ctx),
     db().from("people").select("name").eq("owner", ctx.userId).then(unwrap<{ name: string }[]>),
     loadBusy(ctx, now),
+    plannedOrNone(ctx, now),
   ]);
 
-  const targets = buildTargets(tasks, busy, now, contextEnd(now));
+  const targets = buildTargets(tasks, busy, now, contextEnd(now), planned);
   const result = await interpret(ctx.userId, text, buildContext(ctx, now, people, busy, targets, history));
   const done: Action[] = [];
   const lines = await runActions(ctx, result.actions, { busy, tasks, source: linkSource, ...(allowChanges ? { targets } : {}) }, now, done);
@@ -344,6 +346,8 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       await createNote(ctx, a.text, a.tags);
       return null;
     }
+    case "plan_message":
+      return await planMessage(ctx, a, state, now);
     case "search": {
       return await search(ctx, a.query, a.names);
     }
@@ -578,6 +582,7 @@ export function buildContext(
     `Personnes connues : ${people.map((p) => p.name).join(", ") || "aucune"}.`,
     tasksBlock(targets),
     agendaBlock(targets, busy, now, contextEnd(now)),
+    messagesBlock(targets),
     historyBlock(history),
   ]
     .filter(Boolean)
@@ -588,13 +593,13 @@ export function buildContext(
 function describe(a: Action, state: State): string {
   if ("targets" in a) {
     const t = a.targets.map((r) => state.targets?.get(r.trim().toUpperCase())).find(Boolean);
-    return t ? (t.kind === "task" ? t.task.title : t.event.title) : "ta demande";
+    return t ? (t.kind === "task" ? t.task.title : t.kind === "event" ? t.event.title : `message à ${t.message.to_name}`) : "ta demande";
   }
   return "title" in a ? a.title : "name" in a ? a.name : a.type;
 }
 
 /** Actions qui confirment elles-mêmes ce qui a été fait (ou disent ce qui ne l'a pas été). */
-const SELF_CONFIRMING = new Set<Action["type"]>(["move", "edit", "cancel", "search"]);
+const SELF_CONFIRMING = new Set<Action["type"]>(["move", "edit", "cancel", "search", "plan_message"]);
 
 /** Ce qui a été fait, en quelques mots, pour une réponse honnête quand une autre action a échoué. */
 function doneLabel(a: Action): string | null {

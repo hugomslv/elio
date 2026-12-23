@@ -5,7 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert } from "react-native";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { readDeviceToken } from "./deviceToken";
 import { applyNudges, DONE_ACTION, LATER_ACTION, nudgeGeneration, nudgesAllowed, scheduleNudge } from "./nudgeDevice";
 import {
@@ -20,6 +20,8 @@ import {
   snoozeKey,
   type NudgePrefs,
 } from "./nudgeLogic";
+import { asMessage, messageNudges, withMessages } from "./messageLogic";
+import { openWhatsapp } from "./messages";
 import { useProfile } from "./profile";
 import { useToday } from "./today";
 import { zonedClock } from "./widgetData";
@@ -68,14 +70,22 @@ export function NudgeProvider({ userId, children }: { userId: string; children: 
     const timer = setTimeout(async () => {
       const generation = nudgeGeneration();
       try {
-        if (!prefs.on) return await applyNudges([], generation);
         if (!plan || !(await nudgesAllowed())) return;
-        const { days } = await api.agenda(zonedClock(new Date(), tz).date, NUDGE_DAYS);
+        const [messages, days] = await Promise.all([
+          // Serveur plus ancien ou en panne : les notifs de la journée partent quand même. Hors ligne, tout reste en place.
+          api.plannedMessages().catch((err) => {
+            if (err instanceof ApiError && err.status > 0) return [];
+            throw err;
+          }),
+          prefs.on ? api.agenda(zonedClock(new Date(), tz).date, NUDGE_DAYS).then((a) => a.days) : [],
+        ]);
         const [snoozed, token] = await Promise.all([AsyncStorage.getItem(snoozeKey(userId)), readDeviceToken()]);
         if (mine !== seq.current) return;
         const now = Date.now();
         const snoozes = parseSnoozes(snoozed, now);
-        await applyNudges(planNudges({ days, now, tz, prefs, snoozes, morningTime, eveningTime, serverPush: !!token }), generation);
+        const day = planNudges({ days, now, tz, prefs, snoozes, morningTime, eveningTime, serverPush: !!token });
+        // Demandés un par un : ils partent même si les « Hey boss » sont coupés.
+        await applyNudges(withMessages(messageNudges(messages, now, tz), day), generation);
       } catch (err) {
         // Hors ligne : les notifs déjà posées restent, la prochaine ouverture les recale.
         console.warn("notifs", (err as Error).message);
@@ -91,6 +101,13 @@ export function NudgeProvider({ userId, children }: { userId: string; children: 
   useEffect(() => {
     if (!response) return;
     const { actionIdentifier: action, notification } = response;
+    // Message à envoyer touché : WhatsApp s'ouvre avec le texte (usePushRegistration affiche la liste derrière).
+    const message = asMessage(notification.request.content.data?.message);
+    if (message && action === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+      Notifications.clearLastNotificationResponse();
+      void openWhatsapp(userId, message.to, message.text);
+      return;
+    }
     if (action !== DONE_ACTION && action !== LATER_ACTION) return;
     Notifications.clearLastNotificationResponse();
     const { identifier, content } = notification.request;

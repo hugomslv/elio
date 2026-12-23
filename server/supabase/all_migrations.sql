@@ -1,7 +1,7 @@
 -- Fichier généré par `npm run migrations:bundle` (server/scripts/bundle-migrations.ts) : ne pas modifier à la main.
 -- Toutes les migrations d'Elio dans l'ordre, pour un projet Supabase neuf :
 -- colle tout ce fichier dans Supabase > SQL Editor > New query, puis Run.
--- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql
+-- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql, 021_plans.sql, 023_planned_messages.sql
 
 -- ===== 001_init.sql =====
 
@@ -894,3 +894,57 @@ alter table device_calendars enable row level security;
 alter table elio_events enable row level security;
 revoke all on table device_calendars from anon, authenticated;
 revoke all on table elio_events from anon, authenticated;
+
+-- ===== 021_plans.sql =====
+
+-- ELIO-58 : projets sur plusieurs jours (vacances, week-end, camp), souvent pas encore sûrs.
+-- Un projet daté bloque ses jours : le planificateur n'y met rien, et Elio prévient avant d'y ajouter autre chose.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+create table if not exists plans (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  status text not null default 'maybe' check (status in ('maybe', 'confirmed', 'cancelled')),
+  starts_on date, -- null : dates pas encore connues, rien n'est bloqué
+  ends_on date, -- dernier jour, inclus
+  place text,
+  people text[] not null default '{}', -- noms des fiches
+  budget jsonb, -- { "items": [{ "label", "low", "high" }], "saving": "…" } : CHF, par personne, tout le séjour
+  note_id uuid references notes(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check ((starts_on is null) = (ends_on is null)),
+  check (ends_on >= starts_on)
+);
+create index if not exists plans_owner_ends on plans (owner, ends_on);
+
+-- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
+alter table plans enable row level security;
+revoke all on table plans from anon, authenticated;
+
+-- ===== 023_planned_messages.sql =====
+
+-- ELIO-62 : messages à envoyer (WhatsApp) préparés par Elio, une fois ou chaque semaine.
+-- Elio n'envoie rien : l'iPhone prévient à l'heure dite et ouvre WhatsApp avec le texte prêt.
+-- Le numéro de la personne n'est jamais ici, il reste sur le téléphone.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+-- 020 à 022 sont réservées (offre, projets provisoires, brief).
+create table if not exists planned_messages (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  to_name text not null check (char_length(to_name) between 1 and 80),
+  weekdays smallint[] not null default '{}', -- 1 = lundi … 7 = dimanche ; vide : une seule fois, à on_date
+  on_date date,
+  at_time text not null check (at_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'), -- heure locale du compte
+  texts jsonb not null, -- ["…", "…"] : plusieurs versions du même message, utilisées à tour de rôle
+  created_at timestamptz not null default now(),
+  check ((cardinality(weekdays) > 0) <> (on_date is not null)),
+  check (weekdays <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[]),
+  check (jsonb_typeof(texts) = 'array' and jsonb_array_length(texts) between 1 and 8)
+);
+create index if not exists planned_messages_owner on planned_messages (owner, created_at);
+
+-- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
+alter table planned_messages enable row level security;
+revoke all on table planned_messages from anon, authenticated;

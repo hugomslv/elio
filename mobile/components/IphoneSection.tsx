@@ -1,30 +1,20 @@
-// Réglages > Apps de l'iPhone (ELIO-51) : Calendrier, Rappels et anniversaires des Contacts, sans compte à créer.
+// Réglages > Apps de l'iPhone (ELIO-51) : Calendrier, Rappels et Contacts, sans compte à créer.
 // Toucher une ligne non reliée affiche la demande d'iOS. Une fois reliée, elle s'ouvre sur ce qu'Elio peut voir.
 
 import * as Haptics from "expo-haptics";
-import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Linking, StyleSheet, Switch, Text, View } from "react-native";
-import { api, ApiError } from "../lib/api";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, StyleSheet, Switch, Text, View } from "react-native";
+import { ApiError } from "../lib/api";
 import { useIphone, type IphoneApp } from "../lib/iphone";
-import { askAccess, calendarSources, IPHONE, readBirthdays, reminderSources, type Source } from "../lib/iphoneDevice";
-import { importedLabel } from "../lib/iphoneLogic";
-import { usePeople } from "../lib/people";
+import { askAccess, calendarSources, IPHONE, reminderSources, type Source } from "../lib/iphoneDevice";
+import { APP_NAMES as NAMES, askInSettings } from "../lib/iphoneSettings";
 import { useToday } from "../lib/today";
 import { type, useTheme } from "../theme";
+import { useContactImport } from "./ContactImport";
 import { RowAction, RowValue, SettingRow, SettingRows, StatusChip } from "./SettingRow";
 import { Button, Card, SectionLabel } from "./ui";
 
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : "Ça n'a pas marché. Réessaie.");
-
-const NAMES = { calendar: "Calendrier", reminders: "Rappels", contacts: "Contacts" } as const;
-
-/** iOS ne montre sa demande qu'une fois : après un refus, seul l'écran Réglages peut rendre l'accès. */
-function askInSettings(app: keyof typeof NAMES) {
-  Alert.alert(`Accès à ${NAMES[app]} refusé`, `Pour relier ${NAMES[app]}, autorise l'accès complet dans les Réglages de l'iPhone.`, [
-    { text: "Plus tard", style: "cancel" },
-    { text: "Ouvrir les Réglages", onPress: () => Linking.openSettings() },
-  ]);
-}
 
 /** Relie Calendrier ou Rappels, puis recharge la journée. Partagé avec la carte de l'accueil. */
 export function useIphoneConnect(app: IphoneApp) {
@@ -46,7 +36,8 @@ export function useIphoneConnect(app: IphoneApp) {
   return { connect, busy };
 }
 
-export function IphoneSection() {
+/** `contacts` : faux dans l'introduction, qui a un écran pour eux. */
+export function IphoneSection({ contacts = true }: { contacts?: boolean }) {
   const p = useTheme();
   if (!IPHONE) return null;
   return (
@@ -56,7 +47,7 @@ export function IphoneSection() {
         <SettingRows>
           <AppRow app="calendar" />
           <AppRow app="reminders" />
-          <BirthdaysRow />
+          {contacts ? <ContactsRow /> : null}
         </SettingRows>
       </Card>
       <Text style={[type.footnote, styles.note, { color: p.ink3 }]}>Se met à jour chaque fois que tu ouvres Elio.</Text>
@@ -181,65 +172,22 @@ function SourceList({ app }: { app: IphoneApp }) {
   );
 }
 
-/** Anniversaires des Contacts : importés quand l'utilisateur le demande, jamais en arrière-plan. */
-function BirthdaysRow() {
-  const { prefs, saveBirthdays } = useIphone();
-  const { refresh: refreshPeople } = usePeople();
-  const [busy, setBusy] = useState(false);
-
-  const run = useCallback(async (job: () => Promise<void>) => {
-    setBusy(true);
-    try {
-      await job();
-    } catch (err) {
-      Alert.alert("Anniversaires", errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-
-  const start = () =>
-    run(async () => {
-      if (!(await askAccess("contacts"))) return askInSettings("contacts");
-      const { people, limited } = await readBirthdays();
-      if (!people.length) {
-        return Alert.alert(
-          "Aucun anniversaire trouvé",
-          limited
-            ? "Elio ne voit que les contacts que tu as choisis, et aucun n'a d'anniversaire. Tu peux élargir l'accès dans les Réglages de l'iPhone."
-            : "Tes contacts n'ont pas encore d'anniversaire. Dis-les simplement à Elio : «\u00a0Léa est née le 12 mars\u00a0».",
-        );
-      }
-      const many = people.length > 1;
-      Alert.alert(
-        many ? `${people.length} anniversaires trouvés` : "1 anniversaire trouvé",
-        "Elio crée une fiche par personne avec son nom et sa date. Les numéros, adresses et photos ne sont pas lus.",
-        [
-          { text: "Annuler", style: "cancel" },
-          {
-            text: "Ajouter",
-            onPress: () =>
-              run(async () => {
-                const done = await api.importBirthdays(people);
-                await saveBirthdays(people.length);
-                refreshPeople();
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                Alert.alert("Anniversaires", importedLabel(done));
-              }),
-          },
-        ],
-      );
-    });
-
+/** Contacts : importés quand l'utilisateur le demande, jamais en arrière-plan. */
+function ContactsRow() {
+  const { prefs } = useIphone();
+  const { start, busy, sheet } = useContactImport();
   return (
-    <SettingRow
-      icon="gift"
-      label="Anniversaires (Contacts)"
-      right={prefs.birthdays === null ? <RowAction label="Importer" /> : <RowValue value={String(prefs.birthdays)} />}
-      onPress={start}
-      busy={busy}
-      accessibilityLabel={prefs.birthdays === null ? "Importer les anniversaires des Contacts" : "Anniversaires importés. Toucher pour mettre à jour"}
-    />
+    <>
+      <SettingRow
+        icon="people"
+        label="Contacts"
+        right={prefs.birthdays === null ? <RowAction label="Importer" /> : <RowValue value={String(prefs.birthdays)} />}
+        onPress={start}
+        busy={busy}
+        accessibilityLabel={prefs.birthdays === null ? "Importer des contacts" : "Contacts importés. Toucher pour en ajouter"}
+      />
+      {sheet}
+    </>
   );
 }
 

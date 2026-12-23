@@ -37,7 +37,8 @@ type IphoneState = {
   disconnect: (app: IphoneApp) => Promise<void>;
   /** Montre ou masque un agenda ou une liste. */
   setSkipped: (app: IphoneApp, id: string, skipped: boolean) => Promise<void>;
-  saveBirthdays: (count: number) => Promise<void>;
+  /** Retient combien de contacts ont été ajoutés (gardé sous `birthdays`, son nom d'origine). */
+  saveImported: (count: number) => Promise<void>;
 };
 
 const IphoneContext = createContext<IphoneState | null>(null);
@@ -137,11 +138,11 @@ export function IphoneProvider({ userId, children }: { userId: string; children:
     [save],
   );
 
-  const saveBirthdays = useCallback((birthdays: number) => save({ birthdays }), [save]);
+  const saveImported = useCallback((birthdays: number) => save({ birthdays }), [save]);
 
   const value = useMemo(
-    () => ({ prefs, denied, lost, sync, connect, disconnect, setSkipped, saveBirthdays }),
-    [prefs, denied, lost, sync, connect, disconnect, setSkipped, saveBirthdays],
+    () => ({ prefs, denied, lost, sync, connect, disconnect, setSkipped, saveImported }),
+    [prefs, denied, lost, sync, connect, disconnect, setSkipped, saveImported],
   );
   return <IphoneContext.Provider value={value}>{children}</IphoneContext.Provider>;
 }

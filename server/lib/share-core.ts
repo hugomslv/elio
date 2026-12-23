@@ -239,6 +239,14 @@ export function summarizeSaved(actions: Action[], max = 6): SavedItem[] {
         add({ kind: "event", label: `${a.title}, ${shortDate(a.date)} à ${a.start}` });
         for (const name of a.people) add({ kind: "person", label: name });
         break;
+      case "plan": {
+        // Un nouveau projet seulement : une modification est déjà racontée par la réponse d'Elio.
+        if (a.ref.trim()) break;
+        const dates = a.start ? `, dès le ${shortDate(a.start)}` : "";
+        add({ kind: "event", label: `${a.title}${dates}` });
+        for (const name of a.people) add({ kind: "person", label: name });
+        break;
+      }
       case "add_task":
         add({ kind: "task", label: a.deadline ? `${a.title} (avant le ${shortDate(a.deadline)})` : a.title });
         break;
@@ -246,6 +254,9 @@ export function summarizeSaved(actions: Action[], max = 6): SavedItem[] {
       case "person_memory":
       case "person_link":
         add({ kind: "person", label: a.name });
+        break;
+      case "plan_message":
+        add({ kind: "task", label: `Message à ${a.name}` });
         break;
       case "note": {
         const first = a.text.split("\n")[0].trim();

@@ -273,6 +273,24 @@ describe("relation pour moi (ELIO-49)", () => {
   });
 });
 
+describe("compléter une fiche à la main", () => {
+  it("change seulement les champs donnés, jamais la fiche d'un autre", async () => {
+    const before = { ...state.db.tables.people.find((p) => p.id === LEA) };
+    expect((await call(person.PATCH, LEA, "PATCH", { birthday: "03-12", facts: [" Vit à Bulle ", "Vit à Bulle"] })).status).toBe(200);
+    const after = state.db.tables.people.find((p) => p.id === LEA)!;
+    expect(after).toMatchObject({ name: before.name, birthday: "03-12", facts: ["Vit à Bulle"] });
+    expect(after.interests).toEqual(before.interests);
+    expect((await call(person.PATCH, LEA, "PATCH", { birthday: null, grp: "" })).status).toBe(200);
+    expect(state.db.tables.people.find((p) => p.id === LEA)).toMatchObject({ birthday: null, grp: null });
+    expect((await call(person.PATCH, TOM, "PATCH", { grp: "Ami" })).status).toBe(404);
+  });
+
+  it("refuse une date qui n'existe pas", async () => {
+    for (const birthday of ["02-30", "2027-02-29", "12.03", "13-01"]) expect((await call(person.PATCH, LEA, "PATCH", { birthday })).status).toBe(400);
+    expect((await call(person.PATCH, LEA, "PATCH", { birthday: "02-29" })).status).toBe(200);
+  });
+});
+
 describe("suppression d'une fiche", () => {
   const links = () => [
     { id: "k1", owner: USER, from_type: "note", from_id: "n1", to_type: "person", to_id: LEA },

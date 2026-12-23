@@ -85,7 +85,22 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 | ELIO-54 | Sport : lire les entraînements d'Apple Santé (version installée seulement ; Strava interdit l'usage par une IA) | À faire |
 | ELIO-55 | Trains (transport.opendata.ch) et météo dans le brief du matin | À faire |
 | ELIO-56 | **Demande joe** : petites notifs « Hey boss » (10 min avant, « c'est fait ? », points dans la journée), réglables, posées sur le téléphone | Fait |
+| ELIO-62 | **Demande joe** : messages WhatsApp préparés (une fois ou chaque semaine, ton différent), notif à l'heure dite puis WhatsApp ouvert avec le texte prêt | PR ouverte |
 | ELIO-57 | **Demande joe** : règles de l'App Store (confidentialité, aide, compte de démonstration, Gmail et iCloud en veille, suppression de fiche, agenda interne, manifestes, premier build) | PR ouverte |
+
+## Projets et vacances
+
+| Ticket | Sujet | État |
+| --- | --- | --- |
+| ELIO-58 | **Demande joe** : projets pas encore sûrs (vacances de mars) qui bloquent leurs dates, reliés aux personnes, avec une note et un budget estimé (migration 021) | PR ouverte |
+| ELIO-59 | **Demande joe**, à valider : offre Pro avec veille du matin, recherches en ligne et mails préparés | Proposé |
+
+## Mise en route (23.12) : tout est prêt dès le début
+
+| Ticket | Sujet | État |
+| --- | --- | --- |
+| ELIO-60 | **Demande joe** : fêtes, jours fériés et vacances scolaires connus d'office selon la région, demandée dans l'introduction, avec un rappel à l'avance | PR ouverte |
+| ELIO-61 | **Demande joe** : importer les contacts dès l'introduction, et compléter une fiche à la main | PR ouverte |
 
 ## Sprint 5 (proposé)
 

@@ -5,13 +5,17 @@ import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from 
 import { buildCalendars, linkedAccounts, listAllBusy, withoutCopies, type CalendarAccountRow, type Calendars } from "./calendars";
 import { iphoneProvider } from "./calendars/iphone";
 import type { CalendarBusy, EventInput, ProviderId } from "./calendars/types";
-import { agendaBlock, buildTargets, historyBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
+import { agendaBlock, buildTargets, historyBlock, messagesBlock, plansBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, relevantPeople, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
+import { datesBlock } from "./dates";
 import type { GoogleAccount } from "./gcal";
 import { googleAccountOf } from "./googleToken";
 import { listSchool } from "./hyperplanning";
 import { cancelItem, editItem, moveItem, Refusal } from "./itemActions";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
+import { planMessage, plannedOrNone } from "./plannedMessages";
 import { createNote, escapeLike, notesLinkedTo, relinkPerson } from "./notes";
+import { activePlans, planAt, planTaken, savePlan } from "./plans";
+import { planBusy, type PlanRow } from "./plans-core";
 import { addLink, addMemory } from "./peopleMedia";
 import { urlMentioned } from "./peopleMedia-core";
 import { cleanRelation, MISSING_COLUMN } from "./relation";
@@ -32,6 +36,8 @@ export type Ctx = {
   calendarsUnread?: boolean;
   /** Vrai si le flux HyperPlanning n'a pas pu être lu pendant cette requête : Elio planifie sans les cours et le dit (ELIO-38). */
   schoolUnavailable?: boolean;
+  /** Projets en cours ou à venir (ELIO-58), lus une seule fois par requête ; absent tant qu'ils n'ont pas pu être lus. */
+  plans?: PlanRow[];
 };
 
 export async function loadCtx(userId: string, profile?: Profile): Promise<Ctx> {
@@ -150,10 +156,11 @@ async function readBusy(ctx: Ctx, from: number, to: number): Promise<CalendarBus
 
 /**
  * Tout ce qui est occupé sur l'horizon de planification (et au moins jusqu'à `until`, pour vérifier un créneau
- * plus lointain) : tous les agendas reliés + cours.
+ * plus lointain) : tous les agendas reliés + cours, et les jours des projets, aussi lointains soient-ils.
  */
 export async function loadBusy(ctx: Ctx, now: number, until = 0): Promise<CalendarBusy[]> {
-  return readBusy(ctx, now - DAY, Math.max(defaultBusyEnd(ctx, now), until));
+  const [busy, plans] = await Promise.all([readBusy(ctx, now - DAY, Math.max(defaultBusyEnd(ctx, now), until)), activePlans(ctx, now)]);
+  return [...busy, ...plans.flatMap((p) => planBusy(p) ?? [])];
 }
 
 /**
@@ -202,14 +209,15 @@ export async function handleMessageDetailed(
     return { reply: answered, done: [] };
   }
 
-  const [tasks, people, busy] = await Promise.all([
+  const [tasks, people, busy, planned] = await Promise.all([
     openTasks(ctx),
-    db().from("people").select("name").eq("owner", ctx.userId).then(unwrap<{ name: string }[]>),
+    db().from("people").select("name, updated_at").eq("owner", ctx.userId).then(unwrap<{ name: string; updated_at?: string }[]>),
     loadBusy(ctx, now),
+    plannedOrNone(ctx, now),
   ]);
 
-  const targets = buildTargets(tasks, busy, now, contextEnd(now));
-  const result = await interpret(ctx.userId, text, buildContext(ctx, now, people, busy, targets, history));
+  const targets = buildTargets(tasks, busy, now, contextEnd(now), planned);
+  const result = await interpret(ctx.userId, text, buildContext(ctx, now, relevantPeople(people, [text, ...history.map((h) => h.text)].join(" ")), busy, targets, history, await activePlans(ctx, now)));
   const done: Action[] = [];
   const lines = await runActions(ctx, result.actions, { busy, tasks, source: linkSource, ...(allowChanges ? { targets } : {}) }, now, done);
   const reply = [composeReply(result.reply, result.actions, done, lines), ctx.schoolUnavailable ? SCHOOL_UNAVAILABLE : ""].filter(Boolean).join("\n");
@@ -272,7 +280,10 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       const start = localToMs(a.date, a.start);
       const end = a.end ? localToMs(a.date, a.end) : start + (a.durationMin ?? 60) * MIN;
       const out: string[] = [];
-      const clash = clashLine({ start, end }, state.busy);
+      const plan = planAt(await activePlans(ctx, now), { start, end });
+      // Un mail ou un partage (pas de cibles) ne peut pas répondre à une question : il est rangé, avec un avertissement.
+      if (plan && !a.duringPlan && state.targets) throw planTaken(plan, a.title);
+      const clash = clashLine({ start, end }, a.duringPlan ? state.busy.filter((b) => b.kind !== "plan") : state.busy);
       if (clash) out.push(clash);
       const { id, provider } = await createEvent(ctx, { title: a.title, start, end });
       out.push(...(await makeRoom(ctx, { start, end }, state, now)));
@@ -282,6 +293,10 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       }
       return out.join("\n") || null;
     }
+    case "plan":
+      // Un contenu écrit par d'autres ne crée ni ne change un projet.
+      if (!state.targets) throw new Refusal(NO_CHANGES);
+      return await savePlan(ctx, a, state, now);
     case "add_task": {
       const row = unwrap<TaskRow>(
         await db()
@@ -344,6 +359,8 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       await createNote(ctx, a.text, a.tags);
       return null;
     }
+    case "plan_message":
+      return await planMessage(ctx, a, state, now);
     case "search": {
       return await search(ctx, a.query, a.names);
     }
@@ -569,6 +586,7 @@ export function buildContext(
   busy: CalendarBusy[],
   targets: Targets,
   history: HistoryMessage[],
+  plans: PlanRow[] = [],
 ): string {
   const { date, time } = msToLocal(now);
   const weekday = new Intl.DateTimeFormat("fr-CH", { weekday: "long" }).format(new Date(localToMs(date, "12:00")));
@@ -578,6 +596,9 @@ export function buildContext(
     `Personnes connues : ${people.map((p) => p.name).join(", ") || "aucune"}.`,
     tasksBlock(targets),
     agendaBlock(targets, busy, now, contextEnd(now)),
+    messagesBlock(targets),
+    datesBlock(ctx.profile.settings, ctx.profile.timezone, date),
+    plansBlock(plans),
     historyBlock(history),
   ]
     .filter(Boolean)
@@ -588,13 +609,13 @@ export function buildContext(
 function describe(a: Action, state: State): string {
   if ("targets" in a) {
     const t = a.targets.map((r) => state.targets?.get(r.trim().toUpperCase())).find(Boolean);
-    return t ? (t.kind === "task" ? t.task.title : t.event.title) : "ta demande";
+    return t ? (t.kind === "task" ? t.task.title : t.kind === "event" ? t.event.title : `message à ${t.message.to_name}`) : "ta demande";
   }
   return "title" in a ? a.title : "name" in a ? a.name : a.type;
 }
 
 /** Actions qui confirment elles-mêmes ce qui a été fait (ou disent ce qui ne l'a pas été). */
-const SELF_CONFIRMING = new Set<Action["type"]>(["move", "edit", "cancel", "search"]);
+const SELF_CONFIRMING = new Set<Action["type"]>(["plan", "plan_message", "move", "edit", "cancel", "search"]);
 
 /** Ce qui a été fait, en quelques mots, pour une réponse honnête quand une autre action a échoué. */
 function doneLabel(a: Action): string | null {

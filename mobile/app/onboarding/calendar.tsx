@@ -1,4 +1,4 @@
-// Introduction, écran 4 : tes agendas. Les apps de l'iPhone d'abord, puis Google, iCloud et Outlook (mêmes composants que
+// Introduction, écran 5 : tes agendas. Les apps de l'iPhone d'abord, puis Google, iCloud et Outlook (mêmes composants que
 // les Réglages), ou plus tard ; le lien iCal de l'école (HyperPlanning) est facultatif et replié.
 
 import { useCallback, useState } from "react";
@@ -68,7 +68,7 @@ export default function CalendarStep() {
       skipLabel="Plus tard"
       error={error}
     >
-      <IphoneSection />
+      <IphoneSection contacts={false} />
 
       {/* Google : seulement si le serveur a ses clés (ou s'il est déjà relié). */}
       {connected || googleOk ? (

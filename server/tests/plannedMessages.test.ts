@@ -27,7 +27,7 @@ const NOW = Date.parse("2026-12-23T13:00:00Z"); // mercredi 23 dÃ©cembre, 14 h Ã
 const at = { date: "2026-12-23", time: "14:00" };
 const ID = "2b9d6a4e-3f7a-4c1e-9a52-2d6f0e8b7c13";
 const wednesday = (over = {}) => ({ id: ID, owner: "u1", to_name: "Mathias", weekdays: [3], on_date: null, at_time: "18:00", texts: ["A", "B", "C"], created_at: "2026-12-01", ...over });
-const plan = (over = {}) => ({ type: "plan_message" as const, name: "Mathias", weekdays: [3], date: null, time: "18:00", texts: ["Tu viens vendredi ?", "Alors, vendredi ?"], replaces: null, ...over });
+const plan = (over = {}) => ({ type: "plan_message" as const, name: "Mathias", weekdays: [3], date: "", time: "18:00", texts: ["Tu viens vendredi ?", "Alors, vendredi ?"], replaces: "", ...over });
 
 async function say(actions: Interpretation["actions"], allowChanges = true) {
   ai.interpret.mockResolvedValueOnce({ actions, reply: "Ok !" });
@@ -65,7 +65,7 @@ describe("dates et versions", () => {
   });
 
   it("nettoie ce que Claude renvoie, et demande ce qui manque", () => {
-    const ok = (d: string | null) => d;
+    const ok = (d: string | null) => d || null;
     expect(cleanPlan(plan({ weekdays: [3, 3, 9], date: "2026-12-25", time: "25:00", texts: [" A ", "A", ""] }), at, ok)).toEqual({
       to_name: "Mathias", weekdays: [3], on_date: null, at_time: "18:00", texts: ["A"],
     });

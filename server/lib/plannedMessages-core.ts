@@ -62,7 +62,7 @@ export function whenLabel(m: Pick<PlannedMessage, "weekdays" | "on_date" | "at_t
 
 /** Ce que Claude a compris, nettoyé. `error` : phrase à dire à l'utilisateur. */
 export function cleanPlan(
-  a: { name: string; weekdays: number[]; date: string | null; time: string | null; texts: string[] },
+  a: { name: string; weekdays: number[]; date: string; time: string; texts: string[] },
   now: { date: string; time: string },
   isDate: (date: string | null) => string | null,
 ): PlannedDraft | { error: string } {
@@ -70,7 +70,7 @@ export function cleanPlan(
   if (!to_name) return { error: "À qui veux-tu écrire ?" };
   const texts = [...new Set(a.texts.map((t) => t.trim().slice(0, MAX_TEXT_CHARS)).filter(Boolean))].slice(0, MAX_TEXTS);
   if (!texts.length) return { error: `Qu'est-ce que tu veux dire à ${to_name} ?` };
-  const at_time = a.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time) ? a.time : DEFAULT_TIME;
+  const at_time = /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time) ? a.time : DEFAULT_TIME;
   const weekdays = [...new Set(a.weekdays.filter((d) => Number.isInteger(d) && d >= 1 && d <= 7))].sort((x, y) => x - y);
   const on_date = weekdays.length ? null : isDate(a.date);
   if (!weekdays.length && !on_date) return { error: `Quel jour veux-tu écrire à ${to_name} ?` };

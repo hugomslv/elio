@@ -24,12 +24,14 @@ import {
   hourWindow,
   isoWeek,
   mondayOf,
+  planBars,
   shortDay,
   syncLabel,
   toHours,
   weekLabel,
   type Agenda,
   type AgendaDay,
+  type PlanBar,
 } from "../../lib/agenda";
 import { api, ApiError } from "../../lib/api";
 import { useChat } from "../../lib/chat";
@@ -37,7 +39,7 @@ import { localIsoDate, localTime } from "../../lib/format";
 import { useProfile } from "../../lib/profile";
 import { buildTimeline, isPast } from "../../lib/timeline";
 import { useToday } from "../../lib/today";
-import type { CalendarsStatus } from "../../lib/types";
+import type { CalendarsStatus, DayPlan } from "../../lib/types";
 import { font, glass, type, useTheme } from "../../theme";
 
 const HOUR = 24;
@@ -64,6 +66,54 @@ function Segmented({ value, onChange }: { value: "day" | "week"; onChange: (v: "
         );
       })}
     </View>
+  );
+}
+
+const openPlan = (plan: DayPlan) => {
+  if (plan.noteId) router.push(`/note/${plan.noteId}`);
+};
+
+/** Les projets de la semaine, une barre par projet au-dessus de ses jours ; en pointillés tant que ce n'est pas sûr. */
+function PlanBars({ bars, days }: { bars: PlanBar[]; days: number }) {
+  const p = useTheme();
+  return (
+    <View style={styles.bars}>
+      {bars.map((b) => (
+        <View key={b.id} style={styles.barRow}>
+          <View style={{ flex: b.from }} />
+          <Pressable
+            onPress={() => openPlan(b)}
+            style={[styles.bar, { flex: b.to - b.from + 1, borderColor: p.accent, backgroundColor: `${p.accent}22`, borderStyle: b.confirmed ? "solid" : "dashed" }]}
+            accessibilityRole="button"
+            accessibilityLabel={`${b.title}, ${b.confirmed ? "confirmé" : "pas encore sûr"}. Ouvrir la note`}
+          >
+            <Text style={[type.caption, { color: p.accent }]} numberOfLines={1}>
+              {b.title}
+            </Text>
+          </Pressable>
+          <View style={{ flex: days - 1 - b.to }} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Un projet dans la vue jour : toucher ouvre sa note (dates, personnes, budget). */
+function PlanCard({ plan }: { plan: DayPlan }) {
+  const p = useTheme();
+  const meta = [plan.confirmed ? "Confirmé" : "Pas encore sûr", plan.people.length ? `avec ${plan.people.join(", ")}` : ""].filter(Boolean).join(" · ");
+  return (
+    <Card onPress={() => openPlan(plan)} style={styles.plan} accessibilityLabel={`${plan.title}, ${meta}. Ouvrir la note`}>
+      <Icon name="sun" size={18} color={p.accent} />
+      <View style={styles.planText}>
+        <Text style={[type.headline, { color: p.ink }]} numberOfLines={2}>
+          {plan.title}
+        </Text>
+        <Text style={[type.footnote, { color: p.ink3 }]} numberOfLines={2}>
+          {meta}
+        </Text>
+      </View>
+    </Card>
   );
 }
 
@@ -219,6 +269,7 @@ export default function AgendaScreen() {
 
   const day = data?.days.find((d) => d.date === selected);
   const items = day ? buildTimeline(day) : [];
+  const bars = data ? planBars(data.days) : [];
   const clock = localTime();
   const has = (provider: "iphone" | "icloud" | "outlook") => !!calendars?.accounts.some((a) => a.provider === provider);
   const sync = syncLabel(
@@ -271,6 +322,7 @@ export default function AgendaScreen() {
         <Skeleton variant="timeline" rows={4} />
       ) : data && view === "week" ? (
         <>
+          {bars.length ? <PlanBars bars={bars} days={data.days.length} /> : null}
           <WeekGrid
             days={data.days}
             today={today}
@@ -292,8 +344,9 @@ export default function AgendaScreen() {
             ))}
           </View>
         </>
-      ) : data && items.length ? (
+      ) : data && (items.length || day?.plans?.length) ? (
         <View style={styles.list}>
+          {day?.plans?.map((plan) => <PlanCard key={plan.id} plan={plan} />)}
           {items.map((item) => (
             <TimelineRow key={item.key} item={item} past={selected === today && isPast(item, clock)} onToggle={toggle} />
           ))}
@@ -345,6 +398,11 @@ const styles = StyleSheet.create({
   nav: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, marginBottom: 14, paddingLeft: 4 },
   sync: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
   grid: { flexDirection: "row", gap: 3 },
+  bars: { gap: 4, marginLeft: 29, marginBottom: 6 },
+  barRow: { flexDirection: "row" },
+  bar: { height: 24, borderRadius: 8, borderWidth: 1, paddingHorizontal: 8, justifyContent: "center" },
+  plan: { flexDirection: "row", alignItems: "center", gap: 12 },
+  planText: { flex: 1, minWidth: 0, gap: 2 },
   hours: { width: 26, marginTop: 52 },
   hour: { position: "absolute", fontFamily: font.mono, fontSize: 9.5 },
   col: { flex: 1, minWidth: 0 },

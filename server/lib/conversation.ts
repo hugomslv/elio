@@ -4,6 +4,7 @@
 import type { CalendarBusy } from "./calendars/types";
 import type { TaskRow } from "./db";
 import { HISTORY_CLOSE, HISTORY_OPEN, stripTags } from "./interpret";
+import { budgetTotal, datesOf, type PlanRow } from "./plans-core";
 import { SHARED_CLOSE, SHARED_OPEN } from "./share-core";
 import { whenLabel, type PlannedMessage } from "./plannedMessages-core";
 import { humanSlot, msToLocal } from "./time";
@@ -90,7 +91,8 @@ export function agendaBlock(targets: Targets, busy: CalendarBusy[], now: number,
       b.kind === "school" ? "cours" : b.kind === "flexible" ? "tâche flexible" : b.elioEventId ? "rendez-vous créé par Elio" : "événement de son agenda, pas créé par Elio";
     return `- ${humanSlot(b.start)} : ${ref ? `[${ref}] ` : ""}${safeTitle(b.title)} (${what})`;
   };
-  const sorted = [...busy].sort((a, b) => a.start - b.start);
+  // Les projets ont leur propre bloc (plansBlock).
+  const sorted = busy.filter((b) => b.kind !== "plan").sort((a, b) => a.start - b.start);
   const soon = sorted.filter((b) => b.end > now && b.start < until).map(line);
   const later = sorted.filter((b) => b.start >= until && refOf.has(b)).map(line);
   return [
@@ -99,6 +101,23 @@ export function agendaBlock(targets: Targets, busy: CalendarBusy[], now: number,
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+/** Les projets en cours ou à venir (ELIO-58), avec leur réf. (P1…). Vide s'il n'y en a pas. */
+export function plansBlock(plans: PlanRow[]): string {
+  if (!plans.length) return "";
+  const lines = plans.map((p, i) => {
+    const total = p.budget ? budgetTotal(p.budget.items) : null;
+    const details = [
+      p.starts_on ? `${datesOf(p)}, ${p.starts_on} à ${p.ends_on}` : "dates pas encore connues",
+      p.status === "maybe" ? "pas encore sûr" : "confirmé",
+      p.place ? `lieu : ${safeTitle(p.place)}` : "",
+      p.people.length ? `avec ${p.people.map(safeTitle).join(", ")}` : "",
+      total ? `budget estimé ${total.low} à ${total.high} CHF par personne` : "",
+    ].filter(Boolean);
+    return `- [P${i + 1}] ${safeTitle(p.title)} (${details.join(" ; ")})`;
+  });
+  return `Projets :\n${lines.join("\n")}`;
 }
 
 export type HistoryMessage = { role: "user" | "assistant"; text: string; created_at: string };

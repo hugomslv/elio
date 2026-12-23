@@ -88,6 +88,13 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 | ELIO-62 | **Demande joe** : messages WhatsApp préparés (une fois ou chaque semaine, ton différent), notif à l'heure dite puis WhatsApp ouvert avec le texte prêt | PR ouverte |
 | ELIO-57 | **Demande joe** : règles de l'App Store (confidentialité, aide, compte de démonstration, Gmail et iCloud en veille, suppression de fiche, agenda interne, manifestes, premier build) | PR ouverte |
 
+## Projets et vacances
+
+| Ticket | Sujet | État |
+| --- | --- | --- |
+| ELIO-58 | **Demande joe** : projets pas encore sûrs (vacances de mars) qui bloquent leurs dates, reliés aux personnes, avec une note et un budget estimé (migration 021) | PR ouverte |
+| ELIO-59 | **Demande joe**, à valider : offre Pro avec veille du matin, recherches en ligne et mails préparés | Proposé |
+
 ## Sprint 5 (proposé)
 
 | Ticket | Sujet |

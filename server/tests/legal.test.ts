@@ -105,6 +105,10 @@ describe("pages légales", () => {
     const html = await render(FILLED);
     for (const id of ["donnees", "ia", "prestataires", "duree", "suppression", "droits", "mesure", "chat"]) expect(html.confidentialite).toContain(`id="${id}"`);
     for (const name of ["Supabase", "Vercel", "Anthropic", "Resend", "Expo", "Apple", "HyperPlanning", "PostHog"]) expect(html.confidentialite).toContain(name);
+    // Brief du matin (ELIO-55) : ville et trajet gardés, envoyés à Claude, et les deux services publics interrogés.
+    for (const name of ["Open-Meteo", "transport.opendata.ch"]) expect(html.confidentialite).toContain(name);
+    expect(html.confidentialite).toMatch(/id="brief"[\s\S]*coordonnées/);
+    expect(html.confidentialite).toContain("ta ville et ton trajet habituel en train, si tu les as donnés");
     expect(html["mentions-legales"]).toMatch(/id="donnees"[\s\S]*href="\/confidentialite"/);
   });
 

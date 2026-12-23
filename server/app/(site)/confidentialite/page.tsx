@@ -54,6 +54,12 @@ export default function Privacy() {
         Ton adresse e-mail, pour te connecter avec un code, et ton prénom si tu le donnes. Tes réglages : fuseau horaire, heures de lever et de
         coucher, repas, jours de repos, façon de déplacer les tâches et, si tu les donnes, ton pays, ton canton ou ta zone scolaire et si tu étudies.
       </p>
+      <h3 id="brief">Ta ville et ton trajet</h3>
+      <p>
+        Seulement si tu les donnes, dans les Réglages ou en le disant à {APP} : ta ville, avec ses coordonnées (latitude et longitude de la
+        ville, pas de ton adresse), et les gares de départ et d&apos;arrivée de ton trajet habituel en train. Ils servent à mettre la météo et
+        le train à prendre dans ton brief du matin. Nous les gardons dans ton profil ; efface un champ pour les retirer.
+      </p>
       <h3>Ce que tu confies à {APP}</h3>
       <p>
         Tes messages et les réponses, tes tâches, les rendez-vous que tu demandes à {APP}, tes notes, tes projets (dates, lieu, personnes, budget), et tes fiches sur tes proches : nom, anniversaire, lien avec toi, goûts, infos,
@@ -162,6 +168,7 @@ export default function Privacy() {
       </p>
       <ul>
         <li>ton message, tes derniers échanges des dernières 24 heures, ton prénom, ton fuseau horaire et les fêtes et vacances scolaires à venir dans ta région ;</li>
+        <li>ta ville et ton trajet habituel en train, si tu les as donnés ;</li>
         <li>tes tâches ouvertes, les messages que tu as prévus, les titres et heures de ton agenda des prochains jours, y compris ceux de ton iPhone et tes cours si tu les as reliés ;</li>
         <li>tes projets en cours ou à venir : titre, dates, lieu, personnes et budget estimé ;</li>
         <li>les noms de tes fiches et, si tu poses une question sur tes proches ou tes notes, le contenu des fiches et notes trouvées ;</li>
@@ -239,6 +246,14 @@ export default function Privacy() {
         )}
         <li>
           <strong>Le serveur HyperPlanning de ton école et les sites de tes autres liens iCal</strong> : seulement si tu ajoutes ces liens. Nous y lisons leurs événements.
+        </li>
+        <li>
+          <strong>Open-Meteo</strong> (Suisse) : seulement si tu donnes ta ville. Nous lui envoyons le nom de la ville pour la situer, puis
+          ses coordonnées pour la météo du jour. Rien qui permette de savoir qui tu es.
+        </li>
+        <li>
+          <strong>transport.opendata.ch</strong> (Suisse) : seulement si tu donnes ton trajet. Nous lui envoyons tes gares de départ et
+          d&apos;arrivée, avec le jour et l&apos;heure de ton premier rendez-vous, pour trouver ton train. Rien qui permette de savoir qui tu es.
         </li>
         <li>
           <strong>PostHog</strong> (serveurs dans l&apos;Union européenne) : mesure de ce site, jamais de l&apos;app.

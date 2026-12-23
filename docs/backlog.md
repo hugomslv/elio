@@ -52,11 +52,11 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 | ELIO-32 | **Demande joe** : dashboard web sur ordinateur (to-do, agenda, personnes, notes, graphe) | | En cours |
 | ELIO-52 | Plusieurs liens iCal (école, Moodle, club) au lieu du seul lien HyperPlanning | #50 | PR en brouillon |
 | ELIO-55 | Trains (transport.opendata.ch) et météo dans le brief du matin | #48 | PR ouverte |
-| ELIO-58 | Restes du sprint 7 : « hier » / « le 20 » dans la to-do, « déplacée par Elio » dans l'Agenda, jour de la semaine dans le récap de Parler | #52 | PR ouverte |
-| ELIO-16 | Notes : brouillon local qui survit à une fermeture de l'app, notes vides abandonnées supprimées | #52 | PR ouverte (avec ELIO-58) |
+| ELIO-59 | Restes du sprint 7 : « hier » / « le 20 » dans la to-do, « déplacée par Elio » dans l'Agenda, jour de la semaine dans le récap de Parler | #52 | PR ouverte |
+| ELIO-16 | Notes : brouillon local qui survit à une fermeture de l'app, notes vides abandonnées supprimées | #52 | PR ouverte (avec ELIO-59) |
 
-Reste après ELIO-58 : marquer aussi les tâches qu'Elio pousse pour faire de la place (`makeRoom`), ce qui demande une colonne
-(migration), et l'étiquette « hier » dans le widget. Le numéro ELIO-58 est aussi pris par la PR #49 (projets pas encore sûrs) : à renuméroter.
+Reste après ELIO-59 : marquer aussi les tâches qu'Elio pousse pour faire de la place (`makeRoom`), ce qui demande une colonne
+(migration), et l'étiquette « hier » dans le widget. Le numéro ELIO-59 est aussi pris par la PR #49 (projets pas encore sûrs) : à renuméroter.
 
 ## Sprint 7 (22.12, fait) : chaque écran au niveau de la planche de design
 
@@ -70,7 +70,7 @@ Reste après ELIO-58 : marquer aussi les tâches qu'Elio pousse pour faire de la
 
 Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), interrupteurs par type de notification,
 étiquettes « hier » / « le 20 » dans la to-do, bloc « déplacé par Elio » dans l'Agenda, jour de la semaine dans le récap de Parler
-(les trois derniers : ELIO-58, sprint 8).
+(les trois derniers : ELIO-59, sprint 8).
 
 ## Sprint 6 (22.12, fait) : onboarding et corrections de la revue
 

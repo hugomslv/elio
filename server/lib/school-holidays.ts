@@ -1,11 +1,12 @@
 // Vacances scolaires connues, recopiées à la main une fois par an (voir « Les dates importantes » dans le README).
 // Chaque période va du premier au dernier jour sans école, week-ends compris.
 //
-// Suisse : école obligatoire, dates de la liste CDIP « Schulferien 2027 » (état 13.05.2026), recoupées avec les plans
-// des cantons le 23.12.2026. Une période laissée à chaque commune (sport à AG, BE, GR, SG, ZH ; été à AG) ou pas encore
-// publiée (automne et Noël à SZ) est absente : mieux vaut se taire que donner une fausse date.
+// Suisse : école obligatoire, dates relevées le 23.12.2026 sur des sites qui reprennent la liste CDIP (calendum.ch,
+// feriolo.ch, gugugaga.ch), gardées quand ils concordent. La liste CDIP elle-même (edudoc.ch) n'a pas pu être ouverte :
+// à comparer à la prochaine mise à jour. Une période laissée à chaque commune (sport à AG, BE, GR, SG, ZH ; été à AG) ou
+// pas encore publiée (automne et Noël à SZ) est absente : mieux vaut se taire que donner une fausse date.
 // Valais : partie romande. Berne : partie germanophone (le Jura bernois a d'autres dates).
-// France : calendrier 2026-2027 et 2027-2028 du ministère, métropole sans la Corse.
+// France : calendriers 2026-2027 et 2027-2028, métropole sans la Corse, d'après deux sites qui reprennent le ministère.
 
 export type SchoolPeriod = { name: "fevrier" | "hiver" | "printemps" | "ascension" | "ete" | "automne" | "toussaint" | "noel"; start: string; end: string };
 

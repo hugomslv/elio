@@ -88,6 +88,15 @@ describe("busyFromIcs : répétitions, journées entières, disponibilités (ELI
     ]);
   });
 
+  it("garde une occurrence seule (RECURRENCE-ID sans sa série dans le flux) : invitation à une seule séance", () => {
+    const out = dec("2026-12-07T00:00:00Z", "2026-12-28T00:00:00Z", cal(MOVED));
+    expect(out).toEqual([
+      { id: "hp:gym:2026-12-15T17:00:00.000Z", title: "Gym décalé", kind: "school", start: z("2026-12-16T11:00:00Z"), end: z("2026-12-16T12:00:00Z") },
+    ]);
+    // Avec sa série, elle n'apparaît qu'une fois, à sa nouvelle place.
+    expect(dec("2026-12-07T00:00:00Z", "2026-12-28T00:00:00Z", cal(MOVED, GYM)).filter((b) => b.title === "Gym décalé")).toHaveLength(1);
+  });
+
   it("gère INTERVAL, COUNT et UNTIL, en jours, mois et années", () => {
     const daily = ev("UID:d", "SUMMARY:D", "DTSTART:20270101T080000Z", "DTEND:20270101T090000Z", "RRULE:FREQ=DAILY;INTERVAL=2;COUNT=3");
     const monthly = ev("UID:m", "SUMMARY:M", "DTSTART:20270115T080000Z", "DTEND:20270115T090000Z", "RRULE:FREQ=MONTHLY;UNTIL=20270320T000000Z");

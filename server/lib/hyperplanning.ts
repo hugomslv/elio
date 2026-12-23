@@ -42,9 +42,12 @@ const isFree = (e: VEvent) => String(e.transparency ?? "").toUpperCase() === "TR
  */
 export function busyFromIcs(data: CalendarResponse, from: number, to: number, tz = TZ): Busy[] {
   const out: Busy[] = [];
-  for (const [key, item] of Object.entries(data)) {
-    // Les occurrences modifiées (RECURRENCE-ID) sont lues avec leur événement de base, dans `recurrences`.
-    if (!item || item.type !== "VEVENT" || item.recurrenceid) continue;
+  const events = Object.entries(data).filter((e): e is [string, VEvent] => e[1]?.type === "VEVENT");
+  // Séries présentes dans le flux : leurs occurrences modifiées (RECURRENCE-ID) sont lues avec elles, dans `recurrences`.
+  const series = new Set(events.filter(([, e]) => e.rrule && !e.recurrenceid).map(([key, e]) => e.uid ?? key));
+  for (const [key, item] of events) {
+    // Une occurrence seule, sans sa série (invitation à une seule séance), est lue comme un événement simple.
+    if (item.recurrenceid && series.has(item.uid ?? key)) continue;
     let instances;
     try {
       // Marge d'un jour : une heure flottante peut encore bouger de quelques heures une fois remise dans `tz`.
@@ -63,7 +66,7 @@ export function busyFromIcs(data: CalendarResponse, from: number, to: number, tz
       const summary = typeof x.summary === "string" ? x.summary : String((x.summary as { val?: string } | undefined)?.val ?? "Cours");
       // Occurrence d'une répétition : son début d'origine (RECURRENCE-ID pour une occurrence déplacée) la distingue.
       const original = x.event.recurrenceid ?? x.start;
-      const id = x.isRecurring || x.isOverride ? `hp:${uid}:${new Date(instant(original, tz)).toISOString()}` : `hp:${uid}`;
+      const id = x.isRecurring || x.isOverride || x.event.recurrenceid ? `hp:${uid}:${new Date(instant(original, tz)).toISOString()}` : `hp:${uid}`;
       out.push({ id, title: summary, kind: "school", start, end });
     }
   }

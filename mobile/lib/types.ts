@@ -76,7 +76,12 @@ export type Settings = {
   schoolTasks: "none" | "small";
   /** Jours de repos, 1 = lundi … 7 = dimanche (ELIO-42 ; absent d'un ancien serveur). */
   restDays?: number[];
+  /** Où vit la personne, pour les fêtes, les jours fériés et les vacances ; absent tant qu'elle ne l'a pas dit. */
+  region?: Region;
 };
+
+/** Pays (« XX » : ailleurs), canton ou zone scolaire, et si la personne étudie (server/lib/dates.ts). */
+export type Region = { country: "CH" | "FR" | "BE" | "LU" | "XX"; area: string | null; student: boolean };
 
 /** Rythme de la journée réglé dans l'introduction et les réglages. */
 export type Rhythm = Pick<Settings, "dayStart" | "dayEnd" | "morningTime">;
@@ -120,7 +125,7 @@ export type CalendarsStatus = {
 export type ProfilePatch = {
   first_name?: string | null;
   hyperplanning_url?: string | null;
-  settings?: Partial<Pick<Settings, "dayStart" | "dayEnd" | "morningTime" | "moveMode" | "restDays">>;
+  settings?: Partial<Pick<Settings, "dayStart" | "dayEnd" | "morningTime" | "moveMode" | "restDays" | "region">>;
   onboarded?: true;
 };
 

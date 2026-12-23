@@ -1,4 +1,4 @@
-// Introduction, écran 6 : premier vrai message à Elio (POST /api/message, via la conversation).
+// Introduction, écran 8 : premier vrai message à Elio (POST /api/message, via la conversation).
 // La mascotte écoute, réfléchit pendant l'envoi, puis est contente et montre ce qu'elle a rangé.
 
 import { useState } from "react";

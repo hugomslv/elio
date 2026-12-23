@@ -104,10 +104,30 @@ export const ideasInput = z.object({
   ideas: z.array(z.string().trim().min(1).max(200)).max(MAX_IDEAS),
 });
 
-/** PATCH d'une fiche : les idées, la relation pour l'utilisateur (ELIO-49), ou les deux ; au moins un champ. */
-export const personPatchInput = z
-  .object({ ideas: ideasInput.shape.ideas.optional(), relationToMe: relationInput.optional() })
-  .refine((b) => b.ideas !== undefined || b.relationToMe !== undefined, "rien à modifier");
+const lines = (max: number) => z.array(z.string().trim().min(1).max(max)).max(50).transform((l) => [...new Set(l)]);
+
+/** Ce que l'utilisateur remplit lui-même sur la fiche ; chaque liste remplace l'ancienne. */
+const detailsInput = z.object({
+  /** « AAAA-MM-JJ », ou « MM-JJ » sans l'année ; null efface. */
+  birthday: z
+    .string()
+    .regex(/^(\d{4}-)?\d{2}-\d{2}$/)
+    .refine((b) => {
+      const day = b.length === 5 ? `2000-${b}` : b;
+      return !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day;
+    })
+    .nullable()
+    .optional(),
+  grp: z.string().trim().max(40).nullable().transform((g) => g || null).optional(),
+  facts: lines(500).optional(),
+  interests: lines(80).optional(),
+});
+export type PersonDetails = z.infer<typeof detailsInput>;
+
+/** PATCH d'une fiche : les idées, la relation pour l'utilisateur (ELIO-49), les informations ; au moins un champ. */
+export const personPatchInput = detailsInput
+  .extend({ ideas: ideasInput.shape.ideas.optional(), relationToMe: relationInput.optional() })
+  .refine((b) => Object.values(b).some((v) => v !== undefined), "rien à modifier");
 
 /** Lit et valide un corps JSON ; null s'il est absent ou invalide. */
 export async function readBody<T>(req: Request, schema: z.ZodType<T>): Promise<T | null> {

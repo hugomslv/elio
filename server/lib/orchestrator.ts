@@ -10,7 +10,8 @@ import { agendaBlock, buildTargets, historyBlock, messagesBlock, plansBlock, HIS
 import { datesBlock } from "./dates";
 import type { GoogleAccount } from "./gcal";
 import { googleAccountOf } from "./googleToken";
-import { listSchool } from "./hyperplanning";
+import { feedsUnavailable, readFeeds } from "./icalFeeds";
+import type { IcalFeed } from "./icalFeeds-core";
 import { cancelItem, editItem, moveItem, Refusal } from "./itemActions";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
 import { planMessage, plannedOrNone } from "./plannedMessages";
@@ -36,8 +37,10 @@ export type Ctx = {
   calendars?: CalendarAccountRow[];
   /** Vrai si ces comptes n'ont pas pu être lus : on ne sait pas ce qui est relié (`calendars` est alors vide). */
   calendarsUnread?: boolean;
-  /** Vrai si le flux HyperPlanning n'a pas pu être lu pendant cette requête : Elio planifie sans les cours et le dit (ELIO-38). */
-  schoolUnavailable?: boolean;
+  /** Liens iCal (ELIO-52), lus une seule fois par requête, à la première utilisation (voir feedsOf). */
+  icalFeeds?: IcalFeed[];
+  /** Liens iCal qui n'ont pas pu être lus pendant cette requête : Elio planifie sans eux et le dit (ELIO-38). */
+  feedsDown?: { id: string; label: string }[];
   /** Projets en cours ou à venir (ELIO-58), lus une seule fois par requête ; absent tant qu'ils n'ont pas pu être lus. */
   plans?: PlanRow[];
 };
@@ -133,27 +136,17 @@ export async function openTasks(ctx: Ctx): Promise<TaskRow[]> {
 
 const DAY = 86_400_000;
 
-/** Ce qu'Elio dit quand les cours n'ont pas pu être lus (ELIO-38). */
-export const SCHOOL_UNAVAILABLE = "Je n'ai pas pu lire tes cours HyperPlanning, je planifie sans pour l'instant.";
 
 /** Fin de la lecture par défaut : l'horizon de planification plus une semaine. */
 const defaultBusyEnd = (ctx: Ctx, now: number) => now + (ctx.settings.horizonDays + 7) * DAY;
 
 /**
- * Agendas reliés + cours entre `from` et `to`. Si HyperPlanning ne répond pas (réseau, délai, contenu illisible),
- * on continue sans les cours et on le note dans `ctx.schoolUnavailable`. L'agenda principal, lui, reste obligatoire.
+ * Agendas reliés + liens iCal entre `from` et `to`. Un lien iCal qui ne répond pas (réseau, délai, contenu illisible)
+ * est laissé de côté et noté dans `ctx.feedsDown` (voir readFeeds). L'agenda principal, lui, reste obligatoire.
  */
 async function readBusy(ctx: Ctx, from: number, to: number): Promise<CalendarBusy[]> {
-  const [cal, school] = await Promise.all([
-    calendarsOf(ctx).then((cals) => listAllBusy(cals, from, to)),
-    // Déjà en panne pendant cette requête : inutile d'attendre à nouveau le délai de 10 s.
-    (ctx.schoolUnavailable ? Promise.resolve([]) : listSchool(ctx.profile.hyperplanning_url, from, to)).catch((err) => {
-      console.error("HyperPlanning indisponible", ctx.userId, (err as Error).message);
-      ctx.schoolUnavailable = true;
-      return [];
-    }),
-  ]);
-  return [...withoutCopies(cal, school), ...school];
+  const [cal, feeds] = await Promise.all([calendarsOf(ctx).then((cals) => listAllBusy(cals, from, to)), readFeeds(ctx, from, to)]);
+  return [...withoutCopies(cal, feeds), ...feeds];
 }
 
 /**
@@ -222,7 +215,7 @@ export async function handleMessageDetailed(
   const result = await interpret(ctx.userId, text, buildContext(ctx, now, relevantPeople(people, [text, ...history.map((h) => h.text)].join(" ")), busy, targets, history, await activePlans(ctx, now)));
   const done: Action[] = [];
   const lines = await runActions(ctx, result.actions, { busy, tasks, source: linkSource, ...(allowChanges ? { targets } : {}) }, now, done);
-  const reply = [composeReply(result.reply, result.actions, done, lines), ctx.schoolUnavailable ? SCHOOL_UNAVAILABLE : ""].filter(Boolean).join("\n");
+  const reply = [composeReply(result.reply, result.actions, done, lines), feedsUnavailable(ctx)].filter(Boolean).join("\n");
   await db().from("messages").insert({ owner: ctx.userId, role: "assistant", text: reply });
   return { reply, done };
 }

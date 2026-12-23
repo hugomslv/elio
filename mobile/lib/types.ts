@@ -2,7 +2,8 @@
 
 export type EventKind = "fixed" | "school" | "flexible";
 
-export type PlanEvent = { title: string; time: string; end: string; kind: EventKind };
+/** `source` : nom du lien iCal d'où vient l'événement (« École », « Gym »…, ELIO-52 ; absent sinon). */
+export type PlanEvent = { title: string; time: string; end: string; kind: EventKind; source?: string };
 
 /** Un projet (vacances, week-end) qui couvre un jour de l'agenda (ELIO-58). */
 export type DayPlan = { id: string; title: string; confirmed: boolean; people: string[]; noteId: string | null };
@@ -27,6 +28,8 @@ export type TodayPlan = {
   calendarConnected?: boolean;
   /** HyperPlanning n'a pas répondu : les cours manquent à la journée (ELIO-38 ; absent d'un ancien serveur). */
   schoolUnavailable?: boolean;
+  /** Noms des liens iCal qui n'ont pas répondu (ELIO-52 ; absent d'un ancien serveur). */
+  unavailableFeeds?: string[];
   tasks: PlanTask[];
   events: PlanEvent[];
   /** Tâches à faire sans créneau (ELIO-41 ; absent d'un ancien serveur). */
@@ -137,6 +140,12 @@ export type CalendarsStatus = {
   /** Ce que le serveur sait relier (clés présentes). */
   available: { google?: boolean; gmail?: boolean; icloud: boolean; outlook: boolean; iphone?: boolean };
 };
+
+/** Un lien iCal en lecture seule (ELIO-52). Le serveur ne renvoie jamais l'URL, seulement son hôte. */
+export type IcalFeed = { id: string; label: string; host: string; school: boolean };
+
+/** GET/POST/DELETE /api/calendars/ical : les liens iCal et leur nombre maximal. */
+export type IcalFeeds = { feeds: IcalFeed[]; max: number };
 
 /** Corps de PATCH /api/profile : tout est facultatif, on n'envoie que ce qui change. */
 export type ProfilePatch = {

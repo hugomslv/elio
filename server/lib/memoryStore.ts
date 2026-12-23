@@ -4,7 +4,7 @@
 import { db, unwrap, type Person } from "./db";
 import { listAllBusy } from "./calendars";
 import { calendarsOf } from "./orchestrator";
-import { listSchool } from "./hyperplanning";
+import { feedsDownLabels, readFeeds } from "./icalFeeds";
 import type { LinkRow } from "./links";
 import { gmailEnabled } from "./gmailSwitch";
 import type { ParcelDbRow } from "./mail-views";
@@ -22,7 +22,7 @@ export type LoadOptions = {
   /** Période de l'agenda (dates locales incluses) ; par défaut la semaine passée et le mois à venir. */
   from?: string;
   to?: string;
-  /** false : ne lit ni Google Agenda ni HyperPlanning (recherche). */
+  /** false : ne lit ni les agendas reliés ni les liens iCal (recherche). */
   agenda?: boolean;
   /** false : ne lit ni les notes ni les liens (outil agenda). */
   notes?: boolean;
@@ -47,14 +47,17 @@ async function loadTasks(ctx: Ctx, sinceIso: string): Promise<MemoryTask[]> {
 
 /** Rendez-vous et cours ; un agenda injoignable donne un avertissement, jamais une erreur. */
 async function loadEvents(ctx: Ctx, fromMs: number, toMs: number): Promise<{ events: MemoryEvent[]; agendaError: string | null }> {
-  const [cal, school] = await Promise.allSettled([
-    calendarsOf(ctx).then((cals) => listAllBusy(cals, fromMs, toMs)),
-    listSchool(ctx.profile.hyperplanning_url, fromMs, toMs),
+  const [cal, feeds] = await Promise.all([
+    calendarsOf(ctx)
+      .then((cals) => listAllBusy(cals, fromMs, toMs))
+      .then((value) => ({ ok: true as const, value }), () => ({ ok: false as const, value: [] })),
+    readFeeds(ctx, fromMs, toMs),
   ]);
-  const events = [...(cal.status === "fulfilled" ? cal.value : []), ...(school.status === "fulfilled" ? school.value : [])];
+  const events = [...cal.value, ...feeds];
+  const down = feedsDownLabels(ctx);
   const errors = [
-    cal.status === "rejected" ? "Google Agenda n'a pas répondu" : null,
-    school.status === "rejected" ? "l'horaire des cours n'a pas pu être lu" : null,
+    cal.ok ? null : "Google Agenda n'a pas répondu",
+    down.length > 1 ? `les agendas ${down.map((l) => `« ${l} »`).join(", ")} n'ont pas pu être lus` : down.length ? `l'agenda « ${down[0]} » n'a pas pu être lu` : null,
   ].filter(Boolean);
   const notice = !ctx.google ? "Google Agenda n'est pas relié : seuls les cours et les tâches d'Elio apparaissent." : null;
   return { events, agendaError: errors.length ? `Attention : ${errors.join(" et ")}, l'agenda est incomplet.` : notice };

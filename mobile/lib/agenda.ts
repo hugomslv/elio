@@ -4,7 +4,8 @@ import type { DayPlan, PlanEvent, PlanTask } from "./types";
 
 /** GET /api/agenda : un objet par jour, même forme que la journée de /api/tasks. */
 export type AgendaDay = { date: string; events: PlanEvent[]; tasks: PlanTask[]; plans?: DayPlan[] };
-export type Agenda = { googleConnected: boolean; days: AgendaDay[] };
+/** `unavailableFeeds` : liens iCal qui n'ont pas répondu (ELIO-52 ; absent d'un ancien serveur). */
+export type Agenda = { googleConnected: boolean; unavailableFeeds?: string[]; days: AgendaDay[] };
 
 const LETTERS = ["D", "L", "M", "M", "J", "V", "S"];
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];

@@ -1,7 +1,7 @@
 // Logique pure de la section « Autres agendas » des Réglages (ELIO-26) : iCloud, Outlook, agenda principal.
 
 import type { AuthSessionResult } from "./googleResult";
-import type { CalendarProvider, CalendarsStatus } from "./types";
+import type { CalendarProvider, CalendarsStatus, TodayPlan } from "./types";
 
 export const CALENDAR_RETURN_URL = "elio://calendar-connected";
 
@@ -96,4 +96,36 @@ export function googleAvailable(status: CalendarsStatus | null | undefined): boo
 export function gmailAvailable(status: CalendarsStatus | null | undefined): boolean | null {
   if (!status) return null;
   return status.available.gmail ?? false;
+}
+
+/** Nom d'un lien iCal : 40 caractères au plus (comme le serveur). */
+export const ICAL_LABEL_MAX = 40;
+
+/** « École », « ecole », « ÉCOLE » : le lien de l'école, dont les événements sont des cours (comme sur le serveur). */
+export function isSchoolLabel(label: string): boolean {
+  return label.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase() === "ecole";
+}
+
+/** Problème à montrer avant d'ajouter un lien iCal, ou null. Le serveur, lui, lit le lien pour vérifier que c'est un agenda. */
+export function icalIssue(label: string, url: string): string | null {
+  if (!label.trim()) return "Donne un nom à cet agenda (par ex. « Moodle » ou « Sport »).";
+  if (label.trim().length > ICAL_LABEL_MAX) return `Le nom est trop long (${ICAL_LABEL_MAX} caractères max.).`;
+  if (!/^(https|webcals?):\/\/\S+$/i.test(url.trim())) return "Colle un lien iCal qui commence par https:// ou webcal://.";
+  return null;
+}
+
+/**
+ * Ligne de l'écran Aujourd'hui quand un lien iCal ne répond pas (ELIO-38, ELIO-52), ou null.
+ * Un ancien serveur ne donne que `schoolUnavailable` : on parle alors de HyperPlanning, comme avant.
+ */
+export function feedsDownText(plan: Pick<TodayPlan, "schoolUnavailable" | "unavailableFeeds"> | null | undefined): string | null {
+  const labels = plan?.unavailableFeeds;
+  if (labels?.length) {
+    const names = labels.map((l) => `«\u00a0${l}\u00a0»`);
+    const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names.at(-1)}` : names[0];
+    return labels.length > 1
+      ? `${list} ne répondent pas : leurs événements n'apparaissent pas pour l'instant.`
+      : `${list} ne répond pas : ses événements n'apparaissent pas pour l'instant.`;
+  }
+  return plan?.schoolUnavailable ? "HyperPlanning ne répond pas : tes cours n'apparaissent pas pour l'instant." : null;
 }

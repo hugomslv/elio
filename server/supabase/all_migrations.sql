@@ -1,7 +1,7 @@
 -- Fichier généré par `npm run migrations:bundle` (server/scripts/bundle-migrations.ts) : ne pas modifier à la main.
 -- Toutes les migrations d'Elio dans l'ordre, pour un projet Supabase neuf :
 -- colle tout ce fichier dans Supabase > SQL Editor > New query, puis Run.
--- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql, 021_plans.sql, 022_morning_brief.sql, 023_planned_messages.sql
+-- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql, 021_plans.sql, 022_morning_brief.sql, 023_planned_messages.sql, 024_ical_feeds.sql
 
 -- ===== 001_init.sql =====
 
@@ -961,3 +961,33 @@ create index if not exists planned_messages_owner on planned_messages (owner, cr
 -- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
 alter table planned_messages enable row level security;
 revoke all on table planned_messages from anon, authenticated;
+
+-- ===== 024_ical_feeds.sql =====
+
+-- ELIO-52 : plusieurs liens iCal en lecture seule (école, Moodle, club de gym…).
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+-- Un lien iCal lu à la demande, jamais écrit. L'URL vaut un mot de passe : le serveur ne la renvoie jamais
+-- aux apps, seulement son hôte.
+create table if not exists ical_feeds (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  -- Nom montré dans l'app et dans les messages d'Elio (« École », « Gym »…).
+  label text not null check (char_length(label) between 1 and 40),
+  url text not null check (url like 'https://%' and char_length(url) <= 2000),
+  created_at timestamptz not null default now(),
+  unique (owner, url)
+);
+create index if not exists ical_feeds_owner on ical_feeds (owner, created_at);
+
+-- Le lien HyperPlanning déjà enregistré devient le flux « École ». La colonne reste, pour la compatibilité :
+-- PATCH /api/profile (hyperplanning_url) écrit toujours ce flux.
+insert into ical_feeds (owner, label, url)
+select user_id, 'École', hyperplanning_url
+from profiles
+where hyperplanning_url like 'https://%' and char_length(hyperplanning_url) <= 2000
+on conflict (owner, url) do nothing;
+
+-- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
+alter table ical_feeds enable row level security;
+revoke all on table ical_feeds from anon, authenticated;

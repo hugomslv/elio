@@ -218,7 +218,7 @@ export function shareLinkSource(input: Pick<ShareInput, "note" | "url">): string
 
 /**
  * `date` (« AAAA-MM-JJ ») : le jour du rendez-vous ou l'échéance de la tâche, pour que l'app écrive le jour de la
- * semaine (« mar. 18 janv. », ELIO-58). Le libellé garde « 18.1 » pour les anciennes versions de l'app et Telegram.
+ * semaine (« mar. 18 janv. », ELIO-59). Le libellé garde « 18.1 » pour les anciennes versions de l'app et Telegram.
  */
 export type SavedItem = { kind: "event" | "task" | "person" | "note"; label: string; date?: string };
 

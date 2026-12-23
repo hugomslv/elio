@@ -1,4 +1,4 @@
-// Tâches reportées par Elio (ELIO-58) : l'étiquette « hier » / « le 20 » de la to-do et la marque
+// Tâches reportées par Elio (ELIO-59) : l'étiquette « hier » / « le 20 » de la to-do et la marque
 // « déplacé par Elio » de l'Agenda. Pur : aucun réseau.
 //
 // Sans nouvelle colonne, le jour d'origine est gardé dans tasks.earliest (« pas avant ») au premier report
@@ -25,7 +25,7 @@ export type TaskMarks = { movedByElio: boolean; from: string | null };
 export function taskMarks(task: Reported, tz: string): TaskMarks {
   const movedByElio = task.postpone_count > 0;
   const day = task.scheduled_start ? msToLocal(Date.parse(task.scheduled_start), tz).date : null;
-  // Une tâche reportée avant ELIO-58 n'a pas d'origine retenue : pas d'étiquette (ou, si elle avait un « pas avant »,
+  // Une tâche reportée avant ELIO-59 n'a pas d'origine retenue : pas d'étiquette (ou, si elle avait un « pas avant »,
   // ce jour-là, le premier où elle pouvait être faite).
   const from = movedByElio && task.earliest && day && task.earliest < day ? task.earliest : null;
   return { movedByElio, from };

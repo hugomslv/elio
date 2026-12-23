@@ -42,7 +42,7 @@ describe("heardCard", () => {
   });
 });
 
-describe("heardCard avec la date complète (ELIO-58)", () => {
+describe("heardCard avec la date complète (ELIO-59)", () => {
   it("écrit le jour de la semaine", () => {
     expect(heardCard({ kind: "event", label: "Exam de maths, 18.1 à 08:00", date: "2022-01-18" }).detail).toBe("mar. 18 janv. · 08:00");
     expect(heardCard({ kind: "task", label: "Réviser (avant le 17.1)", date: "2022-01-17" }).detail).toBe("Dans ta to-do · avant le lun. 17 janv.");

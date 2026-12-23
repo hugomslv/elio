@@ -41,7 +41,7 @@ export function isIsoDate(text: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(text) && parseIso(text).toISOString().slice(0, 10) === text;
 }
 
-/** "2027-01-18" → "lun. 18 janv." (récap de ce qu'Elio a rangé, ELIO-58). */
+/** "2027-01-18" → "lun. 18 janv." (récap de ce qu'Elio a rangé, ELIO-59). */
 export function frenchWeekdayDate(iso: string): string {
   const d = parseIso(iso);
   const day = d.getUTCDate();

@@ -125,7 +125,7 @@ function WeekGrid({ days, today, onPickDay }: { days: AgendaDay[]; today: string
                         backgroundColor: `${b.color}22`,
                         borderColor: `${b.color}55`,
                       },
-                      // Déplacée par Elio (report du soir, ELIO-58) : bordure cyan en tirets, comme sur la maquette.
+                      // Déplacée par Elio (report du soir, ELIO-59) : bordure cyan en tirets, comme sur la maquette.
                       b.moved && [styles.moved, { borderColor: p.task }],
                     ]}
                   >

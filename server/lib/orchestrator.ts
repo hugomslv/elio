@@ -435,7 +435,7 @@ export async function applyMoves(ctx: Ctx, moves: Move[], state: State, bumpPost
       );
       continue;
     }
-    // Report du soir : la tâche monte en priorité, et garde au premier report le jour où elle était prévue (ELIO-58).
+    // Report du soir : la tâche monte en priorité, et garde au premier report le jour où elle était prévue (ELIO-59).
     const origin = bumpPostpone ? originOnRollover(task, userTimeZone(ctx.profile.timezone)) : null;
     const bump = bumpPostpone ? { postpone_count: task.postpone_count + 1, priority: task.priority + 1, ...(origin ? { earliest: origin } : {}) } : {};
     await placeTask(ctx, task, m.to, state, bump);

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { api, ApiError } from "./api";
+import { flushDrafts } from "./noteDrafts";
 import type { Note } from "./types";
 
 type NotesState = {
@@ -24,6 +25,8 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async (pull = false) => {
     if (pull) setRefreshing(true);
     try {
+      // Brouillons laissés par une fermeture de l'app (ELIO-16) : envoyés d'abord, la liste les montre déjà.
+      await flushDrafts().catch(() => false);
       setNotes(await api.notes());
       setError(null);
     } catch (err) {

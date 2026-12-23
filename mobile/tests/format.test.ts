@@ -8,7 +8,9 @@ import {
   frenchDayMonth,
   frenchShortDayMonth,
   frenchShortDate,
+  frenchWeekdayDate,
   initials,
+  isIsoDate,
   localIsoDate,
   greeting,
   localTime,
@@ -99,6 +101,20 @@ describe("greeting", () => {
 describe("localTime", () => {
   it("formate HH:MM avec zéros", () => {
     expect(localTime(new Date(2026, 11, 21, 8, 5))).toBe("08:05");
+  });
+});
+
+describe("frenchWeekdayDate", () => {
+  it("abrège le jour de la semaine et le mois (récap de Parler)", () => {
+    expect(frenchWeekdayDate("2022-01-18")).toBe("mar. 18 janv.");
+    expect(frenchWeekdayDate("2027-02-01")).toBe("lun. 1er févr.");
+    expect(frenchWeekdayDate("2026-12-27")).toBe("dim. 27 déc.");
+  });
+
+  it("isIsoDate n'accepte que les vraies dates", () => {
+    expect(isIsoDate("2027-01-18")).toBe(true);
+    expect(isIsoDate("2027-02-31")).toBe(false);
+    expect(isIsoDate("18.1")).toBe(false);
   });
 });
 

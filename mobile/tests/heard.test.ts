@@ -42,6 +42,18 @@ describe("heardCard", () => {
   });
 });
 
+describe("heardCard avec la date complète (ELIO-63)", () => {
+  it("écrit le jour de la semaine", () => {
+    expect(heardCard({ kind: "event", label: "Exam de maths, 18.1 à 08:00", date: "2022-01-18" }).detail).toBe("mar. 18 janv. · 08:00");
+    expect(heardCard({ kind: "task", label: "Réviser (avant le 17.1)", date: "2022-01-17" }).detail).toBe("Dans ta to-do · avant le lun. 17 janv.");
+    expect(savedText({ kind: "event", label: "Exam de maths, 18.1 à 08:00", date: "2022-01-18" })).toBe("Exam de maths, mar. 18 janv. à 08:00");
+  });
+
+  it("une date illisible retombe sur le libellé", () => {
+    expect(heardCard({ kind: "event", label: "Exam, 18.1 à 08:00", date: "2022-02-31" }).detail).toBe("18 janv. · 08:00");
+  });
+});
+
 describe("savedText", () => {
   it("écrit la date en clair, et ne touche pas au reste", () => {
     expect(savedText({ kind: "event", label: "Exam de maths, 18.1 à 08:00" })).toBe("Exam de maths, 18 janv. à 08:00");

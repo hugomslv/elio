@@ -1,7 +1,7 @@
 -- Fichier généré par `npm run migrations:bundle` (server/scripts/bundle-migrations.ts) : ne pas modifier à la main.
 -- Toutes les migrations d'Elio dans l'ordre, pour un projet Supabase neuf :
 -- colle tout ce fichier dans Supabase > SQL Editor > New query, puis Run.
--- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql, 020_price_test.sql, 021_plans.sql, 023_planned_messages.sql
+-- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql, 020_price_test.sql, 021_plans.sql, 022_morning_brief.sql, 023_planned_messages.sql
 
 -- ===== 001_init.sql =====
 
@@ -947,6 +947,19 @@ create index if not exists plans_owner_ends on plans (owner, ends_on);
 -- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
 alter table plans enable row level security;
 revoke all on table plans from anon, authenticated;
+
+-- ===== 022_morning_brief.sql =====
+
+-- ELIO-55 : météo et train dans le brief du matin.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+-- Ville de l'utilisateur (« Fribourg ») et ses coordonnées, remplies au géocodage (Open-Meteo).
+alter table profiles add column if not exists home_place text;
+alter table profiles add column if not exists home_lat double precision;
+alter table profiles add column if not exists home_lon double precision;
+-- Trajet habituel en train : gares de départ et d'arrivée (« Fribourg » → « Lausanne »).
+alter table profiles add column if not exists commute_from text;
+alter table profiles add column if not exists commute_to text;
 
 -- ===== 023_planned_messages.sql =====
 

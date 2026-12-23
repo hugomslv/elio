@@ -32,7 +32,7 @@ describe("agendaDays", () => {
     const days = agendaDays("2027-01-11", 3, TZ, busy, tasks);
     expect(days.map((d) => d.date)).toEqual(["2027-01-11", "2027-01-12", "2027-01-13"]);
     expect(days[0].events).toEqual([{ title: "Réseaux", time: "08:15", end: "12:00", kind: "school" }]);
-    expect(days[0].tasks).toEqual([{ id: "t1", title: "Tâche t1", time: "20:30", durationMin: 60, done: false }]);
+    expect(days[0].tasks).toEqual([{ id: "t1", title: "Tâche t1", time: "20:30", durationMin: 60, done: false, movedByElio: false, from: null }]);
     expect(days[1].events[0].title).toBe("Gym");
     expect(days[2]).toEqual({ date: "2027-01-13", events: [], tasks: [] });
   });
@@ -52,6 +52,14 @@ describe("agendaDays", () => {
     const [d] = agendaDays("2027-01-11", 1, TZ, busy, [task("t1", new Date(start).toISOString(), "done")]);
     expect(d.events).toEqual([]);
     expect(d.tasks[0]).toMatchObject({ id: "t1", done: true });
+  });
+});
+
+describe("agendaDays : tâches reportées par Elio (ELIO-63)", () => {
+  it("marque une tâche reportée par le soir et donne son jour d'origine", () => {
+    const moved = { ...task("t1", new Date(at("2027-01-14", "17:00")).toISOString()), postpone_count: 1, earliest: "2027-01-13" };
+    const [day] = agendaDays("2027-01-14", 1, TZ, [], [moved]);
+    expect(day.tasks[0]).toMatchObject({ movedByElio: true, from: "2027-01-13" });
   });
 });
 

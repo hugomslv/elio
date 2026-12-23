@@ -16,7 +16,8 @@ export type SharedImage = { uri: string; width: number | null; height: number | 
 export type SharedContent = { text: string | null; url: string | null; images: SharedImage[] };
 
 /** Ce que renvoie POST /api/share. */
-export type SavedItem = { kind: "event" | "task" | "person" | "note"; label: string };
+/** `date` (« AAAA-MM-JJ ») : jour du rendez-vous ou échéance de la tâche (ELIO-63 ; absent d'un ancien serveur). */
+export type SavedItem = { kind: "event" | "task" | "person" | "note"; label: string; date?: string };
 export type ShareResult = { source: string | null; saved: SavedItem[]; reply: string; draft: string | null };
 
 /** Corps de POST /api/share. */

@@ -1,6 +1,6 @@
 // Page de confidentialité (Apple 5.1.1(i) et 5.1.2(i), nLPD, RGPD). Chaque phrase décrit ce que fait le code :
 // si une donnée, un prestataire ou une durée change, changer cette page et la date de version (lib/legal.ts).
-// Si ce qui part à l'IA change, augmenter aussi AI_CONSENT_VERSION (mobile/lib/aiConsentLogic.ts).
+// Si ce qui part à l'IA change, augmenter aussi AI_CONSENT_VERSION (mobile/lib/aiConsentLogic.ts et server/lib/aiConsent-core.ts).
 
 import { billingEnabled } from "@/lib/billing-core";
 import { andList, connectors } from "@/lib/connectors";
@@ -54,6 +54,12 @@ export default function Privacy() {
       <p>
         Ton adresse e-mail, pour te connecter avec un code, et ton prénom si tu le donnes. Tes réglages : fuseau horaire, heures de lever et de
         coucher, repas, jours de repos, façon de déplacer les tâches et, si tu les donnes, ton pays, ton canton ou ta zone scolaire et si tu étudies.
+      </p>
+      <h3 id="brief">Ta ville et ton trajet</h3>
+      <p>
+        Seulement si tu les donnes, dans les Réglages ou en le disant à {APP} : ta ville, avec ses coordonnées (latitude et longitude de la
+        ville, pas de ton adresse), et les gares de départ et d&apos;arrivée de ton trajet habituel en train. Ils servent à mettre la météo et
+        le train à prendre dans ton brief du matin. Nous les gardons dans ton profil ; efface un champ pour les retirer.
       </p>
       <h3>Ce que tu confies à {APP}</h3>
       <p>
@@ -163,6 +169,7 @@ export default function Privacy() {
       </p>
       <ul>
         <li>ton message, tes derniers échanges des dernières 24 heures, ton prénom, ton fuseau horaire et les fêtes et vacances scolaires à venir dans ta région ;</li>
+        <li>ta ville et ton trajet habituel en train, si tu les as donnés ;</li>
         <li>tes tâches ouvertes, les messages que tu as prévus, les titres et heures de ton agenda des prochains jours, y compris ceux de ton iPhone et tes cours si tu les as reliés ;</li>
         <li>tes projets en cours ou à venir : titre, dates, lieu, personnes et budget estimé ;</li>
         <li>les noms de tes fiches et, si tu poses une question sur tes proches ou tes notes, le contenu des fiches et notes trouvées ;</li>
@@ -184,6 +191,13 @@ export default function Privacy() {
         accord pour l&apos;IA ». {cut.length > 0 && `${andList(cut)} ${cut.length > 1 ? "sont alors coupés" : "est alors coupé"}. `}L&apos;app ne s&apos;ouvre alors plus tant que tu n&apos;as pas de nouveau
         accepté, car elle ne peut pas te comprendre sans IA. Tes données restent dans ton compte ; pour les effacer, supprime-le. Ce qui a
         déjà été envoyé suit les durées ci-dessus.
+      </p>
+      <p id="ia-tableau">
+        <strong>Sur ordinateur.</strong> Le tableau de bord du site te demande aussi ton accord, une fois pour ton compte, avant le premier
+        message envoyé avec « Parle à Elio ». Nous gardons dans ton compte la date de cet accord et la version de cette page que tu as
+        acceptée ; sans lui, notre serveur refuse tout message venu du tableau. Pour le retirer : « Retirer mon accord », sous le champ
+        « Parle à Elio ». Les messages ne partent alors plus à l&apos;IA depuis le site, et ton accord dans l&apos;app ne change pas. Afficher
+        ta journée, ton agenda, tes fiches et tes notes sur le tableau n&apos;envoie rien à l&apos;IA.
       </p>
 
       <h2 id="pourquoi">Pourquoi nous les utilisons</h2>
@@ -240,6 +254,14 @@ export default function Privacy() {
         )}
         <li>
           <strong>Le serveur HyperPlanning de ton école</strong> : seulement si tu ajoutes ton horaire. Nous y lisons tes cours.
+        </li>
+        <li>
+          <strong>Open-Meteo</strong> (Suisse) : seulement si tu donnes ta ville. Nous lui envoyons le nom de la ville pour la situer, puis
+          ses coordonnées pour la météo du jour. Rien qui permette de savoir qui tu es.
+        </li>
+        <li>
+          <strong>transport.opendata.ch</strong> (Suisse) : seulement si tu donnes ton trajet. Nous lui envoyons tes gares de départ et
+          d&apos;arrivée, avec le jour et l&apos;heure de ton premier rendez-vous, pour trouver ton train. Rien qui permette de savoir qui tu es.
         </li>
         <li>
           <strong>PostHog</strong> (serveurs dans l&apos;Union européenne) : mesure de ce site, jamais de l&apos;app.

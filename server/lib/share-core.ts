@@ -216,7 +216,11 @@ export function shareLinkSource(input: Pick<ShareInput, "note" | "url">): string
 
 // ---------- Ce qui a été rangé ----------
 
-export type SavedItem = { kind: "event" | "task" | "person" | "note"; label: string };
+/**
+ * `date` (« AAAA-MM-JJ ») : le jour du rendez-vous ou l'échéance de la tâche, pour que l'app écrive le jour de la
+ * semaine (« mar. 18 janv. », ELIO-63). Le libellé garde « 18.1 » pour les anciennes versions de l'app et Telegram.
+ */
+export type SavedItem = { kind: "event" | "task" | "person" | "note"; label: string; date?: string };
 
 const shortDate = (iso: string) => {
   const [, m, d] = iso.split("-").map(Number);
@@ -236,7 +240,7 @@ export function summarizeSaved(actions: Action[], max = 6): SavedItem[] {
   for (const a of actions) {
     switch (a.type) {
       case "add_event":
-        add({ kind: "event", label: `${a.title}, ${shortDate(a.date)} à ${a.start}` });
+        add({ kind: "event", label: `${a.title}, ${shortDate(a.date)} à ${a.start}`, date: a.date });
         for (const name of a.people) add({ kind: "person", label: name });
         break;
       case "plan": {
@@ -248,7 +252,7 @@ export function summarizeSaved(actions: Action[], max = 6): SavedItem[] {
         break;
       }
       case "add_task":
-        add({ kind: "task", label: a.deadline ? `${a.title} (avant le ${shortDate(a.deadline)})` : a.title });
+        add(a.deadline ? { kind: "task", label: `${a.title} (avant le ${shortDate(a.deadline)})`, date: a.deadline } : { kind: "task", label: a.title });
         break;
       case "person_info":
       case "person_memory":

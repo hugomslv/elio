@@ -117,6 +117,10 @@ export type Profile = {
   settings: Settings;
 };
 
+/** Ville et trajet du brief du matin (GET/PATCH /api/profile/brief, ELIO-55). `located` : ville trouvée sur la carte. */
+export type BriefPlace = { homePlace: string | null; located: boolean; commuteFrom: string | null; commuteTo: string | null };
+export type BriefPatch = Partial<Pick<BriefPlace, "homePlace" | "commuteFrom" | "commuteTo">>;
+
 /** Chat Telegram relié au compte (GET /api/telegram, ELIO-19b). */
 /** `available` : le serveur a un bot (absent d'un ancien serveur). */
 export type TelegramStatus = { linked: boolean; username: string | null; notify: boolean; available?: boolean };

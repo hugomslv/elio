@@ -1,11 +1,12 @@
 // Le chef d'orchestre : message en vrac -> Claude -> actions -> agenda recalé -> réponse.
 
 import { answerFromNotes, interpret, type Action } from "./interpret";
+import { BriefPatch, BriefRefusal, saveBrief } from "./brief";
 import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { buildCalendars, linkedAccounts, listAllBusy, withoutCopies, type CalendarAccountRow, type Calendars } from "./calendars";
 import { iphoneProvider } from "./calendars/iphone";
 import type { CalendarBusy, EventInput, ProviderId } from "./calendars/types";
-import { agendaBlock, buildTargets, historyBlock, messagesBlock, plansBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, relevantPeople, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
+import { agendaBlock, buildTargets, historyBlock, messagesBlock, plansBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, relevantPeople, safeTitle, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
 import { datesBlock } from "./dates";
 import type { GoogleAccount } from "./gcal";
 import { googleAccountOf } from "./googleToken";
@@ -360,6 +361,11 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       await createNote(ctx, a.text, a.tags);
       return null;
     }
+    case "home_info": {
+      // Un mail ou un contenu partagé ne change pas où l'on habite (ELIO-55).
+      if (!state.targets) throw new Refusal(HOME_DIRECT_ONLY);
+      return await saveHome(ctx, a);
+    }
     case "plan_message":
       return await planMessage(ctx, a, state, now);
     case "search": {
@@ -373,6 +379,24 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       if (a.type === "edit") return await editItem(ctx, a, state, now);
       return await cancelItem(ctx, a, state);
   }
+}
+
+export const HOME_DIRECT_ONLY = "Je ne change ta ville ou ton trajet que si tu me le dis directement.";
+
+/** Ville et trajet dits dans la conversation : enregistrés pour le brief du matin (ELIO-55). */
+async function saveHome(ctx: Ctx, a: Extract<Action, { type: "home_info" }>): Promise<string | null> {
+  const patch = BriefPatch.safeParse(
+    Object.fromEntries(Object.entries({ homePlace: a.homePlace, commuteFrom: a.commuteFrom, commuteTo: a.commuteTo }).filter(([, v]) => v)),
+  );
+  if (!patch.success) throw new Refusal("Je n'ai pas compris ta ville ou ton trajet.");
+  try {
+    await saveBrief(ctx, patch.data);
+  } catch (err) {
+    // Ville inconnue, base pas à jour : le message s'adresse déjà à l'utilisateur.
+    if (err instanceof BriefRefusal) throw new Refusal(err.message);
+    throw err;
+  }
+  return null;
 }
 
 /** « Attention, ça tombe en même temps que … » si le créneau chevauche un rendez-vous ou un cours (sauf `selfId`). */
@@ -597,6 +621,7 @@ export function buildContext(
   return [
     `Nous sommes ${weekday} ${date}, il est ${time} (${ctx.profile.timezone}).`,
     ctx.profile.first_name ? `L'utilisateur s'appelle ${ctx.profile.first_name}.` : "",
+    homeLine(ctx.profile),
     `Personnes connues : ${people.map((p) => p.name).join(", ") || "aucune"}.`,
     tasksBlock(targets),
     agendaBlock(targets, busy, now, contextEnd(now)),
@@ -607,6 +632,13 @@ export function buildContext(
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+/** Ville et trajet déjà connus (ELIO-55), pour que Claude ne les redemande pas. Textes saisis : nettoyés comme des titres. */
+function homeLine(p: Profile): string {
+  const home = p.home_place ? `Il habite à ${safeTitle(p.home_place)}.` : "";
+  const commute = p.commute_from && p.commute_to ? `Trajet habituel en train : ${safeTitle(p.commute_from)} → ${safeTitle(p.commute_to)}.` : "";
+  return [home, commute].filter(Boolean).join(" ");
 }
 
 /** Ce que move, edit et cancel visent, pour les messages d'erreur. */
@@ -635,6 +667,8 @@ function doneLabel(a: Action): string | null {
       return `fiche de ${a.name} complétée`;
     case "note":
       return "note enregistrée";
+    case "home_info":
+      return "ville et trajet notés";
     default:
       return null;
   }

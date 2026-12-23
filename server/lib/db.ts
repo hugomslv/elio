@@ -28,7 +28,17 @@ export type Profile = {
   onboarded_at: string | null;
   /** Gmail accordé et activé (migration 009). */
   gmail_enabled?: boolean;
-} & Billing;
+} & Billing &
+  BriefPlace;
+
+/** Ville et trajet habituel pour la météo et le train du brief du matin (migration 022) ; absents d'une base plus ancienne. */
+export type BriefPlace = {
+  home_place?: string | null;
+  home_lat?: number | null;
+  home_lon?: number | null;
+  commute_from?: string | null;
+  commute_to?: string | null;
+};
 
 /** État de l'abonnement, tenu à jour par le webhook Stripe (migration 002). */
 export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled" | "none";

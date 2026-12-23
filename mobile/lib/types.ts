@@ -14,9 +14,9 @@ export type PlanTask = {
   time: string;
   durationMin: number;
   done: boolean;
-  /** Reportée par le bilan du soir (ELIO-59 ; absent d'un ancien serveur). */
+  /** Reportée par le bilan du soir (ELIO-63 ; absent d'un ancien serveur). */
   movedByElio?: boolean;
-  /** Jour où elle était prévue avant son premier report, « AAAA-MM-JJ » (ELIO-59). */
+  /** Jour où elle était prévue avant son premier report, « AAAA-MM-JJ » (ELIO-63). */
   from?: string | null;
 };
 

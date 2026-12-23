@@ -41,6 +41,10 @@ export default async function Account() {
             Choisir une offre
           </Link>
         )}
+        {/* Tableau de bord sur ordinateur (ELIO-32). Chargement complet : il a son propre habillage, sans mesure d'audience. */}
+        <a href="/tableau" className="btn btn-soft btn-block">
+          Ouvrir mon tableau de bord
+        </a>
         {profile.stripe_customer_id && <PortalButton primary={subscribed} />}
         <SignOutButton />
       </div>

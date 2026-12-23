@@ -1,6 +1,6 @@
 // Page de confidentialité (Apple 5.1.1(i) et 5.1.2(i), nLPD, RGPD). Chaque phrase décrit ce que fait le code :
 // si une donnée, un prestataire ou une durée change, changer cette page et la date de version (lib/legal.ts).
-// Si ce qui part à l'IA change, augmenter aussi AI_CONSENT_VERSION (mobile/lib/aiConsentLogic.ts).
+// Si ce qui part à l'IA change, augmenter aussi AI_CONSENT_VERSION (mobile/lib/aiConsentLogic.ts et server/lib/aiConsent-core.ts).
 
 import { billingEnabled } from "@/lib/billing-core";
 import { andList, connectors } from "@/lib/connectors";
@@ -190,6 +190,13 @@ export default function Privacy() {
         accord pour l&apos;IA ». {cut.length > 0 && `${andList(cut)} ${cut.length > 1 ? "sont alors coupés" : "est alors coupé"}. `}L&apos;app ne s&apos;ouvre alors plus tant que tu n&apos;as pas de nouveau
         accepté, car elle ne peut pas te comprendre sans IA. Tes données restent dans ton compte ; pour les effacer, supprime-le. Ce qui a
         déjà été envoyé suit les durées ci-dessus.
+      </p>
+      <p id="ia-tableau">
+        <strong>Sur ordinateur.</strong> Le tableau de bord du site te demande aussi ton accord, une fois pour ton compte, avant le premier
+        message envoyé avec « Parle à Elio ». Nous gardons dans ton compte la date de cet accord et la version de cette page que tu as
+        acceptée ; sans lui, notre serveur refuse tout message venu du tableau. Pour le retirer : « Retirer mon accord », sous le champ
+        « Parle à Elio ». Les messages ne partent alors plus à l&apos;IA depuis le site, et ton accord dans l&apos;app ne change pas. Afficher
+        ta journée, ton agenda, tes fiches et tes notes sur le tableau n&apos;envoie rien à l&apos;IA.
       </p>
 
       <h2 id="pourquoi">Pourquoi nous les utilisons</h2>

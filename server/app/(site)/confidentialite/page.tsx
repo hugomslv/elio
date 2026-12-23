@@ -56,7 +56,7 @@ export default function Privacy() {
       </p>
       <h3>Ce que tu confies à {APP}</h3>
       <p>
-        Tes messages et les réponses, tes tâches, les rendez-vous que tu demandes à {APP}, tes notes, et tes fiches sur tes proches : nom, anniversaire, lien avec toi, goûts, infos,
+        Tes messages et les réponses, tes tâches, les rendez-vous que tu demandes à {APP}, tes notes, tes projets (dates, lieu, personnes, budget), et tes fiches sur tes proches : nom, anniversaire, lien avec toi, goûts, infos,
         idées, souvenirs, photos et liens. Quand tu ajoutes un lien à une fiche, notre serveur ouvre la page pour en lire le titre et
         l&apos;image.
       </p>
@@ -158,6 +158,7 @@ export default function Privacy() {
       <ul>
         <li>ton message, tes derniers échanges des dernières 24 heures, ton prénom, ton fuseau horaire et les fêtes et vacances scolaires à venir dans ta région ;</li>
         <li>tes tâches ouvertes et les titres et heures de ton agenda des prochains jours, y compris ceux de ton iPhone et tes cours si tu les as reliés ;</li>
+        <li>tes projets en cours ou à venir : titre, dates, lieu, personnes et budget estimé ;</li>
         <li>les noms de tes fiches et, si tu poses une question sur tes proches ou tes notes, le contenu des fiches et notes trouvées ;</li>
         <li>le texte d&apos;une note dictée, avec les noms de tes fiches et les titres de tes notes, pour faire les liens ;</li>
         <li>les textes, liens et images que tu partages{on.gmail ? " ;" : "."}</li>

@@ -9,8 +9,8 @@ export type Interval = { start: number; end: number };
 export type Busy = Interval & {
   id: string;
   title: string;
-  /** fixed = jamais déplacé ; flexible = tâche que le planificateur peut bouger ; school = cours (fixe). */
-  kind: "fixed" | "flexible" | "school";
+  /** fixed = jamais déplacé ; flexible = tâche que le planificateur peut bouger ; school = cours (fixe) ; plan = jours d'un projet (ELIO-58). */
+  kind: "fixed" | "flexible" | "school" | "plan";
 };
 
 export type FlexTask = {

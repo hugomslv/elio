@@ -117,7 +117,7 @@ général, un par type, et des heures calmes (22:00 à 07:00 par défaut), propr
 - Si ce téléphone ne reçoit pas les notifications du serveur, l'app envoie aussi un mot le matin et le soir ; sinon non, pour éviter les doublons.
 - Règles dans `mobile/lib/nudgeLogic.ts` (pur, testé).
 
-#### Les dates importantes (ELIO-58)
+#### Les dates importantes (ELIO-60)
 
 L'introduction demande où la personne habite (pays, canton ou zone scolaire) et si elle étudie ; Réglages > Fêtes et vacances
 permet de changer. Elio connaît alors les fêtes (mères, pères, Saint-Valentin…), les jours fériés et les vacances scolaires,

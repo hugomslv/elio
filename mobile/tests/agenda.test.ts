@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDaysIso, agendaChange, assignLanes, blockFrame, blockText, dayHeader, endHours, hourWindow, isoWeek, mondayOf, shortDay, syncLabel, weekLabel } from "../lib/agenda";
+import { addDaysIso, agendaChange, assignLanes, blockFrame, blockText, dayHeader, endHours, hourWindow, isoWeek, mondayOf, planBars, shortDay, syncLabel, weekLabel } from "../lib/agenda";
 
 describe("semaines", () => {
   it("trouve le lundi de la semaine", () => {
@@ -23,6 +23,15 @@ describe("semaines", () => {
     expect(dayHeader("2027-01-11")).toEqual({ letter: "L", day: 11 });
     expect(dayHeader("2027-01-17")).toEqual({ letter: "D", day: 17 });
     expect(shortDay("2027-01-14")).toBe("Jeu. 14 janv.");
+  });
+});
+
+describe("projets de la semaine", () => {
+  const plan = { id: "p1", title: "Vacances de mars", confirmed: false, people: [], noteId: "n1" };
+  it("fait une seule barre par projet, sur les colonnes qu'il couvre", () => {
+    const days = ["2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04"].map((date, i) => ({ date, events: [], tasks: [], ...(i > 0 && i < 3 ? { plans: [plan] } : {}) }));
+    expect(planBars(days)).toEqual([{ ...plan, from: 1, to: 2 }]);
+    expect(planBars(days.slice(3))).toEqual([]);
   });
 });
 

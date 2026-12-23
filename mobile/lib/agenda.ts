@@ -1,9 +1,9 @@
 // Logique pure de l'écran Agenda : semaines, en-têtes de jours et placement des blocs dans la grille.
 
-import type { PlanEvent, PlanTask } from "./types";
+import type { DayPlan, PlanEvent, PlanTask } from "./types";
 
 /** GET /api/agenda : un objet par jour, même forme que la journée de /api/tasks. */
-export type AgendaDay = { date: string; events: PlanEvent[]; tasks: PlanTask[] };
+export type AgendaDay = { date: string; events: PlanEvent[]; tasks: PlanTask[]; plans?: DayPlan[] };
 /** `unavailableFeeds` : liens iCal qui n'ont pas répondu (ELIO-52 ; absent d'un ancien serveur). */
 export type Agenda = { googleConnected: boolean; unavailableFeeds?: string[]; days: AgendaDay[] };
 
@@ -152,6 +152,21 @@ export function syncLabel(sources: string[]): string | null {
   if (!sources.length) return null;
   const list = sources.length === 1 ? sources[0] : `${sources.slice(0, -1).join(", ")} et ${sources[sources.length - 1]}`;
   return `Synchronisé avec ${list}`;
+}
+
+/** Un projet sur la semaine affichée : première et dernière colonne qu'il couvre (0 = lundi). */
+export type PlanBar = DayPlan & { from: number; to: number };
+
+export function planBars(days: AgendaDay[]): PlanBar[] {
+  const bars = new Map<string, PlanBar>();
+  days.forEach((d, i) => {
+    for (const plan of d.plans ?? []) {
+      const bar = bars.get(plan.id);
+      if (bar) bar.to = i;
+      else bars.set(plan.id, { ...plan, from: i, to: i });
+    }
+  });
+  return [...bars.values()];
 }
 
 type ElioReply = { id: string; from: string; saved?: { kind: string }[] };

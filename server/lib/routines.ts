@@ -6,6 +6,7 @@ import { checkReceipts, notify, type ReceiptsReport } from "./push";
 import { morningMail } from "./mail";
 import { applyMoves, calendarsOf, coverTasks, loadBusy, loadCtx, noCalendarReason, openTasks, toFlex, type Ctx } from "./orchestrator";
 import { rollover } from "./planner";
+import { taskMarks } from "./taskOrigin";
 import { toPlaceLine, unplaced } from "./toPlace";
 import { recordLeftovers } from "./streak";
 import { dueRoutines, runKey, type RoutineName } from "./schedule";
@@ -33,7 +34,7 @@ export async function todayPlan(ctx: Ctx, now = Date.now(), today = todayLocal(n
   const all = [...open, ...doneToday];
   const taskIds = new Set(all.map((t) => t.id));
   const todays = all.filter((t) => t.scheduled_start && Date.parse(t.scheduled_start) >= from && Date.parse(t.scheduled_start) < to);
-  const events = busy.filter((b) => b.start < to && b.end > from && !taskIds.has(b.id));
+  const events = busy.filter((b) => b.kind !== "plan" && b.start < to && b.end > from && !taskIds.has(b.id));
   return {
     date: today,
     googleConnected: !!ctx.google,
@@ -50,6 +51,8 @@ export async function todayPlan(ctx: Ctx, now = Date.now(), today = todayLocal(n
         time: msToLocal(Date.parse(t.scheduled_start!), tz).time,
         durationMin: t.duration_min,
         done: t.status === "done",
+        // Report du soir (ELIO-59) : « déplacé par Elio » et le jour d'origine (« hier », « le 20 »).
+        ...taskMarks(t, tz),
       }))
       .sort((a, b) => a.time.localeCompare(b.time)),
     events: events

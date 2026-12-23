@@ -168,7 +168,7 @@
       [
         "expo-contacts",
         {
-          "contactsPermission": "Elio copie sur ton compte Elio le nom et la date des contacts qui ont un anniversaire, pour te prévenir à temps."
+          "contactsPermission": "Elio copie sur ton compte Elio le nom et l'anniversaire des contacts que tu choisis, pour créer leur fiche et te prévenir à temps."
         }
       ],
       [

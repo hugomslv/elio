@@ -25,7 +25,7 @@ export function pushStep(perm: PermissionState, dismissedAt: number | null, now:
 }
 
 /** Écrans que le serveur peut viser dans `data.url` (voir server/lib/routines.ts). */
-const ROUTES = { "/": "/", "/people": "/people", "/mail": "/mail" } as const;
+const ROUTES = { "/": "/", "/people": "/people", "/mail": "/mail", "/messages": "/messages" } as const;
 export type PushRoute = (typeof ROUTES)[keyof typeof ROUTES];
 
 /** Écran à ouvrir quand on touche une notification ; null si l'adresse est inconnue (l'app s'ouvre simplement). */

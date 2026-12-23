@@ -9,6 +9,9 @@ import { HttpError } from "./api";
 import type { Ctx } from "./orchestrator";
 import type { CalendarBusy } from "./calendars/types";
 import type { Busy } from "./planner";
+import { plansBetween } from "./plans";
+import type { PlanRow } from "./plans-core";
+import { taskMarks, type TaskMarks } from "./taskOrigin";
 import { addDays, localToMs, msToLocal, userTimeZone } from "./time";
 
 export const MAX_AGENDA_DAYS = 14;
@@ -17,7 +20,9 @@ export type AgendaDay = {
   date: string;
   /** `source` : nom du lien iCal d'où vient l'événement (ELIO-52), absent pour les agendas reliés. */
   events: { title: string; time: string; end: string; kind: Busy["kind"]; source?: string }[];
-  tasks: { id: string; title: string; time: string; durationMin: number; done: boolean }[];
+  tasks: ({ id: string; title: string; time: string; durationMin: number; done: boolean } & TaskMarks)[];
+  /** Projets (vacances, week-end) qui couvrent ce jour (ELIO-58) ; absent s'il n'y en a pas. */
+  plans?: { id: string; title: string; confirmed: boolean; people: string[]; noteId: string | null }[];
 };
 
 /** Lit `?start=AAAA-MM-JJ&days=N` (7 jours par défaut, 14 au plus). */
@@ -37,7 +42,7 @@ export function parseAgendaQuery(url: string, today: string): { start: string; d
  * chaque jour, coupé à minuit (fin « 24:00 »). Les copies Google des tâches d'Elio sont ignorées :
  * la tâche elle-même est déjà là.
  */
-export function agendaDays(start: string, days: number, tz: string, busy: CalendarBusy[], tasks: TaskRow[]): AgendaDay[] {
+export function agendaDays(start: string, days: number, tz: string, busy: CalendarBusy[], tasks: TaskRow[], plans: PlanRow[] = []): AgendaDay[] {
   const taskIds = new Set(tasks.map((t) => t.id));
   return Array.from({ length: days }, (_, i) => {
     const date = addDays(start, i);
@@ -61,9 +66,13 @@ export function agendaDays(start: string, days: number, tz: string, busy: Calend
         time: msToLocal(Date.parse(t.scheduled_start!), tz).time,
         durationMin: t.duration_min,
         done: t.status === "done",
+        ...taskMarks(t, tz),
       }))
       .sort((a, b) => a.time.localeCompare(b.time));
-    return { date, events, tasks: dayTasks };
+    const dayPlans = plans
+      .filter((p) => p.starts_on && p.ends_on && p.starts_on <= date && date <= p.ends_on)
+      .map((p) => ({ id: p.id, title: p.title, confirmed: p.status === "confirmed", people: p.people, noteId: p.note_id }));
+    return { date, events, tasks: dayTasks, ...(dayPlans.length ? { plans: dayPlans } : {}) };
   });
 }
 
@@ -85,7 +94,7 @@ export async function agenda(
   const tz = userTimeZone(ctx.profile.timezone);
   const from = localToMs(start, "00:00", tz);
   const to = localToMs(addDays(start, days), "00:00", tz);
-  const [cal, feeds, tasks] = await Promise.all([
+  const [cal, feeds, tasks, plans] = await Promise.all([
     orEmpty("Agendas", calendarsOf(ctx).then((cals) => listAllBusy(cals, from, to))),
     readFeeds(ctx, from, to),
     db()
@@ -96,10 +105,11 @@ export async function agenda(
       .gte("scheduled_start", new Date(from).toISOString())
       .lt("scheduled_start", new Date(to).toISOString())
       .then(unwrap<TaskRow[]>),
+    plansBetween(ctx, start, addDays(start, days - 1)),
   ]);
   return {
     googleConnected: !!ctx.google,
     unavailableFeeds: feedsDownLabels(ctx),
-    days: agendaDays(start, days, tz, [...withoutCopies(cal, feeds), ...feeds], tasks),
+    days: agendaDays(start, days, tz, [...withoutCopies(cal, feeds), ...feeds], tasks, plans),
   };
 }

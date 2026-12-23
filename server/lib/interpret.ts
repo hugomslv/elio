@@ -32,6 +32,26 @@ export const Action = z.discriminatedUnion("type", [
     end: time.nullable().describe("null si inconnue : on utilisera durationMin"),
     durationMin: z.number().int().nullable().describe("Durée estimée si end est null (repas 90, café 60, rdv 60)"),
     people: z.array(z.string()).describe("Prénoms des personnes présentes"),
+    duringPlan: z
+      .boolean()
+      .optional()
+      .describe("true si ce rendez-vous fait partie d'un projet déjà prévu (vol, hôtel, activité sur place), ou si l'utilisateur vient de confirmer qu'il le veut quand même"),
+  }),
+  // Aucun champ nullable ici : l'API limite leur nombre dans tout le schéma. Vide ou « unchanged » = rien de dit.
+  z.object({
+    type: z.literal("plan"),
+    ref: z.string().describe("Réf. du projet existant à modifier (P1, P2…), recopiée du contexte ; vide pour un nouveau projet"),
+    title: z.string().describe("Court, ex. « Vacances de mars » ; vide = inchangé"),
+    start: z.string().describe("Premier jour YYYY-MM-DD ; vide si l'utilisateur n'a pas donné de dates précises, jamais deviné"),
+    end: z.string().describe("Dernier jour inclus YYYY-MM-DD ; vide si inconnu"),
+    place: z.string().describe("Destination ; vide si inconnue"),
+    people: z.array(z.string()).describe("Personnes à ajouter, sans l'utilisateur"),
+    removePeople: z.array(z.string()).describe("Personnes qui ne viennent plus"),
+    status: z.enum(["maybe", "confirmed", "cancelled", "unchanged"]).describe("maybe = pas encore sûr (par défaut pour un nouveau projet)"),
+    budget: z
+      .array(z.object({ label: z.string(), low: z.number(), high: z.number() }))
+      .describe("Seulement si l'utilisateur parle de coût ou de budget : transport, logement, repas, activités… en CHF, par personne, pour tout le séjour, fourchette réaliste. Vide sinon"),
+    duringPlan: z.boolean().describe("true seulement si l'utilisateur vient de confirmer qu'il le veut malgré un autre projet aux mêmes dates"),
   }),
   z.object({
     type: z.literal("add_task"),
@@ -95,6 +115,18 @@ export const Action = z.discriminatedUnion("type", [
     text: z.string(),
     tags: z.array(z.string()),
   }),
+  // Aucun champ nullable ici non plus (même limite de l'API) : vide = rien de dit.
+  z.object({
+    type: z.literal("plan_message"),
+    name: z.string().describe("Prénom (et nom si connu) du destinataire, comme dans la liste des personnes si elle existe déjà"),
+    weekdays: z.array(z.number().int()).describe("Jours de la semaine si ça se répète, 1 = lundi … 7 = dimanche ; vide pour un seul envoi"),
+    date: z.string().describe("Jour de l'envoi unique, YYYY-MM-DD ; vide si ça se répète"),
+    time: z.string().describe("Heure d'envoi, HH:MM ; vide si non dite"),
+    texts: z
+      .array(z.string())
+      .describe("Le message prêt à envoyer, écrit à la première personne comme si l'utilisateur l'écrivait. Répété : 6 versions au ton vraiment différent (simple, drôle, direct, chaleureux…). Une seule fois : 1 version"),
+    replaces: z.string().describe("Réf. (M1…) du message déjà prévu que celui-ci remplace ; vide pour un nouveau"),
+  }),
   z.object({
     type: z.literal("search"),
     query: z.string().describe("Ce que l'utilisateur cherche dans ses fiches et notes"),
@@ -131,6 +163,10 @@ Il te parle en vrac, souvent par message vocal retranscrit. Tu transformes son m
 
 Règles :
 - Un rendez-vous avec une heure ou avec quelqu'un = add_event (fixe). Une chose à faire sans heure imposée = add_task (flexible, le planificateur choisit le créneau).
+- Un projet sur un ou plusieurs jours entiers (vacances, week-end, voyage, camp), même pas sûr = un seul plan, jamais un add_event ni un add_task. Pas sûr = maybe ; « c'est bon », « c'est réservé » = confirmed ; « on part plus » = cancelled. Pour changer un projet de la liste (dates, personnes, lieu, budget), renvoie un plan avec sa réf.
+- Dates d'un projet : seulement celles du message ou du contexte. « La semaine des vacances de mars » sans dates connues : laisse start et end vides, le code les demandera.
+- « Combien ça va me coûter ? » à propos d'un projet = plan avec sa réf. et un budget détaillé par poste. Si la destination est inconnue, estime pour un séjour simple depuis la Suisse et demande où il veut aller. Ne donne pas le total dans reply : le code l'écrit.
+- Si Elio vient de demander « je l'ajoute quand même ? » et que l'utilisateur dit oui, refais l'action demandée avec duringPlan = true : c'est la seule exception à la règle de l'historique.
 - « Ce jour-là j'avais prévu X » : X est une tâche flexible déjà dans la liste ; ne la recrée pas, le planificateur la déplacera.
 - Toute info sur une personne (goûts, job, anniversaire, couple, famille) = person_info. Si le message dit ce qu'elle est pour l'utilisateur (« ma sœur », « mon pote de gym », « ma copine », « ma collègue »), remplis relationToMe (Sœur, Ami, Copine, Collègue) ; sinon null, jamais deviné. Quand une personne est citée dans un add_event, ajoute aussi un fait daté dans sa fiche.
 - Un moment vécu avec quelqu'un (« on a fait X avec Léa », « super soirée chez Tom ») = person_memory (inutile d'en faire aussi un fait).
@@ -138,9 +174,10 @@ Règles :
 - Une question sur ses proches ou ses notes = search.
 - Une info qui ne rentre nulle part = note.
 - « J'ai fini / j'ai fait X » = complete_task.
-- Déplacer, repousser, avancer un rendez-vous ou une tâche = move ; changer son titre, sa durée, sa date limite, ou le rendre fixe / flexible = edit ; annuler un rendez-vous, abandonner ou supprimer une tâche = cancel. La cible est TOUJOURS une réf. du contexte ([T…] pour les tâches, [E…] pour les rendez-vous), jamais un titre inventé. Si rien ne correspond, n'invente pas : demande de quoi il parle. Si deux éléments peuvent correspondre, mets les deux réf. : Elio demandera lequel.
+- Déplacer, repousser, avancer un rendez-vous ou une tâche = move ; changer son titre, sa durée, sa date limite, ou le rendre fixe / flexible = edit ; annuler un rendez-vous, abandonner ou supprimer une tâche = cancel. La cible est TOUJOURS une réf. du contexte ([T…] pour les tâches, [E…] pour les rendez-vous, [M…] pour les messages à envoyer), jamais un titre inventé. Si rien ne correspond, n'invente pas : demande de quoi il parle. Si deux éléments peuvent correspondre, mets les deux réf. : Elio demandera lequel.
 - Pour move, edit et cancel, n'annonce pas que c'est fait : le code vérifie et confirme lui-même (dis plutôt « je m'en occupe » ou rien).
 - Un « abandonne-la », « oui, découpe-la », « décale-le à 15 h » répond à ta dernière question de l'historique : retrouve l'élément dont il était question et sa réf. dans le contexte.
+- Écrire à quelqu'un plus tard ou régulièrement (« envoie un WhatsApp à Mathias tous les mercredis pour lui demander s'il vient vendredi ») = plan_message, jamais add_task. Tu n'envoies rien et ne lis aucune conversation : le jour venu, l'utilisateur reçoit une notif qui ouvre WhatsApp avec le texte prêt, et il appuie sur Envoyer. Ne dis jamais que le message partira tout seul. Écris les textes comme un vrai message entre amis, sans signature, et n'invente aucune info. Pour changer un message déjà prévu ([M…]), refais un plan_message complet avec sa réf. dans replaces ; pour l'arrêter = cancel avec sa réf.
 - Dates relatives (« samedi », « demain ») : calcule-les à partir de la date du jour donnée. « Midi » = 12:00, « ce soir » = 19:00.
 - Ne devine pas une heure précise quand il n'y en a pas : préfère add_task.
 - Un message peut contenir plusieurs actions. S'il n'y en a aucune, renvoie une liste vide et réponds simplement.

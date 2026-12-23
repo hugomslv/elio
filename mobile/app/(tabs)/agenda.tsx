@@ -6,6 +6,7 @@ import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { DateMarks } from "../../components/DateMarks";
 import { useDockSpace } from "../../components/Dock";
 import { Icon } from "../../components/Icon";
 import { Skeleton } from "../../components/Skeleton";
@@ -24,12 +25,14 @@ import {
   hourWindow,
   isoWeek,
   mondayOf,
+  planBars,
   shortDay,
   syncLabel,
   toHours,
   weekLabel,
   type Agenda,
   type AgendaDay,
+  type PlanBar,
 } from "../../lib/agenda";
 import { api, ApiError } from "../../lib/api";
 import { useChat } from "../../lib/chat";
@@ -37,7 +40,7 @@ import { localIsoDate, localTime } from "../../lib/format";
 import { useProfile } from "../../lib/profile";
 import { buildTimeline, isPast } from "../../lib/timeline";
 import { useToday } from "../../lib/today";
-import type { CalendarsStatus } from "../../lib/types";
+import type { CalendarsStatus, DayPlan } from "../../lib/types";
 import { font, glass, type, useTheme } from "../../theme";
 
 const HOUR = 24;
@@ -67,6 +70,54 @@ function Segmented({ value, onChange }: { value: "day" | "week"; onChange: (v: "
   );
 }
 
+const openPlan = (plan: DayPlan) => {
+  if (plan.noteId) router.push(`/note/${plan.noteId}`);
+};
+
+/** Les projets de la semaine, une barre par projet au-dessus de ses jours ; en pointillés tant que ce n'est pas sûr. */
+function PlanBars({ bars, days }: { bars: PlanBar[]; days: number }) {
+  const p = useTheme();
+  return (
+    <View style={styles.bars}>
+      {bars.map((b) => (
+        <View key={b.id} style={styles.barRow}>
+          <View style={{ flex: b.from }} />
+          <Pressable
+            onPress={() => openPlan(b)}
+            style={[styles.bar, { flex: b.to - b.from + 1, borderColor: p.accent, backgroundColor: `${p.accent}22`, borderStyle: b.confirmed ? "solid" : "dashed" }]}
+            accessibilityRole="button"
+            accessibilityLabel={`${b.title}, ${b.confirmed ? "confirmé" : "pas encore sûr"}. Ouvrir la note`}
+          >
+            <Text style={[type.caption, { color: p.accent }]} numberOfLines={1}>
+              {b.title}
+            </Text>
+          </Pressable>
+          <View style={{ flex: days - 1 - b.to }} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Un projet dans la vue jour : toucher ouvre sa note (dates, personnes, budget). */
+function PlanCard({ plan }: { plan: DayPlan }) {
+  const p = useTheme();
+  const meta = [plan.confirmed ? "Confirmé" : "Pas encore sûr", plan.people.length ? `avec ${plan.people.join(", ")}` : ""].filter(Boolean).join(" · ");
+  return (
+    <Card onPress={() => openPlan(plan)} style={styles.plan} accessibilityLabel={`${plan.title}, ${meta}. Ouvrir la note`}>
+      <Icon name="sun" size={18} color={p.accent} />
+      <View style={styles.planText}>
+        <Text style={[type.headline, { color: p.ink }]} numberOfLines={2}>
+          {plan.title}
+        </Text>
+        <Text style={[type.footnote, { color: p.ink3 }]} numberOfLines={2}>
+          {meta}
+        </Text>
+      </View>
+    </Card>
+  );
+}
+
 /** La semaine en grille : une colonne par jour ; toucher un jour l'ouvre en liste. */
 function WeekGrid({ days, today, onPickDay }: { days: AgendaDay[]; today: string; onPickDay: (date: string) => void }) {
   const p = useTheme();
@@ -89,8 +140,8 @@ function WeekGrid({ days, today, onPickDay }: { days: AgendaDay[]; today: string
         const isToday = d.date === today;
         // Ce qui se chevauche se partage la largeur de la colonne.
         const blocks = assignLanes([
-          ...d.events.map((e, i) => ({ key: `e${i}`, title: e.title, time: e.time, start: toHours(e.time), end: endHours(e), color: kindColor(e.kind, p) })),
-          ...d.tasks.map((t) => ({ key: `t${t.id}`, title: t.title, time: t.time, start: toHours(t.time), end: endHours(t), color: p.task })),
+          ...d.events.map((e, i) => ({ key: `e${i}`, title: e.title, time: e.time, start: toHours(e.time), end: endHours(e), color: kindColor(e.kind, p), moved: false })),
+          ...d.tasks.map((t) => ({ key: `t${t.id}`, title: t.title, time: t.time, start: toHours(t.time), end: endHours(t), color: p.task, moved: !!t.movedByElio })),
         ]);
         const count = d.events.length + d.tasks.length;
         return (
@@ -125,6 +176,8 @@ function WeekGrid({ days, today, onPickDay }: { days: AgendaDay[]; today: string
                         backgroundColor: `${b.color}22`,
                         borderColor: `${b.color}55`,
                       },
+                      // Déplacée par Elio (report du soir, ELIO-59) : bordure cyan en tirets, comme sur la maquette.
+                      b.moved && [styles.moved, { borderColor: p.task }],
                     ]}
                   >
                     <Text style={[styles.blockText, { color: b.color === p.neutral ? p.ink2 : b.color }]} numberOfLines={b.lanes > 1 ? 1 : text.lines} maxFontSizeMultiplier={1}>
@@ -219,6 +272,7 @@ export default function AgendaScreen() {
 
   const day = data?.days.find((d) => d.date === selected);
   const items = day ? buildTimeline(day) : [];
+  const bars = data ? planBars(data.days) : [];
   const clock = localTime();
   const has = (provider: "iphone" | "icloud" | "outlook") => !!calendars?.accounts.some((a) => a.provider === provider);
   const sync = syncLabel(
@@ -267,10 +321,17 @@ export default function AgendaScreen() {
 
       {error ? <ErrorBanner message={error} onRetry={() => load(true)} /> : null}
 
+      {view === "day" ? (
+        <View style={styles.dayMarks}>
+          <DateMarks from={selected} to={selected} />
+        </View>
+      ) : null}
+
       {!data && !error ? (
         <Skeleton variant="timeline" rows={4} />
       ) : data && view === "week" ? (
         <>
+          {bars.length ? <PlanBars bars={bars} days={data.days.length} /> : null}
           <WeekGrid
             days={data.days}
             today={today}
@@ -291,9 +352,13 @@ export default function AgendaScreen() {
               </View>
             ))}
           </View>
+          <View style={styles.marks}>
+            <DateMarks from={monday} to={addDaysIso(monday, 6)} />
+          </View>
         </>
-      ) : data && items.length ? (
+      ) : data && (items.length || day?.plans?.length) ? (
         <View style={styles.list}>
+          {day?.plans?.map((plan) => <PlanCard key={plan.id} plan={plan} />)}
           {items.map((item) => (
             <TimelineRow key={item.key} item={item} past={selected === today && isPast(item, clock)} onToggle={toggle} />
           ))}
@@ -345,6 +410,11 @@ const styles = StyleSheet.create({
   nav: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, marginBottom: 14, paddingLeft: 4 },
   sync: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
   grid: { flexDirection: "row", gap: 3 },
+  bars: { gap: 4, marginLeft: 29, marginBottom: 6 },
+  barRow: { flexDirection: "row" },
+  bar: { height: 24, borderRadius: 8, borderWidth: 1, paddingHorizontal: 8, justifyContent: "center" },
+  plan: { flexDirection: "row", alignItems: "center", gap: 12 },
+  planText: { flex: 1, minWidth: 0, gap: 2 },
   hours: { width: 26, marginTop: 52 },
   hour: { position: "absolute", fontFamily: font.mono, fontSize: 9.5 },
   col: { flex: 1, minWidth: 0 },
@@ -354,8 +424,11 @@ const styles = StyleSheet.create({
   colDayText: { fontFamily: font.monoSemibold, fontSize: 13 },
   colBody: { position: "relative", borderLeftWidth: StyleSheet.hairlineWidth },
   block: { position: "absolute", marginHorizontal: 1, borderRadius: 8, borderWidth: 1, paddingHorizontal: 2, overflow: "hidden" },
+  moved: { borderStyle: "dashed", borderWidth: 1.5 },
   blockText: { fontFamily: font.semibold, fontSize: 9.5, lineHeight: BLOCK_LINE },
   legend: { flexDirection: "row", gap: 16, marginTop: 14, paddingHorizontal: 4 },
+  marks: { marginTop: 16 },
+  dayMarks: { marginBottom: 12 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   list: { gap: 8 },

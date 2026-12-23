@@ -26,6 +26,7 @@ export function TimelineRow({ item, past, onToggle }: Props) {
   const color = kindColor(isEvent ? item.kind : "task", p);
   const duration = isEvent ? minutesBetween(item.time, item.end) : item.durationMin;
   const done = !isEvent && item.done;
+  const moved = !isEvent && !!item.movedByElio;
   const meta = `${isEvent ? KIND_LABEL[item.kind] : "Tâche"} · ${formatDuration(duration)}`;
 
   const content = (
@@ -41,6 +42,8 @@ export function TimelineRow({ item, past, onToggle }: Props) {
         </Text>
         <Text style={[type.footnote, { color: p.ink3, marginTop: 2 }]} numberOfLines={1}>
           {meta}
+          {/* Report du soir (ELIO-59) : la marque de la maquette, en cyan. */}
+          {moved ? <Text style={{ color: p.accent }}> · déplacée par Elio</Text> : null}
         </Text>
       </View>
     </>
@@ -64,7 +67,7 @@ export function TimelineRow({ item, past, onToggle }: Props) {
       style={({ pressed }) => [styles.card, glass(p), (past || done) && styles.past, pressed && styles.pressed]}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: item.done }}
-      accessibilityLabel={`${item.time}, tâche : ${item.title}`}
+      accessibilityLabel={`${item.time}, tâche : ${item.title}${moved ? ", déplacée par Elio" : ""}`}
     >
       {content}
       <CheckCircle checked={item.done} />

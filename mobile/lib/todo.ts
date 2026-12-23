@@ -25,7 +25,7 @@ export function parcelTitle(p: Pick<Parcel, "merchant" | "label">): string {
 }
 
 /**
- * Étiquette d'une tâche reportée par le soir (ELIO-59) : « hier » si elle était prévue la veille, sinon « le 20 ».
+ * Étiquette d'une tâche reportée par le soir (ELIO-63) : « hier » si elle était prévue la veille, sinon « le 20 ».
  * null si elle n'a pas été reportée (ou que son jour d'origine n'est pas passé).
  */
 export function reportedLabel(from: string | null | undefined, today: string): string | null {

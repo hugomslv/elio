@@ -42,7 +42,7 @@ export function TimelineRow({ item, past, onToggle }: Props) {
         </Text>
         <Text style={[type.footnote, { color: p.ink3, marginTop: 2 }]} numberOfLines={1}>
           {meta}
-          {/* Report du soir (ELIO-59) : la marque de la maquette, en cyan. */}
+          {/* Report du soir (ELIO-63) : la marque de la maquette, en cyan. */}
           {moved ? <Text style={{ color: p.accent }}> · déplacée par Elio</Text> : null}
         </Text>
       </View>

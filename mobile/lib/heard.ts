@@ -2,7 +2,7 @@
 // icône + titre + détail, comme sur la maquette. Logique pure, testée dans tests/heard.test.ts.
 // Les libellés viennent de `saved` (POST /api/message, server/lib/share-core.ts summarizeSaved) :
 // « Titre, 18.1 à 08:00 » pour un rendez-vous, « Titre (avant le 20.1) » pour une tâche avec échéance,
-// et la date complète dans `date` (ELIO-59) pour écrire le jour de la semaine.
+// et la date complète dans `date` (ELIO-63) pour écrire le jour de la semaine.
 
 import type { IconName } from "../components/Icon";
 import type { ChatMessage } from "./chat";

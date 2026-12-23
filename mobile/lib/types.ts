@@ -4,7 +4,17 @@ export type EventKind = "fixed" | "school" | "flexible";
 
 export type PlanEvent = { title: string; time: string; end: string; kind: EventKind };
 
-export type PlanTask = { id: string; title: string; time: string; durationMin: number; done: boolean };
+export type PlanTask = {
+  id: string;
+  title: string;
+  time: string;
+  durationMin: number;
+  done: boolean;
+  /** Reportée par le bilan du soir (ELIO-58 ; absent d'un ancien serveur). */
+  movedByElio?: boolean;
+  /** Jour où elle était prévue avant son premier report, « AAAA-MM-JJ » (ELIO-58). */
+  from?: string | null;
+};
 
 /** GET /api/tasks : la journée (todayPlan). */
 export type TodayPlan = {

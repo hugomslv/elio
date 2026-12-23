@@ -1,7 +1,7 @@
 -- Fichier généré par `npm run migrations:bundle` (server/scripts/bundle-migrations.ts) : ne pas modifier à la main.
 -- Toutes les migrations d'Elio dans l'ordre, pour un projet Supabase neuf :
 -- colle tout ce fichier dans Supabase > SQL Editor > New query, puis Run.
--- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql, 020_price_test.sql
+-- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql, 020_price_test.sql, 021_plans.sql
 
 -- ===== 001_init.sql =====
 
@@ -919,3 +919,31 @@ alter table waitlist add column if not exists price_chf numeric(5, 2);
 -- Accord donné sur /offre (version du texte et date), à part du premier accord d'une adresse déjà inscrite.
 alter table waitlist add column if not exists price_consent_version text;
 alter table waitlist add column if not exists price_consented_at timestamptz;
+
+-- ===== 021_plans.sql =====
+
+-- ELIO-58 : projets sur plusieurs jours (vacances, week-end, camp), souvent pas encore sûrs.
+-- Un projet daté bloque ses jours : le planificateur n'y met rien, et Elio prévient avant d'y ajouter autre chose.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+
+create table if not exists plans (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  status text not null default 'maybe' check (status in ('maybe', 'confirmed', 'cancelled')),
+  starts_on date, -- null : dates pas encore connues, rien n'est bloqué
+  ends_on date, -- dernier jour, inclus
+  place text,
+  people text[] not null default '{}', -- noms des fiches
+  budget jsonb, -- { "items": [{ "label", "low", "high" }], "saving": "…" } : CHF, par personne, tout le séjour
+  note_id uuid references notes(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check ((starts_on is null) = (ends_on is null)),
+  check (ends_on >= starts_on)
+);
+create index if not exists plans_owner_ends on plans (owner, ends_on);
+
+-- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
+alter table plans enable row level security;
+revoke all on table plans from anon, authenticated;

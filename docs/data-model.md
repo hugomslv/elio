@@ -30,6 +30,8 @@ erDiagram
   AUTH_USERS ||--o{ tasks : owner
   AUTH_USERS ||--o{ mcp_tokens : owner
   tasks ||--o{ pending_moves : "task_id"
+  AUTH_USERS ||--o{ plans : owner
+  notes ||--o| plans : "note_id"
   notes ||..o{ links : "from_id / to_id"
   people ||..o{ links : "from_id / to_id"
   mail_messages ||--o{ parcels : "mail_id"
@@ -163,6 +165,7 @@ erDiagram
 | `people` | Une fiche par personne : anniversaire, groupe, faits datés, goûts, idées cadeaux, relations (écrites des deux côtés) | `upsertPerson` dans `lib/orchestrator.ts` (messages, mails, partages) | routines (anniversaires), notes, mémoire |
 | `notes` | Notes façon Obsidian. `title` est stocké (déduit de la 1re ligne s'il n'est pas choisi) | `lib/notes.ts` (seul point d'entrée : crée, modifie, relie) | app, recherche, mémoire |
 | `links` | Liens matérialisés : `[[...]]` dans une note, ou mention d'une personne connue. Recalculés à chaque écriture de la note | `lib/notes.ts` (`relink`, `relinkPerson`) | rétroliens, graphe, mémoire |
+| `plans` (021) | Projets sur plusieurs jours (vacances, week-end) : `maybe`, `confirmed` ou `cancelled`, dates facultatives, personnes, lieu, budget estimé par personne. Un projet daté bloque ses jours | `lib/plans.ts` (messages de l'utilisateur seulement) | planificateur, agenda, contexte de Claude |
 | `messages` | Historique des échanges avec Elio (sert aussi au plafond de messages par jour) | `lib/orchestrator.ts` | `lib/usage.ts` |
 
 Les **rendez-vous** ne sont pas en base : ils vivent dans Google Agenda (et les cours dans HyperPlanning, lu en iCal).

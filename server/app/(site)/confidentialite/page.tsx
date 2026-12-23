@@ -52,7 +52,7 @@ export default function Privacy() {
       <h3>Ton compte</h3>
       <p>
         Ton adresse e-mail, pour te connecter avec un code, et ton prénom si tu le donnes. Tes réglages : fuseau horaire, heures de lever et de
-        coucher, repas, jours de repos, façon de déplacer les tâches.
+        coucher, repas, jours de repos, façon de déplacer les tâches et, si tu les donnes, ton pays, ton canton ou ta zone scolaire et si tu étudies.
       </p>
       <h3>Ce que tu confies à {APP}</h3>
       <p>
@@ -86,8 +86,8 @@ export default function Privacy() {
           <strong>Rappels</strong> : le titre, la date, s&apos;ils sont faits et s&apos;ils se répètent. {APP} peut les cocher.
         </li>
         <li>
-          <strong>Contacts</strong> : quand tu touches « Importer », le nom et l&apos;anniversaire des contacts qui en ont un. Ni numéro,
-          ni e-mail, ni adresse.
+          <strong>Contacts</strong> : quand tu les importes, le nom et, s&apos;il est noté, l&apos;anniversaire des contacts que tu coches. Ni
+          numéro, ni e-mail, ni adresse.
         </li>
       </ul>
       <h3>Autres comptes que tu peux relier</h3>
@@ -156,7 +156,7 @@ export default function Privacy() {
         {APP} envoie à Claude, l&apos;IA d&apos;Anthropic, ce qu&apos;il faut pour te comprendre et te répondre. Selon ce que tu fais :
       </p>
       <ul>
-        <li>ton message, tes derniers échanges des dernières 24 heures, ton prénom et ton fuseau horaire ;</li>
+        <li>ton message, tes derniers échanges des dernières 24 heures, ton prénom, ton fuseau horaire et les fêtes et vacances scolaires à venir dans ta région ;</li>
         <li>tes tâches ouvertes et les titres et heures de ton agenda des prochains jours, y compris ceux de ton iPhone et tes cours si tu les as reliés ;</li>
         <li>tes projets en cours ou à venir : titre, dates, lieu, personnes et budget estimé ;</li>
         <li>les noms de tes fiches et, si tu poses une question sur tes proches ou tes notes, le contenu des fiches et notes trouvées ;</li>

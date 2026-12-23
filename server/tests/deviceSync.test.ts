@@ -140,4 +140,10 @@ describe("anniversaires des Contacts", () => {
     expect(await importBirthdays(await ctx(), people)).toEqual({ added: 1, completed: 1 });
     expect(T().people.map((p) => [p.name, p.birthday])).toEqual([["Léa", "03-12"], ["Neil", "2004-05-01"], ["Maya", "2005-02-03"]]);
   });
+
+  it("prend aussi un contact sans anniversaire, sans effacer une date connue", async () => {
+    T().people.push({ id: "p2", owner: "u1", name: "Neil", birthday: "2004-05-01" });
+    expect(await importBirthdays(await ctx(), [{ name: "Neil", birthday: null }, { name: "Inès", birthday: null }])).toEqual({ added: 1, completed: 0 });
+    expect(T().people.map((p) => [p.name, p.birthday])).toEqual([["Neil", "2004-05-01"], ["Inès", null]]);
+  });
 });

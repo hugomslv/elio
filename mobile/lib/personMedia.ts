@@ -50,6 +50,11 @@ export const personMedia = {
   /** Ce que la personne est pour l'utilisateur (ELIO-49) ; vide efface. Renvoie la forme enregistrée. */
   setRelation: (personId: string, relationToMe: string | null) =>
     request<{ relationToMe: string | null }>(base(personId), { method: "PATCH", body: { relationToMe } }),
+  /** « Compléter la fiche » : seuls les champs donnés changent, une liste remplace l'ancienne. */
+  saveDetails: (
+    personId: string,
+    body: { birthday?: string | null; relationToMe?: string | null; grp?: string | null; facts?: string[]; interests?: string[] },
+  ) => request<object>(base(personId), { method: "PATCH", body }),
 };
 
 /** Réduit une image (HEIC compris) en JPEG et renvoie ses octets. */

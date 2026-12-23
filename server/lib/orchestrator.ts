@@ -5,7 +5,8 @@ import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from 
 import { buildCalendars, linkedAccounts, listAllBusy, withoutCopies, type CalendarAccountRow, type Calendars } from "./calendars";
 import { iphoneProvider } from "./calendars/iphone";
 import type { CalendarBusy, EventInput, ProviderId } from "./calendars/types";
-import { agendaBlock, buildTargets, historyBlock, plansBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
+import { agendaBlock, buildTargets, historyBlock, plansBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, relevantPeople, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
+import { datesBlock } from "./dates";
 import type { GoogleAccount } from "./gcal";
 import { googleAccountOf } from "./googleToken";
 import { listSchool } from "./hyperplanning";
@@ -209,12 +210,12 @@ export async function handleMessageDetailed(
 
   const [tasks, people, busy] = await Promise.all([
     openTasks(ctx),
-    db().from("people").select("name").eq("owner", ctx.userId).then(unwrap<{ name: string }[]>),
+    db().from("people").select("name, updated_at").eq("owner", ctx.userId).then(unwrap<{ name: string; updated_at?: string }[]>),
     loadBusy(ctx, now),
   ]);
 
   const targets = buildTargets(tasks, busy, now, contextEnd(now));
-  const result = await interpret(ctx.userId, text, buildContext(ctx, now, people, busy, targets, history, await activePlans(ctx, now)));
+  const result = await interpret(ctx.userId, text, buildContext(ctx, now, relevantPeople(people, [text, ...history.map((h) => h.text)].join(" ")), busy, targets, history, await activePlans(ctx, now)));
   const done: Action[] = [];
   const lines = await runActions(ctx, result.actions, { busy, tasks, source: linkSource, ...(allowChanges ? { targets } : {}) }, now, done);
   const reply = [composeReply(result.reply, result.actions, done, lines), ctx.schoolUnavailable ? SCHOOL_UNAVAILABLE : ""].filter(Boolean).join("\n");
@@ -591,6 +592,7 @@ export function buildContext(
     `Personnes connues : ${people.map((p) => p.name).join(", ") || "aucune"}.`,
     tasksBlock(targets),
     agendaBlock(targets, busy, now, contextEnd(now)),
+    datesBlock(ctx.profile.settings, ctx.profile.timezone, date),
     plansBlock(plans),
     historyBlock(history),
   ]

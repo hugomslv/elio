@@ -178,16 +178,43 @@ export function keepReminder(r: { completed?: boolean; completionDate?: string |
   return at > now - DONE_KEPT_MS;
 }
 
-export type ContactBirthday = { name: string; birthday: string };
+/** Un contact de l'iPhone : son nom et, s'il est noté, son anniversaire (« AAAA-MM-JJ », ou « MM-JJ » sans année). */
+export type DeviceContact = { name: string; birthday: string | null };
 
-/** Contacts qui ont un nom et un anniversaire : « AAAA-MM-JJ », ou « MM-JJ » sans année. Les mois vont de 1 à 12. */
-export function birthdaysOf(contacts: { fullName?: string | null; birthday?: { year?: number; month: number; day: number } | null }[]): ContactBirthday[] {
-  return contacts.flatMap(({ fullName, birthday: b }) => {
-    const name = fullName?.trim();
-    if (!name || !b || !(b.month >= 1 && b.month <= 12) || !(b.day >= 1 && b.day <= 31)) return [];
-    const day = `${pad(b.month)}-${pad(b.day)}`;
-    // Certains carnets enregistrent « 1604 » quand l'année est inconnue.
-    return [{ name: name.slice(0, 120), birthday: b.year && b.year >= 1900 ? `${b.year}-${day}` : day }];
+/** Contacts envoyés par requête, et cochés au plus à la fois. */
+export const IMPORT_BATCH = 100;
+export const MAX_IMPORT = 900;
+
+type RawContact = { fullName?: string | null; birthday?: { year?: number; month: number; day: number } | null };
+
+function contactBirthday(b: RawContact["birthday"]): string | null {
+  // Les mois vont de 1 à 12.
+  if (!b || !(b.month >= 1 && b.month <= 12) || !(b.day >= 1 && b.day <= 31)) return null;
+  const day = `${pad(b.month)}-${pad(b.day)}`;
+  // Certains carnets enregistrent « 1604 » quand l'année est inconnue.
+  return b.year && b.year >= 1900 ? `${b.year}-${day}` : day;
+}
+
+/** Les contacts qui ont un nom, un par nom, par ordre alphabétique. */
+export function contactsOf(raw: RawContact[]): DeviceContact[] {
+  const out = new Map<string, DeviceContact>();
+  for (const c of raw) {
+    const name = c.fullName?.trim().slice(0, 120).trim();
+    if (!name) continue;
+    const birthday = contactBirthday(c.birthday);
+    const known = out.get(name.toLowerCase());
+    if (!known) out.set(name.toLowerCase(), { name, birthday });
+    else known.birthday ??= birthday;
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
+/** Les contacts qui apportent quelque chose : pas encore dans Elio, ou avec un anniversaire qu'Elio ignore. */
+export function newContacts(contacts: DeviceContact[], people: { name: string; birthday: string | null }[]): DeviceContact[] {
+  const known = new Map(people.map((p) => [p.name.toLowerCase(), p]));
+  return contacts.filter((c) => {
+    const person = known.get(c.name.toLowerCase());
+    return !person || (!person.birthday && !!c.birthday);
   });
 }
 
@@ -197,7 +224,7 @@ export function importedLabel({ added, completed }: { added: number; completed: 
     added ? `${added} ${added > 1 ? "fiches créées" : "fiche créée"}` : "",
     completed ? `${completed} ${completed > 1 ? "fiches complétées" : "fiche complétée"}` : "",
   ].filter(Boolean);
-  return `${parts.join(", ")}. Elio te prévient deux semaines avant, puis le jour même.`;
+  return `${parts.join(", ")}. Ouvre une fiche pour la compléter.`;
 }
 
 /**

@@ -6,6 +6,7 @@ import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { DateMarks } from "../../components/DateMarks";
 import { useDockSpace } from "../../components/Dock";
 import { Icon } from "../../components/Icon";
 import { Skeleton } from "../../components/Skeleton";
@@ -318,6 +319,12 @@ export default function AgendaScreen() {
 
       {error ? <ErrorBanner message={error} onRetry={() => load(true)} /> : null}
 
+      {view === "day" ? (
+        <View style={styles.dayMarks}>
+          <DateMarks from={selected} to={selected} />
+        </View>
+      ) : null}
+
       {!data && !error ? (
         <Skeleton variant="timeline" rows={4} />
       ) : data && view === "week" ? (
@@ -342,6 +349,9 @@ export default function AgendaScreen() {
                 <Text style={[type.caption, { color: p.ink2 }]}>{l}</Text>
               </View>
             ))}
+          </View>
+          <View style={styles.marks}>
+            <DateMarks from={monday} to={addDaysIso(monday, 6)} />
           </View>
         </>
       ) : data && (items.length || day?.plans?.length) ? (
@@ -414,6 +424,8 @@ const styles = StyleSheet.create({
   block: { position: "absolute", marginHorizontal: 1, borderRadius: 8, borderWidth: 1, paddingHorizontal: 2, overflow: "hidden" },
   blockText: { fontFamily: font.semibold, fontSize: 9.5, lineHeight: BLOCK_LINE },
   legend: { flexDirection: "row", gap: 16, marginTop: 14, paddingHorizontal: 4 },
+  marks: { marginTop: 16 },
+  dayMarks: { marginBottom: 12 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   list: { gap: 8 },

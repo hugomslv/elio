@@ -6,7 +6,9 @@ import * as Notifications from "expo-notifications";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert } from "react-native";
 import { api } from "./api";
+import { dateNudges } from "./dates";
 import { readDeviceToken } from "./deviceToken";
+import { useDates } from "./importantDates";
 import { applyNudges, DONE_ACTION, LATER_ACTION, nudgeGeneration, nudgesAllowed, scheduleNudge } from "./nudgeDevice";
 import {
   afterNudge,
@@ -35,6 +37,7 @@ export function NudgeProvider({ userId, children }: { userId: string; children: 
   // null tant que les réglages enregistrés ne sont pas lus : on ne pose rien avant.
   const [prefs, setState] = useState<NudgePrefs | null>(null);
   const { plan, streak, refresh, saveDone } = useToday();
+  const dates = useDates();
   const settings = useProfile().profile?.settings;
   const tz = useProfile().profile?.timezone ?? null;
   const morningTime = settings?.morningTime;
@@ -63,7 +66,7 @@ export function NudgeProvider({ userId, children }: { userId: string; children: 
   // `plan` change à chaque chargement (ouverture, message à Elio, tâche déplacée), `streak` à chaque case cochée.
   const seq = useRef(0);
   useEffect(() => {
-    if (!prefs || !morningTime || !eveningTime) return;
+    if (!prefs || !dates || !morningTime || !eveningTime) return;
     const mine = ++seq.current;
     const timer = setTimeout(async () => {
       const generation = nudgeGeneration();
@@ -72,10 +75,13 @@ export function NudgeProvider({ userId, children }: { userId: string; children: 
         if (!plan || !(await nudgesAllowed())) return;
         const { days } = await api.agenda(zonedClock(new Date(), tz).date, NUDGE_DAYS);
         const [snoozed, token] = await Promise.all([AsyncStorage.getItem(snoozeKey(userId)), readDeviceToken()]);
+        // Le serveur envoie déjà les anniversaires aux téléphones enregistrés.
+        const people = token ? [] : await api.people();
         if (mine !== seq.current) return;
         const now = Date.now();
         const snoozes = parseSnoozes(snoozed, now);
-        await applyNudges(planNudges({ days, now, tz, prefs, snoozes, morningTime, eveningTime, serverPush: !!token }), generation);
+        const far = dateNudges({ dates, people, now, tz, prefs });
+        await applyNudges(planNudges({ days, now, tz, prefs, snoozes, morningTime, eveningTime, serverPush: !!token, dates: far }), generation);
       } catch (err) {
         // Hors ligne : les notifs déjà posées restent, la prochaine ouverture les recale.
         console.warn("notifs", (err as Error).message);
@@ -85,7 +91,7 @@ export function NudgeProvider({ userId, children }: { userId: string; children: 
       clearTimeout(timer);
       seq.current += 1; // un calcul en vol s'arrête, y compris au démontage
     };
-  }, [prefs, plan, streak, tz, morningTime, eveningTime, userId]);
+  }, [prefs, dates, plan, streak, tz, morningTime, eveningTime, userId]);
 
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, LayoutAnimation, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "../components/Avatar";
+import { BriefSection } from "../components/BriefSection";
 import { CalendarsSection } from "../components/CalendarsSection";
 import { DangerZone } from "../components/DangerZone";
 import { ElioMark } from "../components/ElioMark";
@@ -358,6 +359,8 @@ export default function SettingsScreen() {
       <CalendarsSection />
 
       <NotificationsSection morningTime={profile ? nearestSlot(profile.settings.morningTime, SLOTS) : null} />
+
+      <BriefSection />
 
       {profile ? <GmailSection /> : null}
 

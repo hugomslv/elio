@@ -10,6 +10,8 @@ import type { Agenda } from "./agenda";
 import type { ContactBirthday, SyncBody, SyncResult } from "./iphoneLogic";
 import type { SavedItem, ShareBody, ShareResult } from "./shareLogic";
 import type {
+  BriefPatch,
+  BriefPlace,
   CalendarProvider,
   CalendarsStatus,
   Graph,
@@ -155,6 +157,8 @@ export const api = {
   /** Prénom, lien HyperPlanning ou réglages ; renvoie le profil à jour. */
   updateProfile: (patch: ProfilePatch) => request<Profile>("/api/profile", { method: "PATCH", body: patch }),
   /** Telegram (ELIO-19b) : état, lien de liaison à usage unique, rappels, déliaison. */
+  brief: () => request<BriefPlace>("/api/profile/brief"),
+  saveBrief: (patch: BriefPatch) => request<BriefPlace>("/api/profile/brief", { method: "PATCH", body: patch }),
   telegram: () => request<TelegramStatus>("/api/telegram"),
   telegramLink: () => request<{ url: string; expiresAt: string }>("/api/telegram/link", { method: "POST" }),
   telegramNotify: (notify: boolean) => request<TelegramStatus>("/api/telegram", { method: "PATCH", body: { notify } }),

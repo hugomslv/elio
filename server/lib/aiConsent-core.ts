@@ -6,7 +6,7 @@
  * Même version que l'app (mobile/lib/aiConsentLogic.ts, vérifié par un test) : si ce qui part à l'IA change,
  * les deux montent ensemble et l'accord est redemandé partout.
  */
-export const AI_CONSENT_VERSION = 1;
+export const AI_CONSENT_VERSION = 2;
 
 /** Clé dans profiles.settings. PATCH /api/profile la refuse (SettingsPatch est strict) : seules les routes de l'accord l'écrivent. */
 export const WEB_CONSENT_KEY = "webAiConsent";

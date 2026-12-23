@@ -73,7 +73,7 @@ export function Talk({ consent, version }: { consent: boolean; version: number }
         <div className="glass tb-consent">
           <span className="tb-orb tb-orb-sm" aria-hidden />
           <p>
-            Pour te comprendre, Elio envoie ton message et ce qu&apos;il faut pour y répondre (agenda, tâches, noms de tes fiches…) à Claude,
+            Pour te comprendre, Elio envoie ton message et ce qu&apos;il faut pour y répondre (agenda, tâches, projets, messages prévus, ville, région, trajet en train, fiches et notes) à Claude,
             l&apos;IA d&apos;Anthropic. Tu es d&apos;accord ?{" "}
             <a href="/confidentialite#ia" target="_blank" rel="noopener">
               Ce qui est envoyé

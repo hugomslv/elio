@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTodo, mailSummary, parcelInTodo, parcelTitle, todoCount } from "../lib/todo";
+import { buildTodo, mailSummary, parcelInTodo, parcelTitle, reportedLabel, todoCount } from "../lib/todo";
 import type { MailDraft, Parcel, PlanTask } from "../lib/types";
 
 const today = "2027-01-12";
@@ -62,6 +62,25 @@ describe("buildTodo", () => {
   it("nomme un colis par sa boutique, sinon par son libellé", () => {
     expect(parcelTitle({ merchant: "Galaxus", label: "x" })).toBe("Colis Galaxus");
     expect(parcelTitle({ merchant: null, label: "Baskets" })).toBe("Baskets");
+  });
+});
+
+describe("tâches reportées (ELIO-59)", () => {
+  it("« hier » pour la veille, « le 20 » plus tôt, rien sinon", () => {
+    expect(reportedLabel("2027-01-11", "2027-01-12")).toBe("hier");
+    expect(reportedLabel("2026-12-31", "2027-01-01")).toBe("hier");
+    expect(reportedLabel("2027-01-01", "2027-01-12")).toBe("le 1er");
+    expect(reportedLabel("2026-12-20", "2027-01-12")).toBe("le 20");
+    expect(reportedLabel(null, "2027-01-12")).toBeNull();
+    expect(reportedLabel(undefined, "2027-01-12")).toBeNull();
+    expect(reportedLabel("2027-01-12", "2027-01-12")).toBeNull();
+  });
+
+  it("l'étiquette remplace l'heure dans la to-do", () => {
+    const yesterday = { ...task("mamie", "10:00"), from: "2027-01-11", movedByElio: true };
+    const [item] = buildTodo([yesterday], [], [], "2027-01-12");
+    expect(item).toMatchObject({ kind: "task", title: yesterday.title, right: "hier" });
+    expect(buildTodo([task("maths", "20:30")], [], [], "2027-01-12")[0].right).toBe("20:30");
   });
 });
 

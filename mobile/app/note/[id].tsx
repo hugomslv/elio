@@ -14,6 +14,8 @@ import { Card, EmptyState, ErrorBanner, Eyebrow, IconButton, SectionLabel } from
 import { ApiError, api } from "../../lib/api";
 import { frenchShortDate, localIsoDate } from "../../lib/format";
 import { activeLinkQuery, completeLink, editorTitle, isEmptyNote, resolveLink, splitSegments, suggestLinks } from "../../lib/noteText";
+import { draftToRestore } from "../../lib/noteDraftLogic";
+import { clearDraft, holdDraft, readDraft, writeDraft } from "../../lib/noteDrafts";
 import { useNotes } from "../../lib/notes";
 import { filedLines, frenchList, keptRawNotice, type FiledLine } from "../../lib/notesView";
 import { usePeople } from "../../lib/people";
@@ -23,6 +25,8 @@ import { useKeyboardHeight } from "../../lib/useKeyboardHeight";
 import { font, glass, type, useTheme } from "../../theme";
 
 const SAVE_DELAY = 700;
+/** Brouillon local (ELIO-16) : recopié sur le téléphone peu après chaque frappe, avant l'enregistrement. */
+const DRAFT_DELAY = 250;
 /** Nouvel essai après un échec réseau ou serveur, tant que l'écran est ouvert. */
 const RETRY_DELAY = 4000;
 
@@ -171,16 +175,24 @@ export default function NoteScreen() {
   const knownNotes = useRef(notes);
   knownNotes.current = notes;
 
+  // L'éditeur garde la main sur le brouillon de cette note tant qu'il est ouvert.
+  useEffect(() => holdDraft(id), [id]);
+
   const load = useCallback(async () => {
     try {
-      const note = await api.note(id);
+      const [note, draft] = await Promise.all([api.note(id), readDraft(id)]);
       // Le serveur stocke la première ligne comme titre quand aucun n'est choisi : on ne l'affiche pas deux fois.
-      setTitle(editorTitle(note));
-      setText(note.text);
+      const server = { title: editorTitle(note), text: note.text };
+      // Frappes jamais reçues par le serveur (app fermée avant l'enregistrement) : on les reprend et on les envoie.
+      const restored = draftToRestore(server, draft);
+      if (restored) dirty.current = true;
+      else if (draft) void clearDraft(id);
+      setTitle((restored ?? server).title);
+      setText((restored ?? server).text);
       setTags(note.tags);
       setCreatedAt(note.created_at);
       setLinks({ outgoing: note.outgoing, backlinks: note.backlinks });
-      setEditing(!note.text.trim());
+      setEditing(!(restored ?? server).text.trim());
       setLoadError(null);
       setLoaded(true);
     } catch (err) {
@@ -206,6 +218,8 @@ export default function NoteScreen() {
       const note = await api.updateNote(id, { title: t.trim() || null, text: body });
       if (deleted.current) return;
       upsert(note);
+      // Tout est reçu par le serveur : le brouillon local ne sert plus.
+      if (!dirty.current) void clearDraft(id);
       if (!mounted.current) return;
       // Le serveur recalcule les liens à l'enregistrement : on relit ceux de la note.
       const detail = await api.note(id);
@@ -229,6 +243,13 @@ export default function NoteScreen() {
   // Les enregistrements passent un par un : deux PATCH ne se croisent jamais, le dernier texte gagne toujours.
   const save = useRef(serialize(() => saveOnceRef.current())).current;
 
+  // Brouillon local : survit à une fermeture de l'app avant l'enregistrement (ELIO-16).
+  useEffect(() => {
+    if (!dirty.current) return;
+    const t = setTimeout(() => void writeDraft(id, { title: latest.current.title, text: latest.current.text }), DRAFT_DELAY);
+    return () => clearTimeout(t);
+  }, [title, text, id]);
+
   // Enregistrement automatique, un court instant après la dernière frappe.
   useEffect(() => {
     if (!dirty.current) return;
@@ -246,8 +267,11 @@ export default function NoteScreen() {
       if (loadedRef.current && !deleted.current && isEmptyNote(latest.current)) {
         deleted.current = true;
         remove(id);
+        void clearDraft(id);
         api.deleteNote(id).catch(() => {});
       } else {
+        // Le brouillon d'abord : si l'enregistrement échoue (hors ligne), les dernières frappes restent sur le téléphone.
+        if (dirty.current) void writeDraft(id, { title: latest.current.title, text: latest.current.text });
         void save();
       }
     };
@@ -301,6 +325,7 @@ export default function NoteScreen() {
             deleted.current = true;
             await api.deleteNote(id);
             remove(id);
+            void clearDraft(id);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             router.back();
           } catch (err) {

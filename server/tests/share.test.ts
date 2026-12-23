@@ -218,9 +218,9 @@ describe("summarizeSaved", () => {
       { type: "search", query: "x", names: [] },
     ];
     expect(summarizeSaved(actions)).toEqual([
-      { kind: "event", label: "Resto avec Neil, 26.12 à 12:00" },
+      { kind: "event", label: "Resto avec Neil, 26.12 à 12:00", date: "2026-12-26" },
       { kind: "person", label: "Neil" },
-      { kind: "task", label: "Réserver la table (avant le 24.12)" },
+      { kind: "task", label: "Réserver la table (avant le 24.12)", date: "2026-12-24" },
       { kind: "note", label: "Code de la porte : 4821" },
     ]);
   });

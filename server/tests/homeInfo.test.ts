@@ -9,7 +9,7 @@ vi.mock("@/lib/brief", async (importOriginal) => ({ ...(await importOriginal<typ
 const { BriefRefusal } = await import("@/lib/brief");
 const { HOME_DIRECT_ONLY, runActions } = await import("@/lib/orchestrator");
 const ctx = { userId: "u1" } as Parameters<typeof runActions>[0];
-const home = (homePlace: string | null, commuteFrom: string | null = null, commuteTo: string | null = null): Action => ({
+const home = (homePlace: string, commuteFrom = "", commuteTo = ""): Action => ({
   type: "home_info",
   homePlace,
   commuteFrom,
@@ -27,7 +27,7 @@ describe("home_info", () => {
     const done: Action[] = [];
     expect(await runActions(ctx, [home("Fribourg")], direct, Date.now(), done)).toEqual([]);
     expect(brief.saveBrief).toHaveBeenCalledWith(ctx, { homePlace: "Fribourg" });
-    await runActions(ctx, [home(null, "Fribourg", "Lausanne")], direct);
+    await runActions(ctx, [home("", "Fribourg", "Lausanne")], direct);
     expect(brief.saveBrief).toHaveBeenLastCalledWith(ctx, { commuteFrom: "Fribourg", commuteTo: "Lausanne" });
     expect(done).toHaveLength(1);
   });

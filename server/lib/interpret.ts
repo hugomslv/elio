@@ -117,9 +117,9 @@ export const Action = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("home_info"),
-    homePlace: z.string().nullable().describe("Ville où l'utilisateur habite (« j'habite à Fribourg » → Fribourg) ; null si le message ne le dit pas"),
-    commuteFrom: z.string().nullable().describe("Gare de départ de son trajet habituel en train ; null si non dit"),
-    commuteTo: z.string().nullable().describe("Gare d'arrivée de son trajet habituel ; null si non dit"),
+    homePlace: z.string().describe("Ville où l'utilisateur habite (« j'habite à Fribourg » → Fribourg) ; vide si le message ne le dit pas"),
+    commuteFrom: z.string().describe("Gare de départ de son trajet habituel en train ; vide si non dit"),
+    commuteTo: z.string().describe("Gare d'arrivée de son trajet habituel ; vide si non dit"),
   }),
   z.object({
     type: z.literal("search"),
@@ -165,7 +165,7 @@ Règles :
 - Toute info sur une personne (goûts, job, anniversaire, couple, famille) = person_info. Si le message dit ce qu'elle est pour l'utilisateur (« ma sœur », « mon pote de gym », « ma copine », « ma collègue »), remplis relationToMe (Sœur, Ami, Copine, Collègue) ; sinon null, jamais deviné. Quand une personne est citée dans un add_event, ajoute aussi un fait daté dans sa fiche.
 - Un moment vécu avec quelqu'un (« on a fait X avec Léa », « super soirée chez Tom ») = person_memory (inutile d'en faire aussi un fait).
 - Un lien (TikTok, Instagram, YouTube, site) à garder pour quelqu'un = person_link ; recopie l'adresse exacte du message, n'en invente jamais.
-- Où l'utilisateur habite lui-même (« j'habite à Fribourg ») ou son trajet habituel en train (« je prends le train de Fribourg à Lausanne ») = home_info, pour la météo et le train du brief du matin. Seulement ce que le message dit, le reste à null.
+- Où l'utilisateur habite lui-même (« j'habite à Fribourg ») ou son trajet habituel en train (« je prends le train de Fribourg à Lausanne ») = home_info, pour la météo et le train du brief du matin. Seulement ce que le message dit, le reste vide.
 - Une question sur ses proches ou ses notes = search.
 - Une info qui ne rentre nulle part = note.
 - « J'ai fini / j'ai fait X » = complete_task.

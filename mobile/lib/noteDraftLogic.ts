@@ -4,10 +4,21 @@
 /** Ce que l'éditeur modifie d'une note (le titre tel qu'affiché, voir editorTitle). */
 export type NoteDraft = { title: string; text: string };
 
-/** Préfixe des clés AsyncStorage, une par note : « elio.noteDraft.<id> ». */
+/**
+ * Clés AsyncStorage, une par compte et par note : « elio.noteDraft.<compte>.<note> ». Le compte est dans la clé :
+ * sur un téléphone partagé, le brouillon de A n'est jamais envoyé avec la session de B, et A le retrouve en revenant.
+ */
 export const DRAFT_PREFIX = "elio.noteDraft.";
 
-export const draftKey = (id: string) => `${DRAFT_PREFIX}${id}`;
+const accountPrefix = (userId: string) => `${DRAFT_PREFIX}${userId}.`;
+
+export const draftKey = (userId: string, noteId: string) => `${accountPrefix(userId)}${noteId}`;
+
+/** Les notes qui ont un brouillon du compte connecté, parmi toutes les clés du téléphone. */
+export function draftIdsOf(keys: readonly string[], userId: string): string[] {
+  const prefix = accountPrefix(userId);
+  return keys.filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length)).filter((id) => id && !id.includes("."));
+}
 
 /** Lit un brouillon enregistré ; null s'il est illisible. */
 export function parseDraft(raw: string | null): NoteDraft | null {

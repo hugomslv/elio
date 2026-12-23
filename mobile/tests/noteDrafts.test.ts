@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterFlush, draftKey, draftToRestore, isBlankDraft, parseDraft } from "../lib/noteDraftLogic";
+import { afterFlush, draftIdsOf, draftKey, draftToRestore, isBlankDraft, parseDraft } from "../lib/noteDraftLogic";
 
 const server = { title: "Courses", text: "lait" };
 
@@ -11,8 +11,22 @@ describe("parseDraft", () => {
     expect(parseDraft(JSON.stringify({ title: 3, text: "b" }))).toBeNull();
   });
 
-  it("une clé par note", () => {
-    expect(draftKey("n1")).toBe("elio.noteDraft.n1");
+  it("une clé par compte et par note", () => {
+    expect(draftKey("userA", "n1")).toBe("elio.noteDraft.userA.n1");
+  });
+});
+
+describe("draftIdsOf", () => {
+  const keys = [draftKey("userA", "n1"), draftKey("userA", "n2"), draftKey("userB", "n3"), "elio.noteDraft.n4", "elio.onboardingDone"];
+
+  it("ne rend que les brouillons du compte connecté", () => {
+    expect(draftIdsOf(keys, "userA")).toEqual(["n1", "n2"]);
+    expect(draftIdsOf(keys, "userB")).toEqual(["n3"]);
+  });
+
+  it("un autre compte ne voit pas le brouillon de A, que A retrouve en revenant", () => {
+    expect(draftIdsOf(keys, "userC")).toEqual([]);
+    expect(draftIdsOf(keys, "userA")).toContain("n1");
   });
 });
 

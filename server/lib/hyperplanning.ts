@@ -1,32 +1,71 @@
 // Lit directement un lien iCal de l'utilisateur (HyperPlanning, Moodle, club…, ELIO-52) : toujours à jour, sans attendre la synchro Google.
 
-import ical from "node-ical";
+import ical, { type CalendarResponse, type VEvent } from "node-ical";
 import type { Busy } from "./planner";
 import { safeFetch, UnsafeUrl } from "./safeFetch";
+import { localToMs, TZ } from "./time";
 
 /** Délai maximal de lecture d'un flux iCal (connexion et contenu compris) : au-delà, on planifie sans lui. */
 export const SCHOOL_TIMEOUT_MS = 10_000;
 
+const DAY = 86_400_000;
+
 /**
  * Les événements d'un flux iCal entre `from` et `to`. Lève une erreur si le flux ne répond pas à temps, renvoie une
  * erreur ou n'est pas un iCal lisible : à l'appelant de continuer sans lui (voir `readFeeds`).
+ * `tz` : fuseau des heures « flottantes » (sans TZID ni Z), celui de l'utilisateur ; Europe/Zurich par défaut.
  */
-export async function listSchool(url: string | null, from: number, to: number): Promise<Busy[]> {
+export async function listSchool(url: string | null, from: number, to: number, tz = TZ): Promise<Busy[]> {
   if (!url) return [];
   const res = await safeFetch(url, { signal: AbortSignal.timeout(SCHOOL_TIMEOUT_MS), headers: { accept: "text/calendar" } });
   if (!res.ok) throw new Error(`le flux iCal a répondu ${res.status}`);
   const text = await res.text();
   if (!looksLikeIcal(text)) throw new Error("le flux n'a pas renvoyé un agenda iCal");
-  const data = await ical.async.parseICS(text);
+  return busyFromIcs(await ical.async.parseICS(text), from, to, tz);
+}
+
+/** Heure flottante (sans fuseau) : node-ical la lit dans le fuseau du serveur, on la relit dans celui de l'utilisateur. */
+function instant(d: Date & { tz?: string }, tz: string): number {
+  if (d.tz) return d.getTime();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return localToMs(date, `${pad(d.getHours())}:${pad(d.getMinutes())}`, tz) + d.getSeconds() * 1000;
+}
+
+/** N'occupe pas l'agenda : marqué disponible (TRANSP:TRANSPARENT) ou annulé. */
+const isFree = (e: VEvent) => String(e.transparency ?? "").toUpperCase() === "TRANSPARENT" || String(e.status ?? "").toUpperCase() === "CANCELLED";
+
+/**
+ * Créneaux occupés d'un calendrier déjà lu, entre `from` et `to`. Les répétitions (RRULE, EXDATE, RECURRENCE-ID) sont
+ * déroulées : chaque occurrence a son propre id. Les journées entières et les événements « disponibles » ne bloquent pas
+ * (comme pour les agendas reliés, voir /aide).
+ */
+export function busyFromIcs(data: CalendarResponse, from: number, to: number, tz = TZ): Busy[] {
   const out: Busy[] = [];
   for (const [key, item] of Object.entries(data)) {
-    if (!item || item.type !== "VEVENT") continue;
-    const start = item.start ? new Date(item.start as Date).getTime() : NaN;
-    const end = item.end ? new Date(item.end as Date).getTime() : NaN;
-    if (Number.isNaN(start) || Number.isNaN(end)) continue;
-    if (end <= from || start >= to) continue;
-    const summary = typeof item.summary === "string" ? item.summary : String(item.summary ?? "Cours");
-    out.push({ id: `hp:${item.uid ?? key}`, title: summary, kind: "school", start, end });
+    // Les occurrences modifiées (RECURRENCE-ID) sont lues avec leur événement de base, dans `recurrences`.
+    if (!item || item.type !== "VEVENT" || item.recurrenceid) continue;
+    let instances;
+    try {
+      // Marge d'un jour : une heure flottante peut encore bouger de quelques heures une fois remise dans `tz`.
+      instances = ical.expandRecurringEvent(item, { from: new Date(from - DAY), to: new Date(to + DAY), expandOngoing: true });
+    } catch (err) {
+      // Une règle aberrante (trop d'occurrences) ne fait pas perdre le reste du flux.
+      console.error("iCal : répétition ignorée", (err as Error).message);
+      continue;
+    }
+    const uid = item.uid ?? key;
+    for (const x of instances) {
+      if (x.isFullDay || isFree(x.event)) continue;
+      const start = instant(x.start, tz);
+      const end = instant(x.end, tz);
+      if (Number.isNaN(start) || Number.isNaN(end) || end <= from || start >= to) continue;
+      const summary = typeof x.summary === "string" ? x.summary : String((x.summary as { val?: string } | undefined)?.val ?? "Cours");
+      // Occurrence d'une répétition : son début d'origine (RECURRENCE-ID pour une occurrence déplacée) la distingue.
+      const original = x.event.recurrenceid ?? x.start;
+      const id = x.isRecurring || x.isOverride ? `hp:${uid}:${new Date(instant(original, tz)).toISOString()}` : `hp:${uid}`;
+      out.push({ id, title: summary, kind: "school", start, end });
+    }
   }
   return out.sort((a, b) => a.start - b.start);
 }

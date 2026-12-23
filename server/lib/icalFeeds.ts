@@ -6,6 +6,7 @@ import { db, unwrap } from "./db";
 import { listSchool } from "./hyperplanning";
 import { addFeedProblem, feedsUnavailableLine, isSchoolLabel, MAX_ICAL_FEEDS, mergeFeedEvents, mergeFeeds, SCHOOL_LABEL, tagFeedEvents, type IcalFeed } from "./icalFeeds-core";
 import type { Ctx } from "./orchestrator";
+import { userTimeZone } from "./time";
 
 /** Table absente : migration 021 pas encore appliquée (Postgres, puis cache de schéma de PostgREST). */
 const NO_TABLE = new Set(["42P01", "PGRST205"]);
@@ -39,11 +40,12 @@ export async function feedsOf(ctx: Ctx): Promise<IcalFeed[]> {
 export async function readFeeds(ctx: Ctx, from: number, to: number): Promise<CalendarBusy[]> {
   const feeds = await feedsOf(ctx);
   const down = (ctx.feedsDown ??= []);
+  const tz = userTimeZone(ctx.profile.timezone);
   const lists = await Promise.all(
     feeds
       .filter((f) => !down.some((d) => d.id === f.id))
       .map((feed) =>
-        listSchool(feed.url, from, to).then(
+        listSchool(feed.url, from, to, tz).then(
           (busy) => tagFeedEvents(feed, busy),
           (err) => {
             console.error("flux iCal indisponible", ctx.userId, feed.label, (err as Error).message);

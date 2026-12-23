@@ -45,8 +45,8 @@ describe("semaine", () => {
           { title: "Réseaux", time: "08:15", end: "10:00", kind: "school" },
         ],
         tasks: [
-          { id: "t1", title: "Dossier", time: "13:30", durationMin: 120, done: true },
-          { id: "t2", title: "Révisions", time: "18:00", durationMin: 60, done: false },
+          { id: "t1", title: "Dossier", time: "13:30", durationMin: 120, done: true, movedByElio: false, from: null },
+          { id: "t2", title: "Révisions", time: "18:00", durationMin: 60, done: false, movedByElio: true, from: "17:00" },
         ],
       },
       { date: "2026-12-24", events: [], tasks: [] },

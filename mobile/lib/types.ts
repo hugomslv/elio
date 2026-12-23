@@ -7,7 +7,17 @@ export type PlanEvent = { title: string; time: string; end: string; kind: EventK
 /** Un projet (vacances, week-end) qui couvre un jour de l'agenda (ELIO-58). */
 export type DayPlan = { id: string; title: string; confirmed: boolean; people: string[]; noteId: string | null };
 
-export type PlanTask = { id: string; title: string; time: string; durationMin: number; done: boolean };
+export type PlanTask = {
+  id: string;
+  title: string;
+  time: string;
+  durationMin: number;
+  done: boolean;
+  /** Reportée par le bilan du soir (ELIO-59 ; absent d'un ancien serveur). */
+  movedByElio?: boolean;
+  /** Jour où elle était prévue avant son premier report, « AAAA-MM-JJ » (ELIO-59). */
+  from?: string | null;
+};
 
 /** GET /api/tasks : la journée (todayPlan). */
 export type TodayPlan = {

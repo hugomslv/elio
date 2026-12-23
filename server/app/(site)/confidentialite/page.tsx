@@ -5,6 +5,7 @@
 import { billingEnabled } from "@/lib/billing-core";
 import { andList, connectors } from "@/lib/connectors";
 import { APP } from "@/lib/legal";
+import { testedPrices } from "@/lib/price-test";
 import { pageMetadata } from "@/lib/site";
 import { Info } from "../_components/Info";
 import { SiteLink } from "../_components/SiteLink";
@@ -383,6 +384,19 @@ export default function Privacy() {
         l&apos;ouverture. Elle est stockée chez Supabase, n&apos;est ni vendue ni transmise à PostHog, et est effacée sur simple demande à{" "}
         <Info k="email" />. Durée de conservation : <Info k="listeAttente" />.
       </p>
+
+      {testedPrices().length > 0 && (
+        <>
+          <h2 id="prix">Question sur le prix</h2>
+          <p>
+            Sur la page qui te demande si tu paierais pour {APP}, nous comptons les affichages et les réponses avec le prix montré, la raison
+            choisie et le site ou la campagne d&apos;où tu viens, sans nom, adresse e-mail ni adresse IP. Si tu as refusé la mesure, l&apos;affichage
+            n&apos;est pas compté. Quand plusieurs prix sont comparés, le tien est tiré au sort à partir d&apos;une empreinte du jour calculée à la
+            volée et jamais conservée. Si tu laisses ton adresse, elle rejoint la liste d&apos;attente avec le prix que tu as accepté, et peut
+            aussi servir à te proposer un essai et à te poser une ou deux questions.
+          </p>
+        </>
+      )}
 
       <h2 id="changements">Changements</h2>
       <p>

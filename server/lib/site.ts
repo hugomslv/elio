@@ -9,7 +9,7 @@ import { legalReady } from "./legal";
 /** Adresse publique sans / final. Les adresses canoniques en dépendent : NEXT_PUBLIC_SITE_URL doit être le vrai domaine. */
 export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "");
 
-export type PublicPage = "/" | "/prix" | "/mentions-legales" | "/confidentialite" | "/aide" | "/cgv";
+export type PublicPage = "/" | "/prix" | "/offre" | "/mentions-legales" | "/confidentialite" | "/aide" | "/cgv";
 /**
  * Pages à indexer (sitemap). Les autres sont en noindex : le prix n'est pas décidé, et les pages légales attendent
  * que lib/legal.ts soit rempli.

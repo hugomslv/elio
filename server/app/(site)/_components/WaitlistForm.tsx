@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { signupContext, track } from "@/lib/analytics";
 import type { FormPlacement, SignupError } from "@/lib/analytics-events";
-import { CONSENT_TEXT, CONSENT_VERSION, HONEYPOT, WAITLIST_JOINED, type WaitlistBody } from "@/lib/waitlist-form";
+import { CONSENT_TEXTS, CONSENT_VERSION, HONEYPOT, PRICE_CONSENT_VERSION, WAITLIST_JOINED, type WaitlistBody } from "@/lib/waitlist-form";
 
 const MESSAGES: Record<SignupError, string> = {
   invalide: "Cette adresse e-mail ne semble pas valide.",
@@ -14,8 +14,17 @@ const MESSAGES: Record<SignupError, string> = {
 
 const reasonFor = (status: number): SignupError => (status === 400 ? "invalide" : status === 429 ? "debit" : "serveur");
 
-/** Inscription à la liste d'attente. `placement` dit où le formulaire est posé (statistiques). */
-export function WaitlistForm({ placement, submitLabel = "Me prévenir" }: { placement: FormPlacement; submitLabel?: string }) {
+type Props = {
+  /** Où le formulaire est posé (statistiques). */
+  placement: FormPlacement;
+  submitLabel?: string;
+  /** Prix auquel la personne vient de dire oui, sur /offre. */
+  price?: number;
+};
+
+/** Inscription à la liste d'attente. */
+export function WaitlistForm({ placement, submitLabel = "Me prévenir", price }: Props) {
+  const consent = price === undefined ? CONSENT_VERSION : PRICE_CONSENT_VERSION;
   const id = useId();
   const started = useRef(false);
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
@@ -43,8 +52,9 @@ export function WaitlistForm({ placement, submitLabel = "Me prévenir" }: { plac
     const body: WaitlistBody = {
       email: String(form.get("email") ?? ""),
       [HONEYPOT]: String(form.get(HONEYPOT) ?? ""),
-      consent: CONSENT_VERSION,
+      consent,
       variant,
+      price,
       ...attribution,
     };
     let status: number;
@@ -105,7 +115,7 @@ export function WaitlistForm({ placement, submitLabel = "Me prévenir" }: { plac
         </p>
       )}
       <p className="fine" id={`${id}-consent`}>
-        {CONSENT_TEXT}
+        {CONSENT_TEXTS[consent]}
       </p>
     </form>
   );

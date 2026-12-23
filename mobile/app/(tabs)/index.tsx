@@ -19,6 +19,7 @@ import { StreakCard } from "../../components/streak/StreakCard";
 import { Skeleton } from "../../components/Skeleton";
 import { NowMarker, TimelineRow } from "../../components/TimelineRow";
 import { Card, ErrorBanner, Eyebrow, SectionLabel, Title } from "../../components/ui";
+import { feedsDownText } from "../../lib/calendars";
 import { useChat } from "../../lib/chat";
 import { addDaysIso } from "../../lib/agenda";
 import { frenchShortDate, greeting, localIsoDate, localTime } from "../../lib/format";
@@ -45,6 +46,7 @@ export default function TodayScreen() {
   const dockSpace = useDockSpace();
   const now = useNow();
   const { plan, error, refreshing, refresh, toggle, streak } = useToday();
+  const feedsDown = feedsDownText(plan);
   const iphone = useIphone();
   const { messages, thinking } = useChat();
   const { profile } = useProfile();
@@ -112,11 +114,11 @@ export default function TodayScreen() {
       {/* Ce qui arrive dans la semaine : fête, jour férié, vacances. */}
       <DateMarks from={today} to={addDaysIso(today, 7)} max={3} />
 
-      {/* HyperPlanning n'a pas répondu (ELIO-38) : une ligne sobre, la journée reste utilisable. */}
-      {plan?.schoolUnavailable ? (
+      {/* Un lien iCal n'a pas répondu (ELIO-38, ELIO-52) : une ligne sobre, la journée reste utilisable. */}
+      {feedsDown ? (
         <View style={styles.notice} accessible accessibilityRole="alert">
           <Icon name="school" size={16} color={p.ink3} />
-          <Text style={[type.footnote, { color: p.ink3, flex: 1 }]}>HyperPlanning ne répond pas : tes cours n'apparaissent pas pour l'instant.</Text>
+          <Text style={[type.footnote, { color: p.ink3, flex: 1 }]}>{feedsDown}</Text>
         </View>
       ) : null}
 

@@ -4,9 +4,10 @@
 import { db, unwrap, type TaskRow } from "./db";
 import { listAllBusy, withoutCopies } from "./calendars";
 import { calendarsOf } from "./orchestrator";
-import { listSchool } from "./hyperplanning";
+import { feedsDownLabels, readFeeds } from "./icalFeeds";
 import { HttpError } from "./api";
 import type { Ctx } from "./orchestrator";
+import type { CalendarBusy } from "./calendars/types";
 import type { Busy } from "./planner";
 import { plansBetween } from "./plans";
 import type { PlanRow } from "./plans-core";
@@ -17,7 +18,8 @@ export const MAX_AGENDA_DAYS = 14;
 
 export type AgendaDay = {
   date: string;
-  events: { title: string; time: string; end: string; kind: Busy["kind"] }[];
+  /** `source` : nom du lien iCal d'où vient l'événement (ELIO-52), absent pour les agendas reliés. */
+  events: { title: string; time: string; end: string; kind: Busy["kind"]; source?: string }[];
   tasks: ({ id: string; title: string; time: string; durationMin: number; done: boolean } & TaskMarks)[];
   /** Projets (vacances, week-end) qui couvrent ce jour (ELIO-58) ; absent s'il n'y en a pas. */
   plans?: { id: string; title: string; confirmed: boolean; people: string[]; noteId: string | null }[];
@@ -40,7 +42,7 @@ export function parseAgendaQuery(url: string, today: string): { start: string; d
  * chaque jour, coupé à minuit (fin « 24:00 »). Les copies Google des tâches d'Elio sont ignorées :
  * la tâche elle-même est déjà là.
  */
-export function agendaDays(start: string, days: number, tz: string, busy: Busy[], tasks: TaskRow[], plans: PlanRow[] = []): AgendaDay[] {
+export function agendaDays(start: string, days: number, tz: string, busy: CalendarBusy[], tasks: TaskRow[], plans: PlanRow[] = []): AgendaDay[] {
   const taskIds = new Set(tasks.map((t) => t.id));
   return Array.from({ length: days }, (_, i) => {
     const date = addDays(start, i);
@@ -54,6 +56,7 @@ export function agendaDays(start: string, days: number, tz: string, busy: Busy[]
         time: msToLocal(Math.max(b.start, from), tz).time,
         end: b.end >= to ? "24:00" : msToLocal(b.end, tz).time,
         kind: b.kind,
+        ...(b.source ? { source: b.source } : {}),
       }));
     const dayTasks = tasks
       .filter((t) => t.scheduled_start && Date.parse(t.scheduled_start) >= from && Date.parse(t.scheduled_start) < to)
@@ -73,7 +76,7 @@ export function agendaDays(start: string, days: number, tz: string, busy: Busy[]
   });
 }
 
-/** Une source d'agenda qui ne répond pas (Google, HyperPlanning) n'empêche pas d'afficher le reste. */
+/** Un agenda relié qui ne répond pas n'empêche pas d'afficher le reste (les liens iCal, eux, sont gérés par readFeeds). */
 async function orEmpty(source: string, p: Promise<Busy[]>): Promise<Busy[]> {
   try {
     return await p;
@@ -83,13 +86,17 @@ async function orEmpty(source: string, p: Promise<Busy[]>): Promise<Busy[]> {
   }
 }
 
-export async function agenda(ctx: Ctx, start: string, days: number): Promise<{ googleConnected: boolean; days: AgendaDay[] }> {
+export async function agenda(
+  ctx: Ctx,
+  start: string,
+  days: number,
+): Promise<{ googleConnected: boolean; unavailableFeeds: string[]; days: AgendaDay[] }> {
   const tz = userTimeZone(ctx.profile.timezone);
   const from = localToMs(start, "00:00", tz);
   const to = localToMs(addDays(start, days), "00:00", tz);
-  const [cal, school, tasks, plans] = await Promise.all([
+  const [cal, feeds, tasks, plans] = await Promise.all([
     orEmpty("Agendas", calendarsOf(ctx).then((cals) => listAllBusy(cals, from, to))),
-    orEmpty("HyperPlanning", listSchool(ctx.profile.hyperplanning_url, from, to)),
+    readFeeds(ctx, from, to),
     db()
       .from("tasks")
       .select("*")
@@ -100,5 +107,9 @@ export async function agenda(ctx: Ctx, start: string, days: number): Promise<{ g
       .then(unwrap<TaskRow[]>),
     plansBetween(ctx, start, addDays(start, days - 1)),
   ]);
-  return { googleConnected: !!ctx.google, days: agendaDays(start, days, tz, [...withoutCopies(cal, school), ...school], tasks, plans) };
+  return {
+    googleConnected: !!ctx.google,
+    unavailableFeeds: feedsDownLabels(ctx),
+    days: agendaDays(start, days, tz, [...withoutCopies(cal, feeds), ...feeds], tasks, plans),
+  };
 }

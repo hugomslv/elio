@@ -30,7 +30,9 @@ const push = vi.hoisted(() => ({ notify: vi.fn(), checkReceipts: vi.fn() }));
 vi.mock("@/lib/push", () => push);
 vi.mock("@/lib/mail", () => ({ morningMail: async () => [] }));
 
-const { handleMessage, loadBusy, loadCtx, runActions, SCHOOL_UNAVAILABLE } = await import("@/lib/orchestrator");
+const { handleMessage, loadBusy, loadCtx, runActions } = await import("@/lib/orchestrator");
+/** Le lien HyperPlanning du profil est le flux « École » (ELIO-52). */
+const SCHOOL_UNAVAILABLE = "Je n'ai pas pu lire ton agenda « École », je planifie sans pour l'instant.";
 type State = import("@/lib/orchestrator").State;
 const { eveningRollover, morningBrief, todayPlan } = await import("@/lib/routines");
 const { addDays, localToMs, msToLocal } = await import("@/lib/time");
@@ -102,7 +104,7 @@ describe("panne de HyperPlanning (I1)", () => {
     };
     const ctx = await loadCtx("u1", profile as never);
     expect((await loadBusy(ctx, now)).map((b) => b.id)).toEqual([`full:${today}`]);
-    expect(ctx.schoolUnavailable).toBe(true);
+    expect(ctx.feedsDown).toEqual([{ id: "school", label: "École" }]);
     quiet.mockRestore();
   });
 

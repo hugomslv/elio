@@ -113,7 +113,7 @@ export default function Privacy() {
           </li>
         )}
         <li>
-          <strong>HyperPlanning</strong> : le lien de ton horaire, que nous gardons, et tes cours, lus à la demande.
+          <strong>HyperPlanning et autres liens iCal</strong> : les liens que tu ajoutes (horaire de l&apos;école, Moodle, club…), que nous gardons, et leurs événements, lus à la demande.
         </li>
         {on.gmail && (
           <li>
@@ -253,7 +253,7 @@ export default function Privacy() {
           </li>
         )}
         <li>
-          <strong>Le serveur HyperPlanning de ton école</strong> : seulement si tu ajoutes ton horaire. Nous y lisons tes cours.
+          <strong>Le serveur HyperPlanning de ton école et les sites de tes autres liens iCal</strong> : seulement si tu ajoutes ces liens. Nous y lisons leurs événements.
         </li>
         <li>
           <strong>Open-Meteo</strong> (Suisse) : seulement si tu donnes ta ville. Nous lui envoyons le nom de la ville pour la situer, puis
@@ -342,7 +342,7 @@ export default function Privacy() {
       <h2 id="securite">Sécurité</h2>
       <p>
         Les échanges avec nos serveurs sont chiffrés. {agendas.length > 0 && `Les accès à tes agendas (${agendas.join(", ")}) sont chiffrés dans la base. `}
-        Le lien de ton horaire HyperPlanning y est gardé tel quel, sans ce chiffrement. Les photos sont dans un espace privé.
+        Le lien de ton horaire HyperPlanning et tes autres liens iCal y sont gardés tels quels, sans ce chiffrement. Les photos sont dans un espace privé.
         Les autres données ne sont pas chiffrées de bout en bout : la personne qui exploite {APP} peut techniquement y accéder. Elle n&apos;ouvre
         tes contenus que pour réparer une panne, répondre à ta demande ou respecter la loi.
       </p>

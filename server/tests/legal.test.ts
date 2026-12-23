@@ -127,7 +127,7 @@ describe("pages légales", () => {
 
   it("dit la vérité sur le chiffrement (HyperPlanning en clair) et sur ce qui reste d'une fiche effacée", async () => {
     const off = (await render(FILLED)).confidentialite;
-    expect(off).toContain("Le lien de ton horaire HyperPlanning y est gardé tel quel, sans ce chiffrement");
+    expect(off).toContain("Le lien de ton horaire HyperPlanning et tes autres liens iCal y sont gardés tels quels, sans ce chiffrement");
     expect(off).not.toContain("Les accès à tes agendas");
     expect(off).toMatch(/peut rester dans tes notes et dans d(&#x27;|')autres fiches/);
     setSwitches(true);

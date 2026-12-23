@@ -1,6 +1,7 @@
 // La to-do de l'écran Aujourd'hui (cœur de l'app) : les tâches du jour, plus les colis qui arrivent
 // et les réponses de mail à valider, pour tout voir au même endroit.
 
+import { addDaysIso } from "./agenda";
 import { countLabel, daysUntil, deliveryLabel } from "./mailFormat";
 import type { MailDraft, MailOverview, Parcel, PlanTask } from "./types";
 
@@ -23,10 +24,29 @@ export function parcelTitle(p: Pick<Parcel, "merchant" | "label">): string {
   return p.merchant ? `Colis ${p.merchant}` : p.label;
 }
 
+/**
+ * Étiquette d'une tâche reportée par le soir (ELIO-59) : « hier » si elle était prévue la veille, sinon « le 20 ».
+ * null si elle n'a pas été reportée (ou que son jour d'origine n'est pas passé).
+ */
+export function reportedLabel(from: string | null | undefined, today: string): string | null {
+  if (!from || from >= today) return null;
+  if (from === addDaysIso(today, -1)) return "hier";
+  const day = Number(from.slice(8, 10));
+  return `le ${day === 1 ? "1er" : day}`;
+}
+
 /** Ordre : tâches à faire (par heure), colis, réponses à valider, puis ce qui est déjà coché. */
 export function buildTodo(tasks: PlanTask[], parcels: Parcel[], drafts: MailDraft[], today: string): TodoItem[] {
   const byTime = (a: PlanTask, b: PlanTask) => a.time.localeCompare(b.time);
-  const task = (t: PlanTask): TodoItem => ({ kind: "task", key: `t:${t.id}`, id: t.id, title: t.title, right: t.time, done: t.done });
+  // Une tâche reportée montre d'où elle vient à la place de son heure, comme sur la maquette.
+  const task = (t: PlanTask): TodoItem => ({
+    kind: "task",
+    key: `t:${t.id}`,
+    id: t.id,
+    title: t.title,
+    right: reportedLabel(t.from, today) ?? t.time,
+    done: t.done,
+  });
   return [
     ...tasks.filter((t) => !t.done).sort(byTime).map(task),
     ...parcels

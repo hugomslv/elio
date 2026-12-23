@@ -6,6 +6,7 @@ import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { DateMarks } from "../../components/DateMarks";
 import { useDockSpace } from "../../components/Dock";
 import { Icon } from "../../components/Icon";
 import { Skeleton } from "../../components/Skeleton";
@@ -139,8 +140,8 @@ function WeekGrid({ days, today, onPickDay }: { days: AgendaDay[]; today: string
         const isToday = d.date === today;
         // Ce qui se chevauche se partage la largeur de la colonne.
         const blocks = assignLanes([
-          ...d.events.map((e, i) => ({ key: `e${i}`, title: e.title, time: e.time, start: toHours(e.time), end: endHours(e), color: kindColor(e.kind, p) })),
-          ...d.tasks.map((t) => ({ key: `t${t.id}`, title: t.title, time: t.time, start: toHours(t.time), end: endHours(t), color: p.task })),
+          ...d.events.map((e, i) => ({ key: `e${i}`, title: e.title, time: e.time, start: toHours(e.time), end: endHours(e), color: kindColor(e.kind, p), moved: false })),
+          ...d.tasks.map((t) => ({ key: `t${t.id}`, title: t.title, time: t.time, start: toHours(t.time), end: endHours(t), color: p.task, moved: !!t.movedByElio })),
         ]);
         const count = d.events.length + d.tasks.length;
         return (
@@ -175,6 +176,8 @@ function WeekGrid({ days, today, onPickDay }: { days: AgendaDay[]; today: string
                         backgroundColor: `${b.color}22`,
                         borderColor: `${b.color}55`,
                       },
+                      // Déplacée par Elio (report du soir, ELIO-59) : bordure cyan en tirets, comme sur la maquette.
+                      b.moved && [styles.moved, { borderColor: p.task }],
                     ]}
                   >
                     <Text style={[styles.blockText, { color: b.color === p.neutral ? p.ink2 : b.color }]} numberOfLines={b.lanes > 1 ? 1 : text.lines} maxFontSizeMultiplier={1}>
@@ -318,6 +321,12 @@ export default function AgendaScreen() {
 
       {error ? <ErrorBanner message={error} onRetry={() => load(true)} /> : null}
 
+      {view === "day" ? (
+        <View style={styles.dayMarks}>
+          <DateMarks from={selected} to={selected} />
+        </View>
+      ) : null}
+
       {!data && !error ? (
         <Skeleton variant="timeline" rows={4} />
       ) : data && view === "week" ? (
@@ -342,6 +351,9 @@ export default function AgendaScreen() {
                 <Text style={[type.caption, { color: p.ink2 }]}>{l}</Text>
               </View>
             ))}
+          </View>
+          <View style={styles.marks}>
+            <DateMarks from={monday} to={addDaysIso(monday, 6)} />
           </View>
         </>
       ) : data && (items.length || day?.plans?.length) ? (
@@ -412,8 +424,11 @@ const styles = StyleSheet.create({
   colDayText: { fontFamily: font.monoSemibold, fontSize: 13 },
   colBody: { position: "relative", borderLeftWidth: StyleSheet.hairlineWidth },
   block: { position: "absolute", marginHorizontal: 1, borderRadius: 8, borderWidth: 1, paddingHorizontal: 2, overflow: "hidden" },
+  moved: { borderStyle: "dashed", borderWidth: 1.5 },
   blockText: { fontFamily: font.semibold, fontSize: 9.5, lineHeight: BLOCK_LINE },
   legend: { flexDirection: "row", gap: 16, marginTop: 14, paddingHorizontal: 4 },
+  marks: { marginTop: 16 },
+  dayMarks: { marginBottom: 12 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   list: { gap: 8 },

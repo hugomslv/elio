@@ -67,6 +67,7 @@ export default function PersonScreen() {
     <View style={styles.top}>
       <IconButton icon="back" label="Retour" onPress={back} />
       <View style={{ flex: 1 }} />
+      {person ? <IconButton icon="note" label="Compléter la fiche" onPress={() => router.push(`/person/edit/${id}`)} /> : null}
       <IconButton icon="graph" label="Voir dans le graphe" onPress={() => router.push("/graph")} />
     </View>
   );
@@ -117,6 +118,10 @@ export default function PersonScreen() {
 
       <Inspi personId={person.id} people={people ?? []} photos={photos} ideas={person.gift_ideas} onIdeasSaved={() => refresh()} />
 
+      {!person.facts.length && !person.interests.length ? (
+        <Button label="Compléter la fiche" kind="glass" icon="note" small onPress={() => router.push(`/person/edit/${person.id}`)} style={styles.complete} />
+      ) : null}
+
       {person.facts.length ? (
         <Section label="À retenir">
           <View style={styles.facts}>
@@ -161,7 +166,8 @@ export default function PersonScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingBottom: 48 },
-  top: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
+  top: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
+  complete: { marginBottom: 22 },
   hero: { flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 16 },
   heroText: { flex: 1, gap: 8 },
   section: { marginBottom: 22 },

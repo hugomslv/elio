@@ -6,12 +6,14 @@ import { db, getProfile, unwrap, type Person, type Profile, type TaskRow } from 
 import { buildCalendars, linkedAccounts, listAllBusy, withoutCopies, type CalendarAccountRow, type Calendars } from "./calendars";
 import { iphoneProvider } from "./calendars/iphone";
 import type { CalendarBusy, EventInput, ProviderId } from "./calendars/types";
-import { agendaBlock, buildTargets, historyBlock, plansBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, safeTitle, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
+import { agendaBlock, buildTargets, historyBlock, messagesBlock, plansBlock, HISTORY_LIMIT, HISTORY_WINDOW_MS, relevantPeople, safeTitle, tasksBlock, type HistoryMessage, type Targets } from "./conversation";
+import { datesBlock } from "./dates";
 import type { GoogleAccount } from "./gcal";
 import { googleAccountOf } from "./googleToken";
 import { listSchool } from "./hyperplanning";
 import { cancelItem, editItem, moveItem, Refusal } from "./itemActions";
 import { answerPendingMoves, proposeMoves } from "./pendingMoves";
+import { planMessage, plannedOrNone } from "./plannedMessages";
 import { createNote, escapeLike, notesLinkedTo, relinkPerson } from "./notes";
 import { activePlans, planAt, planTaken, savePlan } from "./plans";
 import { planBusy, type PlanRow } from "./plans-core";
@@ -19,7 +21,8 @@ import { addLink, addMemory } from "./peopleMedia";
 import { urlMentioned } from "./peopleMedia-core";
 import { cleanRelation, MISSING_COLUMN } from "./relation";
 import { DEFAULT_SETTINGS, findSlot, overlaps, planningLastDay, resolveConflicts, type FlexTask, type Interval, type Move, type Settings } from "./planner";
-import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal } from "./time";
+import { originOnRollover } from "./taskOrigin";
+import { addDays, humanSlot, localToMs, MIN, msToLocal, todayLocal, userTimeZone } from "./time";
 
 /**
  * Tout ce qu'il faut savoir sur l'utilisateur pour agir en son nom.
@@ -208,14 +211,15 @@ export async function handleMessageDetailed(
     return { reply: answered, done: [] };
   }
 
-  const [tasks, people, busy] = await Promise.all([
+  const [tasks, people, busy, planned] = await Promise.all([
     openTasks(ctx),
-    db().from("people").select("name").eq("owner", ctx.userId).then(unwrap<{ name: string }[]>),
+    db().from("people").select("name, updated_at").eq("owner", ctx.userId).then(unwrap<{ name: string; updated_at?: string }[]>),
     loadBusy(ctx, now),
+    plannedOrNone(ctx, now),
   ]);
 
-  const targets = buildTargets(tasks, busy, now, contextEnd(now));
-  const result = await interpret(ctx.userId, text, buildContext(ctx, now, people, busy, targets, history, await activePlans(ctx, now)));
+  const targets = buildTargets(tasks, busy, now, contextEnd(now), planned);
+  const result = await interpret(ctx.userId, text, buildContext(ctx, now, relevantPeople(people, [text, ...history.map((h) => h.text)].join(" ")), busy, targets, history, await activePlans(ctx, now)));
   const done: Action[] = [];
   const lines = await runActions(ctx, result.actions, { busy, tasks, source: linkSource, ...(allowChanges ? { targets } : {}) }, now, done);
   const reply = [composeReply(result.reply, result.actions, done, lines), ctx.schoolUnavailable ? SCHOOL_UNAVAILABLE : ""].filter(Boolean).join("\n");
@@ -362,6 +366,8 @@ async function execute(ctx: Ctx, a: Action, state: State, now: number): Promise<
       if (!state.targets) throw new Refusal(HOME_DIRECT_ONLY);
       return await saveHome(ctx, a);
     }
+    case "plan_message":
+      return await planMessage(ctx, a, state, now);
     case "search": {
       return await search(ctx, a.query, a.names);
     }
@@ -470,7 +476,10 @@ export async function applyMoves(ctx: Ctx, moves: Move[], state: State, bumpPost
       );
       continue;
     }
-    await placeTask(ctx, task, m.to, state, bumpPostpone ? { postpone_count: task.postpone_count + 1, priority: task.priority + 1 } : {});
+    // Report du soir : la tâche monte en priorité, et garde au premier report le jour où elle était prévue (ELIO-59).
+    const origin = bumpPostpone ? originOnRollover(task, userTimeZone(ctx.profile.timezone)) : null;
+    const bump = bumpPostpone ? { postpone_count: task.postpone_count + 1, priority: task.priority + 1, ...(origin ? { earliest: origin } : {}) } : {};
+    await placeTask(ctx, task, m.to, state, bump);
     out.push(`J'ai déplacé « ${m.title} » ${humanSlot(m.to.start)}.`);
   }
   return out;
@@ -482,7 +491,7 @@ export async function placeTask(
   task: TaskRow,
   to: Interval,
   state: State,
-  extra: Partial<Pick<TaskRow, "postpone_count" | "priority">> = {},
+  extra: Partial<Pick<TaskRow, "postpone_count" | "priority" | "earliest">> = {},
 ): Promise<void> {
   const moved = await placeEvent(ctx, task, to);
   await db()
@@ -616,6 +625,8 @@ export function buildContext(
     `Personnes connues : ${people.map((p) => p.name).join(", ") || "aucune"}.`,
     tasksBlock(targets),
     agendaBlock(targets, busy, now, contextEnd(now)),
+    messagesBlock(targets),
+    datesBlock(ctx.profile.settings, ctx.profile.timezone, date),
     plansBlock(plans),
     historyBlock(history),
   ]
@@ -634,13 +645,13 @@ function homeLine(p: Profile): string {
 function describe(a: Action, state: State): string {
   if ("targets" in a) {
     const t = a.targets.map((r) => state.targets?.get(r.trim().toUpperCase())).find(Boolean);
-    return t ? (t.kind === "task" ? t.task.title : t.event.title) : "ta demande";
+    return t ? (t.kind === "task" ? t.task.title : t.kind === "event" ? t.event.title : `message à ${t.message.to_name}`) : "ta demande";
   }
   return "title" in a ? a.title : "name" in a ? a.name : a.type;
 }
 
 /** Actions qui confirment elles-mêmes ce qui a été fait (ou disent ce qui ne l'a pas été). */
-const SELF_CONFIRMING = new Set<Action["type"]>(["plan", "move", "edit", "cancel", "search"]);
+const SELF_CONFIRMING = new Set<Action["type"]>(["plan", "plan_message", "move", "edit", "cancel", "search"]);
 
 /** Ce qui a été fait, en quelques mots, pour une réponse honnête quand une autre action a échoué. */
 function doneLabel(a: Action): string | null {

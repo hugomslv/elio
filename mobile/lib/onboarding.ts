@@ -4,7 +4,7 @@
 import type { Mood } from "./mascot";
 import type { PermissionState } from "./pushLogic";
 import type { SavedItem } from "./shareLogic";
-import type { MoveMode, ProfilePatch, Rhythm } from "./types";
+import type { MoveMode, ProfilePatch, Region, Rhythm } from "./types";
 
 /** Clé AsyncStorage : l'introduction a été terminée ou passée sur cet appareil. */
 export const ONBOARDING_DONE_KEY = "elio.onboarding.done";
@@ -95,6 +95,7 @@ export type ProfileChanges = {
   hyperplanningUrl?: string;
   /** Jours de repos de la série (ELIO-42). */
   restDays?: number[];
+  region?: Region;
   /** L'introduction est terminée ou passée : le compte s'en souvient pour les autres appareils. */
   onboarded?: true;
 };
@@ -113,6 +114,7 @@ export function profilePatch(changes: ProfileChanges): ProfilePatch {
   }
   if (changes.moveMode) settings.moveMode = changes.moveMode;
   if (changes.restDays) settings.restDays = changes.restDays;
+  if (changes.region) settings.region = changes.region;
   if (Object.keys(settings).length) body.settings = settings;
   if (changes.hyperplanningUrl !== undefined) body.hyperplanning_url = cleanIcalUrl(changes.hyperplanningUrl);
   if (changes.onboarded) body.onboarded = true;
@@ -205,7 +207,7 @@ export function dayPreview(r: Rhythm): { start: number; end: number; morning: nu
 // ---------- Parcours (ELIO-37) ----------
 
 /** Les écrans de l'introduction, dans l'ordre : chaque écran porte une seule idée. */
-export const ONBOARDING_STEPS = ["bienvenue", "prenom", "rythme", "agendas", "notifications", "message"] as const;
+export const ONBOARDING_STEPS = ["bienvenue", "prenom", "rythme", "lieu", "agendas", "proches", "notifications", "message"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 /** Adresse de chaque écran dans app/onboarding/. */
@@ -213,7 +215,9 @@ const STEP_ROUTES = {
   bienvenue: "/onboarding",
   prenom: "/onboarding/name",
   rythme: "/onboarding/rhythm",
+  lieu: "/onboarding/place",
   agendas: "/onboarding/calendar",
+  proches: "/onboarding/people",
   notifications: "/onboarding/notifications",
   message: "/onboarding/message",
 } as const satisfies Record<OnboardingStep, string>;

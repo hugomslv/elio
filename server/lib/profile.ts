@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { canUseElio, PRICING, TRIAL_DAYS } from "./billing-core";
+import { Region } from "./dates";
 import type { Profile } from "./db";
 import { gmailOn } from "./gmailSwitch";
 import { googleStatus } from "./googleToken";
@@ -31,6 +32,8 @@ export const SettingsPatch = z
       .array(z.number().int("Jour de repos inconnu").min(1, "Jour de repos inconnu").max(7, "Jour de repos inconnu"))
       .max(6, "Garde au moins un jour actif par semaine")
       .refine((d) => new Set(d).size === d.length, "Un jour de repos est en double"),
+    /** Pays, canton ou zone scolaire, études : fêtes, jours fériés et vacances (lib/dates.ts). */
+    region: Region,
   })
   .partial()
   .strict();

@@ -1,4 +1,4 @@
-// Introduction, écran 5 : ce qu'Elio envoie (brief du matin, rappels de la journée, rappel du soir, anniversaires J-14 et jour J),
+// Introduction, écran 7 : ce qu'Elio envoie (brief du matin, rappels de la journée, rappel du soir, anniversaires J-14 et jour J),
 // puis la fenêtre système d'autorisation. Un seul bouton, « Continuer » (conseil de design d'Apple) : le choix se fait
 // dans la fenêtre d'iOS. L'inscription faite dans app/_layout.tsx (usePushRegistration) reprend après l'introduction.
 

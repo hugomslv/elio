@@ -1,7 +1,7 @@
 -- Fichier généré par `npm run migrations:bundle` (server/scripts/bundle-migrations.ts) : ne pas modifier à la main.
 -- Toutes les migrations d'Elio dans l'ordre, pour un projet Supabase neuf :
 -- colle tout ce fichier dans Supabase > SQL Editor > New query, puis Run.
--- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql, 021_plans.sql, 022_morning_brief.sql
+-- Contenu : 001_init.sql, 002_billing.sql, 003_notes_links.sql, 004_usage.sql, 005_settings.sql, 006_routine_runs.sql, 007_notes_title_backfill.sql, 008_expo_push.sql, 009_mail.sql, 010_telegram.sql, 011_reliability.sql, 012_memory.sql, 013_calendars.sql, 014_people_media.sql, 015_waitlist.sql, 016_streak.sql, 017_site_chat.sql, 018_relation_to_me.sql, 019_iphone.sql, 021_plans.sql, 022_morning_brief.sql, 023_planned_messages.sql
 
 -- ===== 001_init.sql =====
 
@@ -935,3 +935,29 @@ alter table profiles add column if not exists home_lon double precision;
 -- Trajet habituel en train : gares de départ et d'arrivée (« Fribourg » → « Lausanne »).
 alter table profiles add column if not exists commute_from text;
 alter table profiles add column if not exists commute_to text;
+
+-- ===== 023_planned_messages.sql =====
+
+-- ELIO-62 : messages à envoyer (WhatsApp) préparés par Elio, une fois ou chaque semaine.
+-- Elio n'envoie rien : l'iPhone prévient à l'heure dite et ouvre WhatsApp avec le texte prêt.
+-- Le numéro de la personne n'est jamais ici, il reste sur le téléphone.
+-- À coller dans Supabase > SQL Editor > New query > Run, après les migrations précédentes.
+-- 020 à 022 sont réservées (offre, projets provisoires, brief).
+create table if not exists planned_messages (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id) on delete cascade,
+  to_name text not null check (char_length(to_name) between 1 and 80),
+  weekdays smallint[] not null default '{}', -- 1 = lundi … 7 = dimanche ; vide : une seule fois, à on_date
+  on_date date,
+  at_time text not null check (at_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'), -- heure locale du compte
+  texts jsonb not null, -- ["…", "…"] : plusieurs versions du même message, utilisées à tour de rôle
+  created_at timestamptz not null default now(),
+  check ((cardinality(weekdays) > 0) <> (on_date is not null)),
+  check (weekdays <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[]),
+  check (jsonb_typeof(texts) = 'array' and jsonb_array_length(texts) between 1 and 8)
+);
+create index if not exists planned_messages_owner on planned_messages (owner, created_at);
+
+-- Accès uniquement par le serveur (service role) : RLS activé, aucune policy.
+alter table planned_messages enable row level security;
+revoke all on table planned_messages from anon, authenticated;

@@ -57,7 +57,31 @@ async function allNotes(ctx: Ctx): Promise<NoteLite[]> {
   return notes.map((n) => (byId.has(n.id) ? { ...n, text: byId.get(n.id) } : n));
 }
 
+/** Une note restée vide (ni titre, ni texte, ni tags) et intouchée depuis ce délai est abandonnée (ELIO-16). */
+export const ABANDONED_NOTE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Supprime les notes vides abandonnées : l'app crée la note à l'ouverture de l'éditeur, et la jette en le quittant,
+ * mais pas si elle est fermée de force. La suppression répète chaque condition : une note écrite entre-temps
+ * (toute modification change updated_at) n'est jamais touchée. Renvoie les notes supprimées.
+ */
+export async function dropAbandonedNotes(ctx: Ctx, now = Date.now()): Promise<string[]> {
+  const before = new Date(now - ABANDONED_NOTE_MS).toISOString();
+  const candidates = unwrap<{ id: string; tags: string[] | null }[]>(
+    await db().from("notes").select("id, tags").eq("owner", ctx.userId).is("title", null).eq("text", "").lt("updated_at", before),
+  );
+  const ids = candidates.filter((n) => !n.tags?.length).map((n) => n.id);
+  if (!ids.length) return [];
+  const gone = unwrap<{ id: string }[]>(
+    await db().from("notes").delete().eq("owner", ctx.userId).in("id", ids).is("title", null).eq("text", "").lt("updated_at", before).select("id"),
+  ).map((n) => n.id);
+  // Une note vide ne cite rien et n'a pas de titre à citer : par sûreté, aucun lien ne reste vers elle.
+  if (gone.length) unwrap(await db().from("links").delete().eq("owner", ctx.userId).eq("to_type", "note").in("to_id", gone).select("id"));
+  return gone;
+}
+
 export async function listNotes(ctx: Ctx, q?: string | null): Promise<NoteRow[]> {
+  await dropAbandonedNotes(ctx).catch((err: Error) => console.error("abandoned notes not dropped", ctx.userId, err.message));
   let query = db().from("notes").select(NOTE_LIST).eq("owner", ctx.userId);
   const term = q?.trim();
   if (term) {

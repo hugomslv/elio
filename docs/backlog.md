@@ -45,6 +45,19 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 | ELIO-25 | Widget to-do sur l'écran d'accueil | #16 | Fait |
 | ELIO-27 | Photos, souvenirs et liens sur les fiches personnes | #17 | Fait |
 
+## Sprint 8 (23.12)
+
+| Ticket | Sujet | PR | État |
+| --- | --- | --- | --- |
+| ELIO-32 | **Demande joe** : dashboard web sur ordinateur (to-do, agenda, personnes, notes, graphe) | | En cours |
+| ELIO-52 | Plusieurs liens iCal (école, Moodle, club) au lieu du seul lien HyperPlanning | #50 | PR en brouillon |
+| ELIO-55 | Trains (transport.opendata.ch) et météo dans le brief du matin | #48 | PR ouverte |
+| ELIO-59 | Restes du sprint 7 : « hier » / « le 20 » dans la to-do, « déplacée par Elio » dans l'Agenda, jour de la semaine dans le récap de Parler | #52 | PR ouverte |
+| ELIO-16 | Notes : brouillon local qui survit à une fermeture de l'app, notes vides abandonnées supprimées | #52 | PR ouverte (avec ELIO-59) |
+
+Reste après ELIO-59 : marquer aussi les tâches qu'Elio pousse pour faire de la place (`makeRoom`), ce qui demande une colonne
+(migration), et l'étiquette « hier » dans le widget. Le numéro ELIO-59 est aussi pris par la PR #49 (projets pas encore sûrs) : à renuméroter.
+
 ## Sprint 7 (22.12, fait) : chaque écran au niveau de la planche de design
 
 | Ticket | Sujet | PR | État |
@@ -56,7 +69,8 @@ faite par un développeur, relue par un relecteur différent avant fusion.
 | ELIO-48 | Aujourd'hui, écran to-do, Agenda | #34 | Fait |
 
 Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), interrupteurs par type de notification,
-étiquettes « hier » / « le 20 » dans la to-do, bloc « déplacé par Elio » dans l'Agenda, jour de la semaine dans le récap de Parler.
+étiquettes « hier » / « le 20 » dans la to-do, bloc « déplacé par Elio » dans l'Agenda, jour de la semaine dans le récap de Parler
+(les trois derniers : ELIO-59, sprint 8).
 
 ## Sprint 6 (22.12, fait) : onboarding et corrections de la revue
 
@@ -85,6 +99,7 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 | ELIO-54 | Sport : lire les entraînements d'Apple Santé (version installée seulement ; Strava interdit l'usage par une IA) | À faire |
 | ELIO-55 | Trains (transport.opendata.ch) et météo dans le brief du matin | À faire |
 | ELIO-56 | **Demande joe** : petites notifs « Hey boss » (10 min avant, « c'est fait ? », points dans la journée), réglables, posées sur le téléphone | Fait |
+| ELIO-62 | **Demande joe** : messages WhatsApp préparés (une fois ou chaque semaine, ton différent), notif à l'heure dite puis WhatsApp ouvert avec le texte prêt | PR ouverte |
 | ELIO-57 | **Demande joe** : règles de l'App Store (confidentialité, aide, compte de démonstration, Gmail et iCloud en veille, suppression de fiche, agenda interne, manifestes, premier build) | PR ouverte |
 
 ## Projets et vacances
@@ -93,6 +108,13 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 | --- | --- | --- |
 | ELIO-58 | **Demande joe** : projets pas encore sûrs (vacances de mars) qui bloquent leurs dates, reliés aux personnes, avec une note et un budget estimé (migration 021) | PR ouverte |
 | ELIO-59 | **Demande joe**, à valider : offre Pro avec veille du matin, recherches en ligne et mails préparés | Proposé |
+
+## Mise en route (23.12) : tout est prêt dès le début
+
+| Ticket | Sujet | État |
+| --- | --- | --- |
+| ELIO-60 | **Demande joe** : fêtes, jours fériés et vacances scolaires connus d'office selon la région, demandée dans l'introduction, avec un rappel à l'avance | PR ouverte |
+| ELIO-61 | **Demande joe** : importer les contacts dès l'introduction, et compléter une fiche à la main | PR ouverte |
 
 ## Sprint 5 (proposé)
 
@@ -109,7 +131,7 @@ Reste (tickets serveur) : « Amie » sous le nom (colonne relation_to_me), inter
 | ELIO-22 | Mails : validation pour un rendez-vous d'un expéditeur inconnu ; Gmail en push |
 | ELIO-23 | Telegram : file de travail, confirmation avant liaison, limite de débit |
 | ELIO-24 | Passage à Expo SDK 59 (Expo Go change début janvier 2027) |
-| ELIO-16 | Notes : brouillon local, nettoyage des notes vides orphelines |
+| ELIO-16 | Notes : brouillon local, nettoyage des notes vides orphelines (sprint 8, #52) |
 
 ## Plus tard
 

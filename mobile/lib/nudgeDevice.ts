@@ -40,7 +40,7 @@ async function schedule(n: Nudge): Promise<void> {
       title: n.title,
       body: n.body,
       sound: "default",
-      data: { url: "/", ...(n.taskId ? { taskId: n.taskId, title: n.body } : null) },
+      data: { url: n.url ?? "/", ...(n.message ? { message: n.message } : null), ...(n.taskId ? { taskId: n.taskId, title: n.body } : null) },
       ...(n.id.startsWith(`${NUDGE_PREFIX}after.`) ? { categoryIdentifier: TASK_CATEGORY } : null),
     },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.at, channelId: "default" },

@@ -6,13 +6,15 @@ import { useEffect, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDockSpace } from "../../components/Dock";
+import { useContactImport } from "../../components/ContactImport";
 import { Icon } from "../../components/Icon";
 import { PersonRow, SoonCard } from "../../components/PersonCard";
 import { Skeleton } from "../../components/Skeleton";
-import { Card, EmptyState, ErrorBanner, FilterChips, Header, IconButton, SectionLabel } from "../../components/ui";
+import { Button, Card, EmptyState, ErrorBanner, FilterChips, Header, IconButton, SectionLabel } from "../../components/ui";
 import { useChat } from "../../lib/chat";
 import { localIsoDate, matchesQuery } from "../../lib/format";
 import { groupsOf, nextBirthday } from "../../lib/peopleView";
+import { IPHONE } from "../../lib/iphoneDevice";
 import { usePeople } from "../../lib/people";
 import { font, glass, useTheme } from "../../theme";
 
@@ -26,6 +28,7 @@ export default function PeopleScreen() {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState(ALL);
   const { setDraft } = useChat();
+  const contacts = useContactImport();
   const today = localIsoDate();
 
   useEffect(() => {
@@ -101,11 +104,14 @@ export default function PeopleScreen() {
       {!people && !error ? (
         <Skeleton variant="person" rows={4} />
       ) : people && count === 0 ? (
-        <EmptyState
-          icon="people"
-          title="Personne pour l'instant"
-          body={"Parle de tes proches à Elio : «\u00a0Léa adore l'escalade, son anniversaire c'est le 9 mars.\u00a0»"}
-        />
+        <View style={styles.none}>
+          <EmptyState
+            icon="people"
+            title="Personne pour l'instant"
+            body={"Parle de tes proches à Elio : «\u00a0Léa adore l'escalade, son anniversaire c'est le 9 mars.\u00a0»"}
+          />
+          {IPHONE ? <Button label="Importer mes contacts" kind="glass" icon="people" onPress={contacts.start} busy={contacts.busy} /> : null}
+        </View>
       ) : filtered.length ? (
         <Card style={styles.list}>
           {filtered.map((person, i) => (
@@ -115,6 +121,7 @@ export default function PeopleScreen() {
       ) : people && !soon ? (
         <EmptyState icon="search" title="Aucun résultat" body={query.trim() ? `Personne ne correspond à «\u00a0${query.trim()}\u00a0».` : "Personne dans ce groupe."} />
       ) : null}
+      {contacts.sheet}
     </ScrollView>
   );
 }
@@ -125,5 +132,6 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontFamily: font.regular, fontSize: 15, paddingVertical: 10 },
   soon: { marginBottom: 16 },
   filters: { marginBottom: 16 },
+  none: { gap: 14 },
   list: { paddingVertical: 2, paddingHorizontal: 16 },
 });

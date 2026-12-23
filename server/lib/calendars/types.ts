@@ -28,8 +28,9 @@ export type EventInput = {
  * Créneau lu dans un agenda. `elioEventId` : rendez-vous fixe créé par Elio (son id chez le fournisseur), qu'Elio
  * peut donc déplacer, modifier ou supprimer ; absent pour les événements de l'utilisateur, qu'Elio ne touche jamais.
  * `provider` : agenda qui le porte, ajouté par listAllBusy quand `elioEventId` est présent.
+ * `source` : nom du lien iCal d'où vient l'événement (« École », « Gym »…, ELIO-52).
  */
-export type CalendarBusy = Busy & { elioEventId?: string; provider?: ProviderId };
+export type CalendarBusy = Busy & { elioEventId?: string; provider?: ProviderId; source?: string };
 
 export interface CalendarProvider {
   readonly id: ProviderId;

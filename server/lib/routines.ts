@@ -4,11 +4,12 @@
 import { connectedProfiles, connectedProfilesPage, db, unwrap, type Person, type Profile, type TaskRow } from "./db";
 import { checkReceipts, notify, type ReceiptsReport } from "./push";
 import { morningMail } from "./mail";
-import { applyMoves, calendarsOf, coverTasks, loadBusy, loadCtx, noCalendarReason, openTasks, SCHOOL_UNAVAILABLE, toFlex, type Ctx } from "./orchestrator";
+import { applyMoves, calendarsOf, coverTasks, loadBusy, loadCtx, noCalendarReason, openTasks, toFlex, type Ctx } from "./orchestrator";
 import { rollover } from "./planner";
 import { toPlaceLine, unplaced } from "./toPlace";
 import { recordLeftovers } from "./streak";
 import { dueRoutines, runKey, type RoutineName } from "./schedule";
+import { feedsDownLabels, feedsUnavailable } from "./icalFeeds";
 import { addDays, localToMs, msToLocal, todayLocal, userTimeZone } from "./time";
 
 /** Fuseau de l'utilisateur, ou le fuseau par défaut. */
@@ -38,8 +39,10 @@ export async function todayPlan(ctx: Ctx, now = Date.now(), today = todayLocal(n
     googleConnected: !!ctx.google,
     /** Au moins un agenda relié (Google, iCloud ou Outlook, ELIO-26) : loadBusy a déjà lu les comptes. Dans le doute (base en panne), l'app n'en propose pas. */
     calendarConnected: !!ctx.google || !!ctx.calendars?.length || !!ctx.calendarsUnread,
-    /** HyperPlanning n'a pas répondu : les cours manquent à la liste (ELIO-38). */
-    schoolUnavailable: !!ctx.schoolUnavailable,
+    /** Un lien iCal n'a pas répondu : ses événements manquent à la liste (ELIO-38). Gardé pour les anciennes apps. */
+    schoolUnavailable: !!ctx.feedsDown?.length,
+    /** Noms des liens iCal qui n'ont pas répondu (« École », « Gym »…, ELIO-52). */
+    unavailableFeeds: feedsDownLabels(ctx),
     tasks: todays
       .map((t) => ({
         id: t.id,
@@ -51,7 +54,7 @@ export async function todayPlan(ctx: Ctx, now = Date.now(), today = todayLocal(n
       .sort((a, b) => a.time.localeCompare(b.time)),
     events: events
       .sort((a, b) => a.start - b.start)
-      .map((e) => ({ title: e.title, time: msToLocal(e.start, tz).time, end: msToLocal(e.end, tz).time, kind: e.kind })),
+      .map((e) => ({ title: e.title, time: msToLocal(e.start, tz).time, end: msToLocal(e.end, tz).time, kind: e.kind, ...(e.source ? { source: e.source } : {}) })),
     /** Tâches à faire sans créneau (ELIO-41) : pas de place trouvée ou aucun agenda relié. */
     toPlace: unplaced(open),
   };
@@ -83,9 +86,9 @@ export async function morningBrief(ctx: Ctx, now = Date.now(), today = todayLoca
     console.error("morning mail failed", ctx.userId, (err as Error).message);
     return [];
   });
-  const school = plan.schoolUnavailable ? [SCHOOL_UNAVAILABLE] : [];
+  const down = feedsUnavailable(ctx);
   const toPlace = toPlaceLine(plan.toPlace.length);
-  const body = [items.length ? items.join("\n") : "Rien de prévu aujourd'hui.", ...(toPlace ? [toPlace] : []), ...school, ...mail].join("\n");
+  const body = [items.length ? items.join("\n") : "Rien de prévu aujourd'hui.", ...(toPlace ? [toPlace] : []), ...(down ? [down] : []), ...mail].join("\n");
   await notify(ctx.userId, `${hello}, voici ta journée`, body, "/");
   return body;
 }
@@ -115,7 +118,8 @@ export async function eveningRollover(ctx: Ctx, now = Date.now(), today = todayL
   await coverTasks(ctx, state, unfinished.map((t) => ({ ...toFlex(t), earliest: tomorrow })), now, tomorrow);
   const moves = rollover(unfinished.map(toFlex), state.busy, ctx.settings, now, tomorrow);
   const lines = await applyMoves(ctx, moves, state, true);
-  if (ctx.schoolUnavailable) lines.push(SCHOOL_UNAVAILABLE);
+  const down = feedsUnavailable(ctx);
+  if (down) lines.push(down);
   await notify(ctx.userId, "Bilan du soir", lines.join("\n"), "/");
   return lines.join("\n");
 }

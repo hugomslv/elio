@@ -1,6 +1,7 @@
 import { HttpError, route } from "@/lib/api";
 import { db } from "@/lib/db";
 import { checkIcalUrl } from "@/lib/hyperplanning";
+import { syncSchoolFeed } from "@/lib/icalFeeds";
 import { checkSettings, firstIssue, mergeSettings, ProfilePatch, profileView } from "@/lib/profile";
 import { saveProfile, type ProfileFields } from "@/lib/profileStore";
 
@@ -29,6 +30,8 @@ export const PATCH = route(async (ctx, req) => {
       if (problem) throw new HttpError(400, problem);
     }
     fields.hyperplanning_url = patch.hyperplanning_url;
+    // Le lien HyperPlanning est le flux iCal « École » (ELIO-52).
+    await syncSchoolFeed(ctx.userId, patch.hyperplanning_url);
   }
   // On garde la date de la première fois.
   if (patch.onboarded && !ctx.profile.onboarded_at) fields.onboarded_at = new Date().toISOString();
